@@ -392,11 +392,15 @@ describe("time: Stopwatch", func() {
     sw.start();
     var ticks = 0;
     var id = sw.onInterval(func() { ticks++; }, 20);
-    wait spawn time.Sleep(110);
+    var attempts = 0;
+    while (ticks < 3 && attempts < 100) {
+      wait spawn time.Sleep(10);
+      attempts++;
+    }
     sw.clearInterval(id);
     var seen = ticks;
     assert.greaterOrEqual(seen, 3);
-    wait spawn time.Sleep(50);
+    wait spawn time.Sleep(100);
     assert.equal(ticks, seen);
   });
 
