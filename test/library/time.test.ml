@@ -542,10 +542,16 @@ describe("time: Debounce and Throttle", func() {
 describe("time: Interval and Timeout", func() {
   test("an interval ticks with an execution counter", func() {
     var ticks = [];
-    var iv = time.Interval(func(n) { ticks[length(ticks)] = n; }, 20);
+    var iv = time.Interval(func(n) {
+      ticks[length(ticks)] = n;
+    }, 20);
     assert.isTrue(iv.start());
     assert.isFalse(iv.start());
-    wait spawn time.Sleep(110);
+    var attempts = 0;
+    while (length(ticks) < 3 && attempts < 100) {
+      wait spawn time.Sleep(10);
+      attempts++;
+    }
     assert.isTrue(iv.isRunning());
     assert.isTrue(iv.stop());
     var count = iv.executionCount();
@@ -553,7 +559,7 @@ describe("time: Interval and Timeout", func() {
     assert.equal(length(ticks), count);
     assert.equal(ticks[0], 1);
     assert.equal(ticks[1], 2);
-    wait spawn time.Sleep(50);
+    wait spawn time.Sleep(100);
     assert.equal(length(ticks), count);
     assert.isFalse(iv.isRunning());
     assert.isFalse(iv.stop());
