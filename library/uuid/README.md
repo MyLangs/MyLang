@@ -12,24 +12,24 @@ import "core:uuid";
 
 ## Methods
 
-| Method | Description |
-| --- | --- |
-| `uuid.v4()` | random — the usual choice for an identifier |
-| `uuid.v1()` | time-based, so values sort roughly by creation |
-| `uuid.v3(namespace, name)` | derived from a name, with MD5 |
-| `uuid.v5(namespace, name)` | derived from a name, with SHA-1 |
-| `uuid.generate(version, …)` | any of the above by number |
-| `uuid.nil()` / `uuid.isNil(value)` | the all-zero UUID |
-| `uuid.isValid(value)` | does this parse? |
-| `uuid.version(value)` | which version is it? |
-| `uuid.parse(value)` | its parts |
-| `uuid.compare(a, b)` / `uuid.equal(a, b)` | ordering and equality |
-| `uuid.toBytes(value)` / `fromBytes(bytes)` | the 16-byte form |
-| `uuid.toHex(value)` / `fromHex(text)` | without dashes |
-| `uuid.short(value)` / `fromShort(text)` | a compact base64 form |
-| `uuid.batch(count, version)` | several at once |
-| `uuid.getTime(value)` | when a v1 UUID was made |
-| `uuid.namespaceDNS()` / `namespaceURL()` / `namespaceOID()` / `namespaceX500()` | the standard namespaces |
+| Method                                                                          | Description                                    |
+| ------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `uuid.v4()`                                                                     | random — the usual choice for an identifier    |
+| `uuid.v1()`                                                                     | time-based, so values sort roughly by creation |
+| `uuid.v3(namespace, name)`                                                      | derived from a name, with MD5                  |
+| `uuid.v5(namespace, name)`                                                      | derived from a name, with SHA-1                |
+| `uuid.generate(version, …)`                                                     | any of the above by number                     |
+| `uuid.nil()` / `uuid.isNil(value)`                                              | the all-zero UUID                              |
+| `uuid.isValid(value)`                                                           | does this parse?                               |
+| `uuid.version(value)`                                                           | which version is it?                           |
+| `uuid.parse(value)`                                                             | its parts                                      |
+| `uuid.compare(a, b)` / `uuid.equal(a, b)`                                       | ordering and equality                          |
+| `uuid.toBytes(value)` / `fromBytes(bytes)`                                      | the 16-byte form                               |
+| `uuid.toHex(value)` / `fromHex(text)`                                           | without dashes                                 |
+| `uuid.short(value)` / `fromShort(text)`                                         | a compact base64 form                          |
+| `uuid.batch(count, version)`                                                    | several at once                                |
+| `uuid.getTime(value)`                                                           | when a v1 UUID was made                        |
+| `uuid.namespaceDNS()` / `namespaceURL()` / `namespaceOID()` / `namespaceX500()` | the standard namespaces                        |
 
 ## Examples
 

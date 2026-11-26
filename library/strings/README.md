@@ -15,55 +15,55 @@ nothing here.
 
 ### Looking at text
 
-| Method | Description |
-| --- | --- |
-| `strings.at(s, i)` / `charAt(s, i)` | one character (`at` accepts negatives) |
-| `strings.charCodeAt(s, i)` / `codePointAt(s, i)` | its numeric value |
-| `strings.length(s)` | how many characters |
-| `strings.includes(s, part)` | is it there? |
-| `strings.indexOf(s, part)` / `lastIndexOf(s, part)` | where |
-| `strings.startsWith(s, part)` / `endsWith(s, part)` | at the edges |
-| `strings.count(s, part)` | how many times |
-| `strings.localeCompare(a, b)` | ordering |
+| Method                                              | Description                            |
+| --------------------------------------------------- | -------------------------------------- |
+| `strings.at(s, i)` / `charAt(s, i)`                 | one character (`at` accepts negatives) |
+| `strings.charCodeAt(s, i)` / `codePointAt(s, i)`    | its numeric value                      |
+| `strings.length(s)`                                 | how many characters                    |
+| `strings.includes(s, part)`                         | is it there?                           |
+| `strings.indexOf(s, part)` / `lastIndexOf(s, part)` | where                                  |
+| `strings.startsWith(s, part)` / `endsWith(s, part)` | at the edges                           |
+| `strings.count(s, part)`                            | how many times                         |
+| `strings.localeCompare(a, b)`                       | ordering                               |
 
 ### Changing it
 
-| Method | Description |
-| --- | --- |
-| `strings.replace(s, from, to)` / `replaceAll(s, from, to)` | substitute |
-| `strings.slice(s, start, end)` / `substring` / `substr` | a piece |
-| `strings.split(s, separator)` / `join(parts, separator)` | apart and back |
-| `strings.repeat(s, n)` / `concat(…)` | build |
-| `strings.padStart(s, n, fill)` / `padEnd(s, n, fill)` | pad |
-| `strings.trim(s)` / `trimStart` / `trimEnd` / `trimLeft` / `trimRight` | strip whitespace |
-| `strings.insert(s, i, text)` / `remove(s, start, end)` | edit by position |
-| `strings.truncate(s, n, suffix)` | shorten with an ellipsis |
-| `strings.reverse(s)` | backwards |
-| `strings.wrapWith(s, mark)` / `wrapBetween(s, open, close)` | surround |
+| Method                                                                 | Description              |
+| ---------------------------------------------------------------------- | ------------------------ |
+| `strings.replace(s, from, to)` / `replaceAll(s, from, to)`             | substitute               |
+| `strings.slice(s, start, end)` / `substring` / `substr`                | a piece                  |
+| `strings.split(s, separator)` / `join(parts, separator)`               | apart and back           |
+| `strings.repeat(s, n)` / `concat(…)`                                   | build                    |
+| `strings.padStart(s, n, fill)` / `padEnd(s, n, fill)`                  | pad                      |
+| `strings.trim(s)` / `trimStart` / `trimEnd` / `trimLeft` / `trimRight` | strip whitespace         |
+| `strings.insert(s, i, text)` / `remove(s, start, end)`                 | edit by position         |
+| `strings.truncate(s, n, suffix)`                                       | shorten with an ellipsis |
+| `strings.reverse(s)`                                                   | backwards                |
+| `strings.wrapWith(s, mark)` / `wrapBetween(s, open, close)`            | surround                 |
 
 ### Case
 
-| Method | Description |
-| --- | --- |
-| `strings.toLowerCase(s)` / `toUpperCase(s)` | case |
+| Method                                            | Description       |
+| ------------------------------------------------- | ----------------- |
+| `strings.toLowerCase(s)` / `toUpperCase(s)`       | case              |
 | `strings.toLocaleLowerCase` / `toLocaleUpperCase` | locale-aware case |
-| `strings.capitalize(s)` | first letter up |
-| `strings.toTitleCase(s)` | Every Word Up |
+| `strings.capitalize(s)`                           | first letter up   |
+| `strings.toTitleCase(s)`                          | Every Word Up     |
 
 ### Splitting into units
 
-| Method | Description |
-| --- | --- |
+| Method             | Description          |
+| ------------------ | -------------------- |
 | `strings.lines(s)` | split on line breaks |
-| `strings.words(s)` | split on whitespace |
+| `strings.words(s)` | split on whitespace  |
 
 ### Building from codes
 
-| Method | Description |
-| --- | --- |
+| Method                                         | Description             |
+| ---------------------------------------------- | ----------------------- |
 | `strings.fromCharCode(…)` / `fromCodePoint(…)` | characters from numbers |
-| `strings.raw(…)` | a raw template |
-| `strings.normalize(s, form)` | Unicode normalisation |
+| `strings.raw(…)`                               | a raw template          |
+| `strings.normalize(s, form)`                   | Unicode normalisation   |
 
 ## Examples
 

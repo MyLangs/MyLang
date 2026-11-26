@@ -178,7 +178,9 @@ class Gradient extends NumbersMethodBuilder {
     this.validatePositiveNumber(dx, "spacing");
 
     if (numbers.length < 2) {
-      throw this.throwErrorFormatters(new Error("Gradient requires at least 2 points"));
+      throw this.throwErrorFormatters(
+        new Error("Gradient requires at least 2 points"),
+      );
     }
 
     const result: number[] = [];
@@ -283,7 +285,9 @@ class Reshape extends NumbersMethodBuilder {
 
     if (rowsNum * colsNum !== numbers.length) {
       throw this.throwErrorFormatters(
-        new Error(`Cannot reshape array of size ${numbers.length} into ${rowsNum}x${colsNum}`),
+        new Error(
+          `Cannot reshape array of size ${numbers.length} into ${rowsNum}x${colsNum}`,
+        ),
       );
     }
 
@@ -350,7 +354,9 @@ class Clip extends NumbersMethodBuilder {
     }
 
     if (min > max) {
-      throw this.throwErrorFormatters(new Error("Min value cannot be greater than max value"));
+      throw this.throwErrorFormatters(
+        new Error("Min value cannot be greater than max value"),
+      );
     }
 
     return numbers.map((num) => Math.max(min, Math.min(max, num)));

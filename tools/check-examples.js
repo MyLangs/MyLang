@@ -13,7 +13,11 @@ const { Parser } = require(path.join(root, "dist/src/ast/Parser"));
 /** Every markdown file worth checking: the main README, the libraries', and docs/. */
 function* documents(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === "node_modules" || entry.name === "dist" || entry.name.startsWith(".")) {
+    if (
+      entry.name === "node_modules" ||
+      entry.name === "dist" ||
+      entry.name.startsWith(".")
+    ) {
       continue;
     }
 
@@ -41,7 +45,9 @@ for (const file of [...documents(root)].sort()) {
       const lexed = new Lexer(code).analyze();
 
       if (lexed.errors.length > 0) {
-        failures.push(`${path.relative(root, file)}:${line}  (lex) ${lexed.errors[0].message}`);
+        failures.push(
+          `${path.relative(root, file)}:${line}  (lex) ${lexed.errors[0].message}`,
+        );
         continue;
       }
 
@@ -54,7 +60,9 @@ for (const file of [...documents(root)].sort()) {
   }
 }
 
-console.log(`${blocks} documented examples checked, ${failures.length} do not parse\n`);
+console.log(
+  `${blocks} documented examples checked, ${failures.length} do not parse\n`,
+);
 
 for (const failure of failures) console.log(failure);
 

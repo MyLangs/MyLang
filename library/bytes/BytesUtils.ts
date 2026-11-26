@@ -14,7 +14,9 @@ class Join extends BytesMethodBuilder {
     } else if (Buffer.isBuffer(separator?.[Environment.SymbolBuffer])) {
       sepBytes = new Uint8Array(separator[Environment.SymbolBuffer]);
     } else {
-      throw this.throwErrorFormatters(new Error("Separator must be string or Uint8Array"));
+      throw this.throwErrorFormatters(
+        new Error("Separator must be string or Uint8Array"),
+      );
     }
 
     if (!Array.isArray(iterable)) {
@@ -31,12 +33,15 @@ class Join extends BytesMethodBuilder {
       } else if (item instanceof Uint8Array) {
         return item;
       } else {
-        throw this.throwErrorFormatters(new Error("All items must be strings or Uint8Arrays"));
+        throw this.throwErrorFormatters(
+          new Error("All items must be strings or Uint8Arrays"),
+        );
       }
     });
 
     const totalLength =
-      parts.reduce((sum, part) => sum + part.length, 0) + sepBytes.length * (parts.length - 1);
+      parts.reduce((sum, part) => sum + part.length, 0) +
+      sepBytes.length * (parts.length - 1);
 
     const result = new Uint8Array(totalLength);
     let offset = 0;

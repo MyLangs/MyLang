@@ -177,7 +177,12 @@ class Describe extends TestBuilder {
       // `afterAll` of this group, now that every test in it has run
       yield this.runAfterAll();
     } catch (error) {
-      record(false, "(describe body)", describeThrown(error), this.sourceFile());
+      record(
+        false,
+        "(describe body)",
+        describeThrown(error),
+        this.sourceFile(),
+      );
     } finally {
       state.path.pop();
       state.scopes.pop();
@@ -394,7 +399,8 @@ class Configure extends TestBuilder {
 
     this.assertObject(options, "options");
 
-    if (typeof options["verbose"] === "boolean") state.verbose = options["verbose"];
+    if (typeof options["verbose"] === "boolean")
+      state.verbose = options["verbose"];
     if (typeof options["color"] === "boolean") state.color = options["color"];
     if (typeof options["bail"] === "boolean") state.bail = options["bail"];
     if (typeof options["filter"] === "string") state.filter = options["filter"];
@@ -426,7 +432,9 @@ class FailNow extends TestBuilder {
     const [message] = this.args;
 
     return fail(
-      message === undefined || message === null ? "explicit failure" : String(message),
+      message === undefined || message === null
+        ? "explicit failure"
+        : String(message),
     );
   }
 }

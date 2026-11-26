@@ -17,13 +17,13 @@ raised it.
 
 The one place binary data crosses between the language and the host.
 
-| Function | Purpose |
-| --- | --- |
-| `toBuffer(value, encoding)` | `bytes`, a buffer, a byte array or a string → a host buffer |
-| `toBytes(value, environment)` | host bytes → the language's `bytes` value |
-| `unwrapBuffer(value)` | the raw view behind a `bytes` value, or `null` |
-| `isBinaryLike(value)` | would `toBuffer` accept it? |
-| `isEncoding(value)` / `ENCODINGS` | the supported text encodings |
+| Function                          | Purpose                                                     |
+| --------------------------------- | ----------------------------------------------------------- |
+| `toBuffer(value, encoding)`       | `bytes`, a buffer, a byte array or a string → a host buffer |
+| `toBytes(value, environment)`     | host bytes → the language's `bytes` value                   |
+| `unwrapBuffer(value)`             | the raw view behind a `bytes` value, or `null`              |
+| `isBinaryLike(value)`             | would `toBuffer` accept it?                                 |
+| `isEncoding(value)` / `ENCODINGS` | the supported text encodings                                |
 
 This is why `fs.readFile(…)` goes straight into `crypto.sha256`, `compress.gzip`,
 `archive.zip`, `tcp.write` and `ws.send` with no conversion in between.
@@ -63,12 +63,12 @@ README.
 
 The only way a library should wait for the host.
 
-| Function | Purpose |
-| --- | --- |
-| `fromCallback(register)` | park until a Node-style `(error, value)` callback fires |
-| `fromEvent(emitter, event, errorEvent)` | park until an event arrives |
-| `collectStream(stream)` | read a stream to the end without blocking |
-| `writeStream(stream, chunk)` | write and park until it is flushed |
+| Function                                | Purpose                                                 |
+| --------------------------------------- | ------------------------------------------------------- |
+| `fromCallback(register)`                | park until a Node-style `(error, value)` callback fires |
+| `fromEvent(emitter, event, errorEvent)` | park until an event arrives                             |
+| `collectStream(stream)`                 | read a stream to the end without blocking               |
+| `writeStream(stream, chunk)`            | write and park until it is flushed                      |
 
 A library that calls a `*Sync` host function blocks the whole program however it is
 spawned. These helpers exist so that never has to happen.
@@ -97,12 +97,12 @@ class ReadFile extends FSMethodBuilder {
   override *call(): Gen<any> {
     const [filePath] = this.args;
 
-    this.assertString(filePath, "path");      // validate.ts
-    this.checkPermission("read", filePath);   // security
+    this.assertString(filePath, "path"); // validate.ts
+    this.checkPermission("read", filePath); // security
 
-    const data = yield hostAwait(fsp.readFile(filePath));   // async.ts
+    const data = yield hostAwait(fsp.readFile(filePath)); // async.ts
 
-    return this.toBytes(data);                // buffers.ts
+    return this.toBytes(data); // buffers.ts
   }
 }
 ```

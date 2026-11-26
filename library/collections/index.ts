@@ -56,23 +56,30 @@ abstract class CollectionsMethodBuilder extends FunctionBuilder {
       value === undefined ||
       value === null ||
       typeof value === "string" ||
-      (typeof value === "object" && typeof value[Symbol.iterator] === "function");
+      (typeof value === "object" &&
+        typeof value[Symbol.iterator] === "function");
 
     if (!iterable) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsFirstTypeError, {
-        expectType: "iterable",
-        received: isTypeArgs(value),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsFirstTypeError,
+        {
+          expectType: "iterable",
+          received: isTypeArgs(value),
+        },
+      );
     }
   }
 
   protected validateFunction(func: any, argName: string = "callback"): void {
     if (isTypeArgs(func) !== "function") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "function",
-        received: isTypeArgs(func),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "function",
+          received: isTypeArgs(func),
+        },
+      );
     }
   }
 
@@ -257,7 +264,11 @@ class Set extends CollectionsMethodBuilder {
 
       copy: class extends CollectionsMethodBuilder {
         override call() {
-          return new Set([new globalThis.Set(set)], [], this.environment).call();
+          return new Set(
+            [new globalThis.Set(set)],
+            [],
+            this.environment,
+          ).call();
         }
       },
 
@@ -357,7 +368,11 @@ class Map extends CollectionsMethodBuilder {
 
       copy: class extends CollectionsMethodBuilder {
         override call() {
-          return new Map([new globalThis.Map(map)], [], this.environment).call();
+          return new Map(
+            [new globalThis.Map(map)],
+            [],
+            this.environment,
+          ).call();
         }
       },
 
@@ -367,7 +382,10 @@ class Map extends CollectionsMethodBuilder {
           this.validateMap(other);
 
           const result = new globalThis.Map(map);
-          for (const [key, value] of other[HANDLE] as globalThis.Map<any, any>) {
+          for (const [key, value] of other[HANDLE] as globalThis.Map<
+            any,
+            any
+          >) {
             result.set(key, value);
           }
           return new Map([result], [], this.environment).call();
@@ -521,7 +539,10 @@ class DefaultDict extends CollectionsMethodBuilder {
 
           if (!dict.has(key)) {
             if (defaultFactory) {
-              const defaultValue = yield this.executeCallback(defaultFactory, []);
+              const defaultValue = yield this.executeCallback(
+                defaultFactory,
+                [],
+              );
               dict.set(key, defaultValue);
               return defaultValue;
             }
@@ -613,7 +634,9 @@ class OrderedDict extends CollectionsMethodBuilder {
           const [last = true] = this.args;
 
           if (dict.size === 0) {
-            throw this.throwErrorFormatters(new Error("popitem(): dictionary is empty"));
+            throw this.throwErrorFormatters(
+              new Error("popitem(): dictionary is empty"),
+            );
           }
 
           const entries = Array.from(dict.entries());
@@ -629,7 +652,9 @@ class OrderedDict extends CollectionsMethodBuilder {
           const [key, last = true] = this.args;
 
           if (!dict.has(key)) {
-            throw this.throwErrorFormatters(new Error(`Key '${key}' not found`));
+            throw this.throwErrorFormatters(
+              new Error(`Key '${key}' not found`),
+            );
           }
 
           const value = dict.get(key);

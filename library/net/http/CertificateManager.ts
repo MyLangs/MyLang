@@ -26,7 +26,8 @@ class HttpsCertificateManager extends HttpMethodBuilder {
             certificates.set(domain, { cert, key });
             return true;
           } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "Unknown error";
+            const errorMessage =
+              error instanceof Error ? error.message : "Unknown error";
             throw this.throwErrorFormatters(
               new Error(`Failed to load certificate: ${errorMessage}`),
             );

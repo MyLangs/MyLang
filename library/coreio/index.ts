@@ -20,31 +20,40 @@ abstract class CoreIOMethodBuilder extends FunctionBuilder {
 
   protected validateString(str: any, argName: string = "string"): void {
     if (typeof str !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string",
-        received: typeof str,
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string",
+          received: typeof str,
+        },
+      );
     }
   }
 
   protected validateNumber(num: any, argName: string = "number"): void {
     if (isTypeArgs(num) !== "int" && isTypeArgs(num) !== "float") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "number",
-        received: isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "number",
+          received: isTypeArgs(num),
+        },
+      );
     }
   }
 
   protected validateArray(arr: any, argName: string = "array"): void {
     if (isTypeArgs(arr) !== "array") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "array",
-        received: isTypeArgs(arr),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "array",
+          received: isTypeArgs(arr),
+        },
+      );
     }
   }
 
@@ -98,7 +107,8 @@ class PrintError extends CoreIOMethodBuilder {
 class PrintWarning extends CoreIOMethodBuilder {
   override call() {
     const textFormat = formattersText(this.args);
-    const message = typeof textFormat === "string" ? textFormat : textFormat.join(" ");
+    const message =
+      typeof textFormat === "string" ? textFormat : textFormat.join(" ");
 
     console.warn(message);
     return null;
@@ -108,7 +118,8 @@ class PrintWarning extends CoreIOMethodBuilder {
 class PrintInfo extends CoreIOMethodBuilder {
   override call() {
     const textFormat = formattersText(this.args);
-    const message = typeof textFormat === "string" ? textFormat : textFormat.join(" ");
+    const message =
+      typeof textFormat === "string" ? textFormat : textFormat.join(" ");
 
     console.info(message);
     return null;
@@ -118,7 +129,8 @@ class PrintInfo extends CoreIOMethodBuilder {
 class PrintSuccess extends CoreIOMethodBuilder {
   override call() {
     const textFormat = formattersText(this.args);
-    const message = typeof textFormat === "string" ? textFormat : textFormat.join(" ");
+    const message =
+      typeof textFormat === "string" ? textFormat : textFormat.join(" ");
 
     console.log(message);
     return null;
@@ -130,7 +142,8 @@ class PrintDebug extends CoreIOMethodBuilder {
     if (!process.env.DEBUG) return null;
 
     const textFormat = formattersText(this.args);
-    const message = typeof textFormat === "string" ? textFormat : textFormat.join(" ");
+    const message =
+      typeof textFormat === "string" ? textFormat : textFormat.join(" ");
 
     console.debug(message);
     return null;
@@ -175,7 +188,9 @@ class PrintJSON extends CoreIOMethodBuilder {
       const jsonString = JSON.stringify(data, null, indent);
       console.log(jsonString);
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Failed to serialize to JSON: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Failed to serialize to JSON: ${error.message}`),
+      );
     }
 
     return null;
@@ -419,7 +434,9 @@ class Scan extends CoreIOMethodBuilder {
     const [variable] = this.astArgs;
 
     if (variable === undefined || !(variable instanceof IdentifierLiteral)) {
-      throw this.throwErrorFormatters(new Error("Expected identifier arguments"));
+      throw this.throwErrorFormatters(
+        new Error("Expected identifier arguments"),
+      );
     }
 
     return new Promise((resolve) => {

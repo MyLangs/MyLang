@@ -28,7 +28,10 @@ class EventEmitter extends EventMethodBuilder {
 
           const listeners = events.get(eventName)!;
 
-          if (listeners.length >= maxListeners.value && maxListeners.value > 0) {
+          if (
+            listeners.length >= maxListeners.value &&
+            maxListeners.value > 0
+          ) {
             console.warn(
               `Possible EventEmitter memory leak detected. ${listeners.length + 1} ${eventName} listeners added. Use setMaxListeners() to increase limit.`,
             );
@@ -86,7 +89,9 @@ class EventEmitter extends EventMethodBuilder {
               yield this.executeListener(listener, args);
             } catch (error) {
               if (captureRejections && events.has("error")) {
-                yield this.executeListener(events.get("error")![0]?.listener, [error]);
+                yield this.executeListener(events.get("error")![0]?.listener, [
+                  error,
+                ]);
               } else {
                 throw error;
               }

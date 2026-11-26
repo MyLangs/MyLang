@@ -559,7 +559,7 @@ class Cpus extends WorkersMethodBuilder {
 
     const os = require("node:os") as typeof import("node:os");
 
-    return os.cpus().length;
+    return os.cpus().length || os.availableParallelism();
   }
 }
 

@@ -45,7 +45,9 @@ const produced = (value: any): Step => ({ value, done: false });
 
 /** A native builder class (`new X(args, astArgs, env).call()`), as opposed to a language function. */
 function isBuilder(value: any): boolean {
-  return typeof value === "function" && isSubclassOfByName(value, "FunctionBuilder");
+  return (
+    typeof value === "function" && isSubclassOfByName(value, "FunctionBuilder")
+  );
 }
 
 /** Anything with a callable `next`: one of ours, or a native iterator from another library. */
@@ -76,7 +78,10 @@ abstract class IterMethodBuilder extends FunctionBuilder {
   }
 
   /** Throws unless `iterable` is something `sourceOf` can walk. */
-  protected validateIterable(iterable: any, argName: string = "iterable"): void {
+  protected validateIterable(
+    iterable: any,
+    argName: string = "iterable",
+  ): void {
     const type = isTypeArgs(iterable);
 
     const accepted =
@@ -88,41 +93,54 @@ abstract class IterMethodBuilder extends FunctionBuilder {
       (type === "object" && iterable !== null);
 
     if (!accepted) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "iterable (array, object, string, or a value with symbol.iterator)",
-        received: type,
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType:
+            "iterable (array, object, string, or a value with symbol.iterator)",
+          received: type,
+        },
+      );
     }
   }
 
   protected validateNumber(num: any, argName: string = "number"): void {
     if (isTypeArgs(num) !== "int" && isTypeArgs(num) !== "float") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "number",
-        received: isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "number",
+          received: isTypeArgs(num),
+        },
+      );
     }
   }
 
   protected validateCount(num: any, argName: string): void {
     if (isTypeArgs(num) !== "int" || num < 0) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "non-negative int",
-        received: isTypeArgs(num) === "int" ? "negative" : isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "non-negative int",
+          received: isTypeArgs(num) === "int" ? "negative" : isTypeArgs(num),
+        },
+      );
     }
   }
 
   protected validateFunction(func: any, argName: string = "function"): void {
     if (isTypeArgs(func) !== "function") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "function",
-        received: isTypeArgs(func),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "function",
+          received: isTypeArgs(func),
+        },
+      );
     }
   }
 
@@ -157,7 +175,9 @@ abstract class IterMethodBuilder extends FunctionBuilder {
 
       if (isTypeArgs(factory) !== "function") {
         throw this.throwErrorFormatters(
-          new Error(`<iter.symbol> expected function. Received ${isTypeArgs(factory)}`),
+          new Error(
+            `<iter.symbol> expected function. Received ${isTypeArgs(factory)}`,
+          ),
         );
       }
 
@@ -194,7 +214,8 @@ abstract class IterMethodBuilder extends FunctionBuilder {
     const type = isTypeArgs(source);
 
     if (type === "string" || type === "array") {
-      const items: any[] = type === "string" ? Array.from(source as string) : source;
+      const items: any[] =
+        type === "string" ? Array.from(source as string) : source;
       let index = 0;
 
       return function* (): Gen<Step> {
@@ -237,7 +258,10 @@ abstract class IterMethodBuilder extends FunctionBuilder {
  * A finished iterator stays finished: once `pull` has said `done`, it is never asked
  * again, so a source that would start over (or throw) after its end is never reached.
  */
-function makeIterator(_environment: Environment, pull: Pull): Record<PropertyKey, any> {
+function makeIterator(
+  _environment: Environment,
+  pull: Pull,
+): Record<PropertyKey, any> {
   let ended = false;
 
   const step: Pull = function* (): Gen<Step> {
@@ -264,7 +288,9 @@ function makeIterator(_environment: Environment, pull: Pull): Record<PropertyKey
     next: NextMethod,
 
     // `for (x in it)`: driven through the same steps, so it may suspend between them
-    *[Environment.SymbolCoIterator](visit: (value: any) => Gen<boolean | void>): Gen<void> {
+    *[Environment.SymbolCoIterator](
+      visit: (value: any) => Gen<boolean | void>,
+    ): Gen<void> {
       for (;;) {
         const current: Step = yield step();
 
@@ -297,7 +323,10 @@ class Iterator extends IterMethodBuilder {
     // an iterator made here is handed back as it is, so iterators compose and share state
     if (collection?.[MADE_HERE]) return collection;
 
-    return makeIterator(this.environment, this.sourceOf(collection, "collection"));
+    return makeIterator(
+      this.environment,
+      this.sourceOf(collection, "collection"),
+    );
   }
 }
 
@@ -322,17 +351,23 @@ class Range extends IterMethodBuilder {
     this.validateNumber(actualStep, "step");
 
     if (actualStep === 0) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: "step",
-        expectType: "non-zero number",
-        received: "zero",
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "step",
+          expectType: "non-zero number",
+          received: "zero",
+        },
+      );
     }
 
     let current = actualStart;
 
     return makeIterator(this.environment, function* (): Gen<Step> {
-      if ((actualStep > 0 && current < actualStop) || (actualStep < 0 && current > actualStop)) {
+      if (
+        (actualStep > 0 && current < actualStop) ||
+        (actualStep < 0 && current > actualStop)
+      ) {
         const value = current;
         current += actualStep;
         return produced(value);
@@ -365,11 +400,14 @@ class Enumerate extends IterMethodBuilder {
 /** The sources of every argument, for the functions that take several iterables. */
 function sourcesOf(builder: IterMethodBuilder, iterables: any[]): Pull[] {
   if (iterables.length === 0) {
-    throw builder.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-      propsName: "arguments",
-      expectType: "at least 1",
-      received: "0",
-    });
+    throw builder.throwErrorFormatters(
+      FunctionBuilderCodeError.ArgumentsTypeError,
+      {
+        propsName: "arguments",
+        expectType: "at least 1",
+        received: "0",
+      },
+    );
   }
 
   return iterables.map((iterable, index) =>
@@ -506,11 +544,14 @@ class Repeat extends IterMethodBuilder {
       this.validateNumber(times, "times");
 
       if (times < 0) {
-        throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-          propsName: "times",
-          expectType: "non-negative number",
-          received: "negative",
-        });
+        throw this.throwErrorFormatters(
+          FunctionBuilderCodeError.ArgumentsTypeError,
+          {
+            propsName: "times",
+            expectType: "non-negative number",
+            received: "negative",
+          },
+        );
       }
     }
 
@@ -590,7 +631,8 @@ class FilterFalse extends IterMethodBuilder {
 
         if (current.done) return current;
 
-        if (!(yield self.executeCallback(predicate, [current.value]))) return current;
+        if (!(yield self.executeCallback(predicate, [current.value])))
+          return current;
       }
     });
   }
@@ -711,7 +753,10 @@ class Accumulate extends IterMethodBuilder {
           // an empty source with an initial value still yields the initial value
           if (next.done) return produced(initial);
 
-          accumulator = yield self.executeCallback(operation, [initial, next.value]);
+          accumulator = yield self.executeCallback(operation, [
+            initial,
+            next.value,
+          ]);
           return produced(accumulator);
         }
 
@@ -725,7 +770,10 @@ class Accumulate extends IterMethodBuilder {
 
       if (next.done) return finished();
 
-      accumulator = yield self.executeCallback(operation, [accumulator, next.value]);
+      accumulator = yield self.executeCallback(operation, [
+        accumulator,
+        next.value,
+      ]);
 
       return produced(accumulator);
     });
@@ -767,11 +815,14 @@ class Flatten extends IterMethodBuilder {
     this.validateNumber(depth, "depth");
 
     if (depth < 0) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: "depth",
-        expectType: "non-negative number",
-        received: "negative",
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "depth",
+          expectType: "non-negative number",
+          received: "negative",
+        },
+      );
     }
 
     // a stack of open levels instead of recursion, so depth costs no host stack
@@ -793,10 +844,14 @@ class Flatten extends IterMethodBuilder {
         // a one-character string is its own only element: opening it would never end
         const opens =
           top.depth > 0 &&
-          (type === "array" || (type === "string" && current.value.length !== 1));
+          (type === "array" ||
+            (type === "string" && current.value.length !== 1));
 
         if (opens) {
-          stack.push({ pull: (self as any).sourceOf(current.value), depth: top.depth - 1 });
+          stack.push({
+            pull: (self as any).sourceOf(current.value),
+            depth: top.depth - 1,
+          });
           continue;
         }
 

@@ -15,7 +15,9 @@ class Factorial extends NumbersMethodBuilder {
 class Gcd extends NumbersMethodBuilder {
   override call() {
     if (this.args.length < 2) {
-      throw this.throwErrorFormatters(new Error("gcd() requires at least 2 arguments"));
+      throw this.throwErrorFormatters(
+        new Error("gcd() requires at least 2 arguments"),
+      );
     }
 
     let result = Number(this.args[0]);
@@ -33,7 +35,9 @@ class Gcd extends NumbersMethodBuilder {
 class Lcm extends NumbersMethodBuilder {
   override call() {
     if (this.args.length < 2) {
-      throw this.throwErrorFormatters(new Error("lcm() requires at least 2 arguments"));
+      throw this.throwErrorFormatters(
+        new Error("lcm() requires at least 2 arguments"),
+      );
     }
 
     let result = Number(this.args[0]);
@@ -64,7 +68,9 @@ class PrimeFactors extends NumbersMethodBuilder {
 
     const num = Number(n);
     if (num < 2) {
-      throw this.throwErrorFormatters(new Error("Prime factorization requires n >= 2"));
+      throw this.throwErrorFormatters(
+        new Error("Prime factorization requires n >= 2"),
+      );
     }
 
     return NumbersUtils.primeFactors(num);
@@ -129,7 +135,9 @@ class Log extends NumbersMethodBuilder {
       this.validatePositiveNumber(baseNum, "base");
 
       if (baseNum === 1) {
-        throw this.throwErrorFormatters(new Error("Logarithm base cannot be 1"));
+        throw this.throwErrorFormatters(
+          new Error("Logarithm base cannot be 1"),
+        );
       }
 
       return Math.log(num) / Math.log(baseNum);

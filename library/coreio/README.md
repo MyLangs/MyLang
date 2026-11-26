@@ -8,33 +8,33 @@ import "core:coreio";
 
 ## Suspension
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `coreio.input(prompt)` | yes | read a line from the user |
-| `coreio.scan(prompt, options)` | yes | read and convert a value |
-| everything else | — | writes and returns |
+| Method                         | Suspends | Description               |
+| ------------------------------ | -------- | ------------------------- |
+| `coreio.input(prompt)`         | yes      | read a line from the user |
+| `coreio.scan(prompt, options)` | yes      | read and convert a value  |
+| everything else                | —        | writes and returns        |
 
 Reading from the console parks only the task that asked; other tasks keep running while
 the user types.
 
 ## Printing
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `coreio.print(…)` | — | write a line |
-| `coreio.println(…)` | — | write without a line break |
-| `coreio.printError(…)` | — | write to standard error |
-| `coreio.printWarning` / `printInfo` / `printSuccess` / `printDebug` | — | labelled output |
-| `coreio.printJSON(value, indent)` | — | pretty-printed JSON |
-| `coreio.table(rows)` | — | a table |
-| `coreio.colorize(text, colour)` | — | wrap text in a colour |
-| `coreio.clear()` | — | clear the screen |
-| `coreio.group(label)` / `groupCollapsed` / `groupEnd` | — | indent a block of output |
-| `coreio.time(label)` / `timeLog` / `timeEnd` | — | measure a block |
-| `coreio.count(label)` / `countReset` | — | count occurrences |
-| `coreio.trace()` | — | where the code is |
-| `coreio.assert(condition, …)` | — | print when a condition fails |
-| `coreio.dir(value)` / `dirxml` | — | inspect a value |
+| Method                                                              | Suspends | Description                  |
+| ------------------------------------------------------------------- | -------- | ---------------------------- |
+| `coreio.print(…)`                                                   | —        | write a line                 |
+| `coreio.println(…)`                                                 | —        | write without a line break   |
+| `coreio.printError(…)`                                              | —        | write to standard error      |
+| `coreio.printWarning` / `printInfo` / `printSuccess` / `printDebug` | —        | labelled output              |
+| `coreio.printJSON(value, indent)`                                   | —        | pretty-printed JSON          |
+| `coreio.table(rows)`                                                | —        | a table                      |
+| `coreio.colorize(text, colour)`                                     | —        | wrap text in a colour        |
+| `coreio.clear()`                                                    | —        | clear the screen             |
+| `coreio.group(label)` / `groupCollapsed` / `groupEnd`               | —        | indent a block of output     |
+| `coreio.time(label)` / `timeLog` / `timeEnd`                        | —        | measure a block              |
+| `coreio.count(label)` / `countReset`                                | —        | count occurrences            |
+| `coreio.trace()`                                                    | —        | where the code is            |
+| `coreio.assert(condition, …)`                                       | —        | print when a condition fails |
+| `coreio.dir(value)` / `dirxml`                                      | —        | inspect a value              |
 
 ## Examples
 

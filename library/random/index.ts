@@ -43,31 +43,40 @@ abstract class RandomMethodBuilder extends FunctionBuilder {
 
   protected validateNumber(num: any, argName: string = "number"): void {
     if (isTypeArgs(num) !== "int") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "int",
-        received: isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "int",
+          received: isTypeArgs(num),
+        },
+      );
     }
   }
 
   protected validateArray(arr: any, argName: string = "array"): void {
     if (isTypeArgs(arr) !== "array") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "array",
-        received: isTypeArgs(arr),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "array",
+          received: isTypeArgs(arr),
+        },
+      );
     }
   }
 
   protected validateFunction(func: any, argName: string = "function"): void {
     if (isTypeArgs(func) !== "function") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "function",
-        received: isTypeArgs(func),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "function",
+          received: isTypeArgs(func),
+        },
+      );
     }
   }
 
@@ -130,7 +139,9 @@ class Randrange extends RandomMethodBuilder {
     this.validateNumber(actualStep, "step");
 
     if (actualStep === 0) {
-      throw this.throwErrorFormatters(new Error("step argument must not be zero"));
+      throw this.throwErrorFormatters(
+        new Error("step argument must not be zero"),
+      );
     }
 
     if (actualStep > 0 && actualStart >= actualStop) {
@@ -168,7 +179,9 @@ class Choice extends RandomMethodBuilder {
     this.validateArray(seq, "sequence");
 
     if (seq.length === 0) {
-      throw this.throwErrorFormatters(new Error("cannot choose from an empty sequence"));
+      throw this.throwErrorFormatters(
+        new Error("cannot choose from an empty sequence"),
+      );
     }
 
     const index = Math.floor(globalRNG.random() * seq.length);
@@ -186,7 +199,9 @@ class Choices extends RandomMethodBuilder {
     this.validateNumber(actualK, "k");
 
     if (population.length === 0) {
-      throw this.throwErrorFormatters(new Error("population must be non-empty"));
+      throw this.throwErrorFormatters(
+        new Error("population must be non-empty"),
+      );
     }
 
     let cumulativeWeights: number[] = [];
@@ -197,7 +212,9 @@ class Choices extends RandomMethodBuilder {
     } else if (weights !== undefined && weights !== null) {
       this.validateArray(weights, "weights");
       if (weights.length !== population.length) {
-        throw this.throwErrorFormatters(new Error("weights length must match population length"));
+        throw this.throwErrorFormatters(
+          new Error("weights length must match population length"),
+        );
       }
 
       let sum = 0;
@@ -231,7 +248,9 @@ class Sample extends RandomMethodBuilder {
     this.validateNumber(k, "k");
 
     if (k < 0) {
-      throw this.throwErrorFormatters(new Error("sample size must be non-negative"));
+      throw this.throwErrorFormatters(
+        new Error("sample size must be non-negative"),
+      );
     }
 
     let expandedPopulation: any[] = [];
@@ -240,7 +259,9 @@ class Sample extends RandomMethodBuilder {
       this.validateArray(counts, "counts");
 
       if (counts.length !== population.length) {
-        throw this.throwErrorFormatters(new Error("counts length must match population length"));
+        throw this.throwErrorFormatters(
+          new Error("counts length must match population length"),
+        );
       }
 
       for (let i = 0; i < population.length; i++) {
@@ -248,7 +269,9 @@ class Sample extends RandomMethodBuilder {
         this.validateNumber(count, `counts[${i}]`);
 
         if (count < 0) {
-          throw this.throwErrorFormatters(new Error("counts must be non-negative"));
+          throw this.throwErrorFormatters(
+            new Error("counts must be non-negative"),
+          );
         }
 
         for (let j = 0; j < count; j++) {
@@ -260,7 +283,9 @@ class Sample extends RandomMethodBuilder {
     }
 
     if (k > expandedPopulation.length) {
-      throw this.throwErrorFormatters(new Error("sample larger than population"));
+      throw this.throwErrorFormatters(
+        new Error("sample larger than population"),
+      );
     }
 
     const pool = [...expandedPopulation];
@@ -419,7 +444,9 @@ class GammaVariate extends RandomMethodBuilder {
     this.validateNumber(beta, "beta");
 
     if (alpha <= 0 || beta <= 0) {
-      throw this.throwErrorFormatters(new Error("alpha and beta must be positive"));
+      throw this.throwErrorFormatters(
+        new Error("alpha and beta must be positive"),
+      );
     }
 
     if (alpha >= 1) {
@@ -432,7 +459,10 @@ class GammaVariate extends RandomMethodBuilder {
 
         if (v > 0) {
           const u = globalRNG.random();
-          if (u < 1 - 0.0331 * x ** 4 || Math.log(u) < 0.5 * x ** 2 + d * (1 - v + Math.log(v))) {
+          if (
+            u < 1 - 0.0331 * x ** 4 ||
+            Math.log(u) < 0.5 * x ** 2 + d * (1 - v + Math.log(v))
+          ) {
             return (d * v) / beta;
           }
         }
@@ -446,7 +476,10 @@ class GammaVariate extends RandomMethodBuilder {
 
         if (x + y <= 1) {
           if (x + y > 0) {
-            return (x / (x + y)) * new GammaVariate([1 + alpha, beta], [], this.environment).call();
+            return (
+              (x / (x + y)) *
+              new GammaVariate([1 + alpha, beta], [], this.environment).call()
+            );
           }
         }
       }
@@ -487,7 +520,9 @@ class WeibullVariate extends RandomMethodBuilder {
     this.validateNumber(beta, "beta");
 
     if (alpha <= 0 || beta <= 0) {
-      throw this.throwErrorFormatters(new Error("alpha and beta must be positive"));
+      throw this.throwErrorFormatters(
+        new Error("alpha and beta must be positive"),
+      );
     }
 
     return alpha * (-Math.log(1 - globalRNG.random())) ** (1 / beta);

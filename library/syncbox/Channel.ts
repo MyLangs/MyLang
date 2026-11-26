@@ -36,7 +36,10 @@ class Channel<T> {
    * Run a user hook (onSend / onRecv / onClose). Hooks are language functions, i.e.
    * generators: start them as their own task and do not wait for them (fire and forget).
    */
-  private fire(hook: ((...args: any[]) => any) | undefined, ...args: any[]): void {
+  private fire(
+    hook: ((...args: any[]) => any) | undefined,
+    ...args: any[]
+  ): void {
     if (!hook) return;
 
     const result = hook(...args);
@@ -92,7 +95,11 @@ class Channel<T> {
   replayClear() {
     const channel = this;
     return class extends FunctionBuilder {
-      constructor(args: any[] = [], astArgs: StmtType[] = [], environment: Environment) {
+      constructor(
+        args: any[] = [],
+        astArgs: StmtType[] = [],
+        environment: Environment,
+      ) {
         super(args, astArgs, environment);
       }
 
@@ -111,7 +118,11 @@ class Channel<T> {
   getReplay() {
     const channel = this;
     return class extends FunctionBuilder {
-      constructor(args: any[] = [], astArgs: StmtType[] = [], environment: Environment) {
+      constructor(
+        args: any[] = [],
+        astArgs: StmtType[] = [],
+        environment: Environment,
+      ) {
         super(args, astArgs, environment);
       }
 
@@ -129,7 +140,11 @@ class Channel<T> {
   close(): any {
     const channel = this;
     return class extends FunctionBuilder {
-      constructor(args: any[] = [], astArgs: StmtType[] = [], environment: Environment) {
+      constructor(
+        args: any[] = [],
+        astArgs: StmtType[] = [],
+        environment: Environment,
+      ) {
         super(args, astArgs, environment);
       }
 
@@ -151,7 +166,11 @@ class Channel<T> {
   isClosed(): any {
     const channel = this;
     return class extends FunctionBuilder {
-      constructor(args: any[] = [], astArgs: StmtType[] = [], environment: Environment) {
+      constructor(
+        args: any[] = [],
+        astArgs: StmtType[] = [],
+        environment: Environment,
+      ) {
         super(args, astArgs, environment);
       }
 
@@ -168,7 +187,11 @@ class Channel<T> {
   len(): any {
     const channel = this;
     return class extends FunctionBuilder {
-      constructor(args: any[] = [], astArgs: StmtType[] = [], environment: Environment) {
+      constructor(
+        args: any[] = [],
+        astArgs: StmtType[] = [],
+        environment: Environment,
+      ) {
         super(args, astArgs, environment);
       }
 
@@ -185,7 +208,11 @@ class Channel<T> {
   cap(): any {
     const channel = this;
     return class extends FunctionBuilder {
-      constructor(args: any[] = [], astArgs: StmtType[] = [], environment: Environment) {
+      constructor(
+        args: any[] = [],
+        astArgs: StmtType[] = [],
+        environment: Environment,
+      ) {
         super(args, astArgs, environment);
       }
 
@@ -202,7 +229,11 @@ class Channel<T> {
   trySend(): any {
     const channel = this;
     return class extends FunctionBuilder {
-      constructor(args: any[] = [], astArgs: StmtType[] = [], environment: Environment) {
+      constructor(
+        args: any[] = [],
+        astArgs: StmtType[] = [],
+        environment: Environment,
+      ) {
         super(args, astArgs, environment);
       }
 
@@ -249,7 +280,11 @@ class Channel<T> {
   tryRecv(): any {
     const channel = this;
     return class extends FunctionBuilder {
-      constructor(args: any[] = [], astArgs: StmtType[] = [], environment: Environment) {
+      constructor(
+        args: any[] = [],
+        astArgs: StmtType[] = [],
+        environment: Environment,
+      ) {
         super(args, astArgs, environment);
       }
 
@@ -289,7 +324,11 @@ class Channel<T> {
   send(): any {
     const channel = this;
     return class extends FunctionBuilder {
-      constructor(args: any[] = [], astArgs: StmtType[] = [], environment: Environment) {
+      constructor(
+        args: any[] = [],
+        astArgs: StmtType[] = [],
+        environment: Environment,
+      ) {
         super(args, astArgs, environment);
       }
 
@@ -347,7 +386,11 @@ class Channel<T> {
   recv(): any {
     const channel = this;
     return class extends FunctionBuilder {
-      constructor(args: any[] = [], astArgs: StmtType[] = [], environment: Environment) {
+      constructor(
+        args: any[] = [],
+        astArgs: StmtType[] = [],
+        environment: Environment,
+      ) {
         super(args, astArgs, environment);
       }
 
@@ -398,11 +441,14 @@ class Channel<T> {
           };
 
           if (channel.options.timeout) {
-            cancelTimer = runtime.scheduler.after(channel.options.timeout, () => {
-              remove();
-              channel.fire(channel.options.onRecv, null);
-              wake(null);
-            });
+            cancelTimer = runtime.scheduler.after(
+              channel.options.timeout,
+              () => {
+                remove();
+                channel.fire(channel.options.onRecv, null);
+                wake(null);
+              },
+            );
           }
 
           channel.recvQueue.push(waiter);

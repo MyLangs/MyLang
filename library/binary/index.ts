@@ -303,7 +303,9 @@ class Writer extends BinaryMethodBuilder {
 
           if (big) {
             (chunk as any)[method](
-              typeof input === "bigint" ? input : BigInt(this.assertInteger(input, "value")),
+              typeof input === "bigint"
+                ? input
+                : BigInt(this.assertInteger(input, "value")),
               0,
             );
           } else {

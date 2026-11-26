@@ -224,7 +224,11 @@ class Open extends UDPMethodBuilder {
 
             assertUsable(this);
 
-            if (state.queue.length === 0 && timeout !== undefined && timeout !== null) {
+            if (
+              state.queue.length === 0 &&
+              timeout !== undefined &&
+              timeout !== null
+            ) {
               this.assertInteger(timeout, "timeout");
 
               const { runtime } =

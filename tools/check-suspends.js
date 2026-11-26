@@ -63,9 +63,10 @@ function withoutNestedClasses(source) {
   // Also cut at `createResource(`: everything inside that call is the resource's members
   // and its release callback, which run later - `close: () => Promise.all(...)` is what
   // closing does, not what building did.
-  const cuts = [source.indexOf("class "), source.indexOf("createResource")].filter(
-    (at) => at !== -1,
-  );
+  const cuts = [
+    source.indexOf("class "),
+    source.indexOf("createResource"),
+  ].filter((at) => at !== -1);
 
   return cuts.length === 0 ? source : source.slice(0, Math.min(...cuts));
 }
@@ -92,7 +93,10 @@ function parks(fn, owner, seen = new Set()) {
     }
 
     // `yield new Something(...).call()` - another builder, which may park
-    if (name === "new" || /\bnew\s+\w+/.test(source.slice(match.index, match.index + 60))) {
+    if (
+      name === "new" ||
+      /\bnew\s+\w+/.test(source.slice(match.index, match.index + 60))
+    ) {
       return true;
     }
 
@@ -110,7 +114,8 @@ function parks(fn, owner, seen = new Set()) {
 
   // A promise handed back is waited on by the interpreter just the same - but only one
   // this call actually returns, not one built inside a callback it registered.
-  if (/return\s+(new Promise|Promise\s*\.\s*(all|race|resolve))/.test(source)) return true;
+  if (/return\s+(new Promise|Promise\s*\.\s*(all|race|resolve))/.test(source))
+    return true;
 
   return dependsOnCallback ? "callback" : false;
 }
@@ -167,7 +172,10 @@ function membersOf(source) {
 
 /** Does this member's `call` park? Same rules, applied to one extracted block. */
 function memberParks(block) {
-  const body = block.indexOf("class ", 1) === -1 ? block : block.slice(0, block.indexOf("class ", 1));
+  const body =
+    block.indexOf("class ", 1) === -1
+      ? block
+      : block.slice(0, block.indexOf("class ", 1));
   let dependsOnCallback = false;
 
   for (const match of body.matchAll(/yield\s+(?:\(0,\s*)?([\w.$]+)/g)) {
@@ -178,7 +186,8 @@ function memberParks(block) {
     else if (name === "new") return true;
   }
 
-  if (/return\s+(new Promise|Promise\s*\.\s*(all|race|resolve))/.test(body)) return true;
+  if (/return\s+(new Promise|Promise\s*\.\s*(all|race|resolve))/.test(body))
+    return true;
 
   return dependsOnCallback ? "callback" : false;
 }
@@ -200,7 +209,12 @@ const callbackRows = [];
 
 for (const readme of readmes(path.join(root, "library"))) {
   const dir = path.dirname(readme);
-  const compiled = path.join(root, "dist", path.relative(root, dir), "index.js");
+  const compiled = path.join(
+    root,
+    "dist",
+    path.relative(root, dir),
+    "index.js",
+  );
 
   if (!fs.existsSync(compiled)) continue;
 
@@ -231,7 +245,6 @@ for (const readme of readmes(path.join(root, "library"))) {
 
     if (verdict === null) continue;
 
-
     checked++;
 
     const said = claim.replace(/[*_`]/g, "").trim().toLowerCase();
@@ -240,7 +253,10 @@ for (const readme of readmes(path.join(root, "library"))) {
     const where = `${path.relative(root, readme)}:${line}  ${lib}.${method}`;
 
     if (verdict === "callback") {
-      if (claimsYes) callbackRows.push(`${where} — documented as suspending; it only suspends if the callback does`);
+      if (claimsYes)
+        callbackRows.push(
+          `${where} — documented as suspending; it only suspends if the callback does`,
+        );
 
       continue;
     }
@@ -258,7 +274,12 @@ for (const readme of readmes(path.join(root, "library"))) {
 // in this library actually defines it.
 for (const readme of readmes(path.join(root, "library"))) {
   const dir = path.dirname(readme);
-  const compiled = path.join(root, "dist", path.relative(root, dir), "index.js");
+  const compiled = path.join(
+    root,
+    "dist",
+    path.relative(root, dir),
+    "index.js",
+  );
 
   if (!fs.existsSync(compiled)) continue;
 
@@ -280,7 +301,11 @@ for (const readme of readmes(path.join(root, "library"))) {
   for (const key of Object.keys(target || {})) {
     const builder = target[key];
 
-    if (typeof builder !== "function" || !builder.prototype || typeof builder.prototype.call !== "function") {
+    if (
+      typeof builder !== "function" ||
+      !builder.prototype ||
+      typeof builder.prototype.call !== "function"
+    ) {
       continue;
     }
 
@@ -310,7 +335,10 @@ for (const readme of readmes(path.join(root, "library"))) {
     const where = `${path.relative(root, readme)}:${line}  ${obj}.${method} (${lib}.${member.owner})`;
 
     if (verdict === "callback") {
-      if (claimsYes) callbackRows.push(`${where} — documented as suspending; it only suspends if the callback does`);
+      if (claimsYes)
+        callbackRows.push(
+          `${where} — documented as suspending; it only suspends if the callback does`,
+        );
 
       continue;
     }
@@ -335,8 +363,12 @@ for (const { rows, verdict } of memberClaims.values()) {
   );
 }
 
-console.log(`${checked} library methods and ${memberChecked} methods on returned values checked`);
-console.log(`${wrong.length} wrong, ${callbackRows.length} depend on a callback\n`);
+console.log(
+  `${checked} library methods and ${memberChecked} methods on returned values checked`,
+);
+console.log(
+  `${wrong.length} wrong, ${callbackRows.length} depend on a callback\n`,
+);
 
 process.exitCode = wrong.length > 0 ? 1 : 0;
 

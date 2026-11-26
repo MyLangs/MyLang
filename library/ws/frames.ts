@@ -107,7 +107,9 @@ function decodeFrame(buffer: Buffer): Decoded | null {
   const kind = opcodeName(first & 0x0f);
 
   if (kind === null) {
-    throw new Error(`unsupported WebSocket opcode 0x${(first & 0x0f).toString(16)}`);
+    throw new Error(
+      `unsupported WebSocket opcode 0x${(first & 0x0f).toString(16)}`,
+    );
   }
 
   const masked = (second & 0x80) !== 0;
@@ -125,7 +127,9 @@ function decodeFrame(buffer: Buffer): Decoded | null {
     const value = buffer.readBigUInt64BE(offset);
 
     if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
-      throw new Error("WebSocket frame is larger than this runtime can address");
+      throw new Error(
+        "WebSocket frame is larger than this runtime can address",
+      );
     }
 
     length = Number(value);

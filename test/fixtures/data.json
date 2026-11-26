@@ -1,1 +1,6 @@
-{ "name": "fixture", "version": 3, "tags": ["a", "b"], "nested": { "ok": true } }
+{
+  "name": "fixture",
+  "version": 3,
+  "tags": ["a", "b"],
+  "nested": { "ok": true }
+}

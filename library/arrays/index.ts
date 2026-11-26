@@ -18,40 +18,55 @@ abstract class ArrayMethodBuilder extends FunctionBuilder {
 
   protected validateArray(arr: any, argName: string = "array"): void {
     if (argName && isTypeArgs(arr) !== "array") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "array",
-        received: isTypeArgs(arr),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "array",
+          received: isTypeArgs(arr),
+        },
+      );
     } else if (isTypeArgs(arr) !== "array") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsFirstTypeError, {
-        expectType: "array",
-        received: isTypeArgs(arr),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsFirstTypeError,
+        {
+          expectType: "array",
+          received: isTypeArgs(arr),
+        },
+      );
     }
   }
 
   protected validateFunction(func: any, argName: string = "callback"): void {
     if (isTypeArgs(func) !== "function") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "func",
-        received: isTypeArgs(func),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "func",
+          received: isTypeArgs(func),
+        },
+      );
     }
   }
 
   protected validateNumber(num: any, argName: string = "number"): void {
     if (isTypeArgs(num) !== "int") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "int",
-        received: isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "int",
+          received: isTypeArgs(num),
+        },
+      );
     }
   }
 
-  protected override *executeCallback(callbackFunc: any, args: any[]): Gen<any> {
+  protected override *executeCallback(
+    callbackFunc: any,
+    args: any[],
+  ): Gen<any> {
     if (this.isBuildModuleFunction(callbackFunc)) {
       return yield lift(new callbackFunc(args, [], this.environment).call());
     }
@@ -95,7 +110,11 @@ class Map extends ArrayMethodBuilder {
 
     const result = [];
     for (let i = 0; i < arr.length; i++) {
-      const mappedValue = yield this.executeCallback(callbackFunc, [arr[i], i, arr]);
+      const mappedValue = yield this.executeCallback(callbackFunc, [
+        arr[i],
+        i,
+        arr,
+      ]);
       result.push(mappedValue);
     }
 
@@ -111,7 +130,11 @@ class Filter extends ArrayMethodBuilder {
 
     const result = [];
     for (let i = 0; i < arr.length; i++) {
-      const shouldInclude = yield this.executeCallback(callbackFunc, [arr[i], i, arr]);
+      const shouldInclude = yield this.executeCallback(callbackFunc, [
+        arr[i],
+        i,
+        arr,
+      ]);
       if (shouldInclude) {
         result.push(arr[i]);
       }
@@ -130,14 +153,21 @@ class Reduce extends ArrayMethodBuilder {
     const hasInitialValue = this.args.length > 2;
 
     if (arr.length === 0 && !hasInitialValue) {
-      throw this.throwErrorFormatters(new Error("Reduce of empty array with no initial value"));
+      throw this.throwErrorFormatters(
+        new Error("Reduce of empty array with no initial value"),
+      );
     }
 
     let accumulator = hasInitialValue ? initialValue : arr[0];
     const startIndex = hasInitialValue ? 0 : 1;
 
     for (let i = startIndex; i < arr.length; i++) {
-      accumulator = yield this.executeCallback(callbackFunc, [accumulator, arr[i], i, arr]);
+      accumulator = yield this.executeCallback(callbackFunc, [
+        accumulator,
+        arr[i],
+        i,
+        arr,
+      ]);
     }
 
     return yield lift(accumulator);
@@ -153,14 +183,21 @@ class ReduceRight extends ArrayMethodBuilder {
     const hasInitialValue = this.args.length > 2;
 
     if (arr.length === 0 && !hasInitialValue) {
-      throw this.throwErrorFormatters(new Error("Reduce of empty array with no initial value"));
+      throw this.throwErrorFormatters(
+        new Error("Reduce of empty array with no initial value"),
+      );
     }
 
     let accumulator = hasInitialValue ? initialValue : arr[arr.length - 1];
     const startIndex = hasInitialValue ? arr.length - 1 : arr.length - 2;
 
     for (let i = startIndex; i >= 0; i--) {
-      accumulator = yield this.executeCallback(callbackFunc, [accumulator, arr[i], i, arr]);
+      accumulator = yield this.executeCallback(callbackFunc, [
+        accumulator,
+        arr[i],
+        i,
+        arr,
+      ]);
     }
 
     return yield lift(accumulator);
@@ -348,12 +385,19 @@ class Sort extends ArrayMethodBuilder {
 
       const self = this;
 
-      const partition = function* (array: any[], low: number, high: number): Gen<number> {
+      const partition = function* (
+        array: any[],
+        low: number,
+        high: number,
+      ): Gen<number> {
         const pivot = array[high];
         let i = low - 1;
 
         for (let j = low; j < high; j++) {
-          const compareResult: any = yield self.executeCallback(compareFn, [array[j], pivot]);
+          const compareResult: any = yield self.executeCallback(compareFn, [
+            array[j],
+            pivot,
+          ]);
           if (compareResult <= 0) {
             i++;
             [array[i], array[j]] = [array[j], array[i]];
@@ -364,7 +408,11 @@ class Sort extends ArrayMethodBuilder {
         return i + 1;
       };
 
-      const quickSort = function* (array: any[], low: number, high: number): Gen<void> {
+      const quickSort = function* (
+        array: any[],
+        low: number,
+        high: number,
+      ): Gen<void> {
         if (low < high) {
           const pivot = yield partition(array, low, high);
           yield quickSort(array, low, pivot - 1);
@@ -608,7 +656,10 @@ class ArrayFrom extends ArrayMethodBuilder {
       const result = [];
 
       for (let i = 0; i < baseArray.length; i++) {
-        const mappedValue = yield this.executeCallback(mapFn, [baseArray[i], i]);
+        const mappedValue = yield this.executeCallback(mapFn, [
+          baseArray[i],
+          i,
+        ]);
         result.push(mappedValue);
       }
 

@@ -79,7 +79,11 @@ class Connect extends TCPMethodBuilder {
         const onTimeout = () => {
           cleanup();
           socket.destroy();
-          fail(new Error(`connection to ${host}:${port} timed out after ${timeout}ms`));
+          fail(
+            new Error(
+              `connection to ${host}:${port} timed out after ${timeout}ms`,
+            ),
+          );
         };
 
         const cleanup = () => {
@@ -105,7 +109,9 @@ class Connect extends TCPMethodBuilder {
       socket.destroy();
 
       throw this.throwErrorFormatters(
-        new Error(`cannot connect to ${host}:${port}: ${error?.message ?? error}`),
+        new Error(
+          `cannot connect to ${host}:${port}: ${error?.message ?? error}`,
+        ),
       );
     }
 
@@ -383,7 +389,11 @@ class ConnectUnix extends TCPMethodBuilder {
         const onTimeout = () => {
           cleanup();
           socket.destroy();
-          fail(new Error(`connection to ${socketPath} timed out after ${timeout}ms`));
+          fail(
+            new Error(
+              `connection to ${socketPath} timed out after ${timeout}ms`,
+            ),
+          );
         };
 
         const cleanup = () => {
@@ -407,7 +417,9 @@ class ConnectUnix extends TCPMethodBuilder {
       socket.destroy();
 
       throw this.throwErrorFormatters(
-        new Error(`cannot connect to ${socketPath}: ${error?.message ?? error}`),
+        new Error(
+          `cannot connect to ${socketPath}: ${error?.message ?? error}`,
+        ),
       );
     }
 

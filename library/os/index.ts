@@ -22,26 +22,35 @@ abstract class OSMethodBuilder extends FunctionBuilder {
 
   protected validateString(str: any, argName?: string): void {
     if (argName && isTypeArgs(str) !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     } else if (isTypeArgs(str) !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsFirstTypeError, {
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsFirstTypeError,
+        {
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     }
   }
 
   protected validateNumber(num: any, argName: string = "number"): void {
     if (isTypeArgs(num) !== "int") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "int",
-        received: isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "int",
+          received: isTypeArgs(num),
+        },
+      );
     }
   }
 
@@ -326,14 +335,14 @@ class CpuUsage extends OSMethodBuilder {
       totalTick += times.idle + times.irq + times.nice + times.sys + times.user;
     });
 
-    const idle = totalIdle / cpus.length;
-    const total = totalTick / cpus.length;
+    const idle = totalIdle / (cpus.length || os.availableParallelism());
+    const total = totalTick / (cpus.length || os.availableParallelism());
     const usage = 100 - ~~((100 * idle) / total);
 
     return {
       usage,
       idle: 100 - usage,
-      count: cpus.length,
+      count: cpus.length || os.availableParallelism(),
       model: cpus[0]?.model || "Unknown",
     };
   }
@@ -356,7 +365,7 @@ class SystemInfo extends OSMethodBuilder {
         used: os.totalmem() - os.freemem(),
       },
       cpu: {
-        count: os.cpus().length,
+        count: os.cpus().length || os.availableParallelism(),
         model: os.cpus()[0]?.model || "Unknown",
         speed: os.cpus()[0]?.speed || 0,
       },
@@ -415,7 +424,9 @@ class Kill extends OSMethodBuilder {
       process.kill(pid, signal);
       return true;
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Cannot kill process ${pid}: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Cannot kill process ${pid}: ${error.message}`),
+      );
     }
   }
 }

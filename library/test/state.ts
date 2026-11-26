@@ -74,7 +74,9 @@ class TestState {
   selected(name: string): boolean {
     if (this.filter === null) return true;
 
-    return this.fullName(name).toLowerCase().includes(this.filter.toLowerCase());
+    return this.fullName(name)
+      .toLowerCase()
+      .includes(this.filter.toLowerCase());
   }
 
   reset(): void {

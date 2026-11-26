@@ -16,25 +16,25 @@ The information the old global exposed is in `os` and `os/system`.
 
 ## Suspension
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `process.run(command, args, options)` | yes | run to completion and collect the output |
-| `process.spawn(command, args, options)` | — | start a child to talk to while it runs |
-| `process.pipeline(stages, options)` | yes | run several programs, each feeding the next |
-| `child.write(data)` | yes | send to the child's standard input |
-| `child.read()` | yes | what the child has written, parking if nothing yet |
-| `child.readError()` | yes | the same for standard error |
-| `child.output()` | yes | everything the child writes, until it exits |
-| `child.wait()` | yes | park until it exits, then `{ code, signal, success }` |
-| `child.close()` | yes | kill it if still running (idempotent) |
-| `child.closeInput()` | — | tell the child there is no more input |
-| `child.kill(signal)` | — | `"SIGTERM"` by default |
-| `child.running()` / `child.exitCode()` | — | current state |
-| `child.pid` / `child.command` | — | fields |
-| `process.pid()` | — | this program's process id |
-| `process.exit(code)` | — | end the program (needs `--allow-sys`) |
-| `process.permissions()` | — | what this program is allowed to do |
-| `process.can(kind, target)` | — | may it? never throws |
+| Method                                  | Suspends | Description                                           |
+| --------------------------------------- | -------- | ----------------------------------------------------- |
+| `process.run(command, args, options)`   | yes      | run to completion and collect the output              |
+| `process.spawn(command, args, options)` | —        | start a child to talk to while it runs                |
+| `process.pipeline(stages, options)`     | yes      | run several programs, each feeding the next           |
+| `child.write(data)`                     | yes      | send to the child's standard input                    |
+| `child.read()`                          | yes      | what the child has written, parking if nothing yet    |
+| `child.readError()`                     | yes      | the same for standard error                           |
+| `child.output()`                        | yes      | everything the child writes, until it exits           |
+| `child.wait()`                          | yes      | park until it exits, then `{ code, signal, success }` |
+| `child.close()`                         | yes      | kill it if still running (idempotent)                 |
+| `child.closeInput()`                    | —        | tell the child there is no more input                 |
+| `child.kill(signal)`                    | —        | `"SIGTERM"` by default                                |
+| `child.running()` / `child.exitCode()`  | —        | current state                                         |
+| `child.pid` / `child.command`           | —        | fields                                                |
+| `process.pid()`                         | —        | this program's process id                             |
+| `process.exit(code)`                    | —        | end the program (needs `--allow-sys`)                 |
+| `process.permissions()`                 | —        | what this program is allowed to do                    |
+| `process.can(kind, target)`             | —        | may it? never throws                                  |
 
 Waiting for a child parks only the task that asked, so the rest of the program keeps
 running. Use `spawn` to run several commands at once.
@@ -53,14 +53,14 @@ killed and an error raised), `cwd`, `env`, `shell`.
 
 ## Permissions
 
-| Operation | Needs |
-| --- | --- |
-| `run`, `spawn` | `--allow-process`, which may name the commands allowed |
-| `pipeline` | `--allow-process` for **every** stage |
-| `options.cwd` | `--allow-read` for that directory |
-| `options.env` | `--allow-env` |
-| `process.exit` | `--allow-sys` |
-| `permissions`, `can`, `pid` | nothing |
+| Operation                   | Needs                                                  |
+| --------------------------- | ------------------------------------------------------ |
+| `run`, `spawn`              | `--allow-process`, which may name the commands allowed |
+| `pipeline`                  | `--allow-process` for **every** stage                  |
+| `options.cwd`               | `--allow-read` for that directory                      |
+| `options.env`               | `--allow-env`                                          |
+| `process.exit`              | `--allow-sys`                                          |
+| `permissions`, `can`, `pid` | nothing                                                |
 
 ```
 mylang run build.ml --allow-process=git,npm

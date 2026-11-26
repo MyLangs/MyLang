@@ -19,31 +19,41 @@ abstract class UUIDMethodBuilder extends FunctionBuilder {
 
   protected validateString(str: any, argName?: string): void {
     if (argName && isTypeArgs(str) !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     } else if (isTypeArgs(str) !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsFirstTypeError, {
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsFirstTypeError,
+        {
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     }
   }
 
   protected validateNumber(num: any, argName: string = "number"): void {
     if (isTypeArgs(num) !== "int") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "int",
-        received: isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "int",
+          received: isTypeArgs(num),
+        },
+      );
     }
   }
 
   protected validateUUID(uuid: string): boolean {
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     return uuidRegex.test(uuid);
   }
 
@@ -88,7 +98,9 @@ class V1 extends UUIDMethodBuilder {
       this.validateString(node, "node");
       nodeBytes = Buffer.from(node.replace(/[:-]/g, ""), "hex");
       if (nodeBytes.length !== 6) {
-        throw this.throwErrorFormatters(new Error("Node must be 6 bytes (MAC address format)"));
+        throw this.throwErrorFormatters(
+          new Error("Node must be 6 bytes (MAC address format)"),
+        );
       }
     } else {
       const interfaces = os.networkInterfaces();
@@ -137,7 +149,9 @@ class V3 extends UUIDMethodBuilder {
     this.validateString(name, "name");
 
     if (!this.validateUUID(namespace)) {
-      throw this.throwErrorFormatters(new Error("Invalid namespace UUID format"));
+      throw this.throwErrorFormatters(
+        new Error("Invalid namespace UUID format"),
+      );
     }
 
     const namespaceBytes = this.parseHex(namespace);
@@ -173,7 +187,9 @@ class V5 extends UUIDMethodBuilder {
     this.validateString(name, "name");
 
     if (!this.validateUUID(namespace)) {
-      throw this.throwErrorFormatters(new Error("Invalid namespace UUID format"));
+      throw this.throwErrorFormatters(
+        new Error("Invalid namespace UUID format"),
+      );
     }
 
     const namespaceBytes = this.parseHex(namespace);
@@ -233,7 +249,8 @@ class Parse extends UUIDMethodBuilder {
       const timeMid = parseInt(hex.slice(8, 12), 16);
       const timeHi = parseInt(hex.slice(12, 16), 16) & 0x0fff;
 
-      const timestamp = BigInt(timeLow) + (BigInt(timeMid) << 32n) + (BigInt(timeHi) << 48n);
+      const timestamp =
+        BigInt(timeLow) + (BigInt(timeMid) << 32n) + (BigInt(timeHi) << 48n);
       const unixTime = Number((timestamp - 0x01b21dd213814000n) / 10000n);
 
       result.timestamp = unixTime;
@@ -301,7 +318,9 @@ class FromBytes extends UUIDMethodBuilder {
     const [bytes] = this.args;
 
     if (!Array.isArray(bytes) || bytes.length !== 16) {
-      throw this.throwErrorFormatters(new Error("Bytes must be an array of 16 integers"));
+      throw this.throwErrorFormatters(
+        new Error("Bytes must be an array of 16 integers"),
+      );
     }
 
     const buffer = Buffer.from(bytes);
@@ -316,7 +335,9 @@ class FromHex extends UUIDMethodBuilder {
 
     const cleanHex = hex.replace(/[^0-9a-f]/gi, "");
     if (cleanHex.length !== 32) {
-      throw this.throwErrorFormatters(new Error("Hex string must be exactly 32 characters"));
+      throw this.throwErrorFormatters(
+        new Error("Hex string must be exactly 32 characters"),
+      );
     }
 
     return this.formatUUID(cleanHex.toLowerCase());
@@ -386,7 +407,8 @@ class Compare extends UUIDMethodBuilder {
 class Equal extends UUIDMethodBuilder {
   override call() {
     const [uuid1, uuid2] = this.args;
-    if (isTypeArgs(uuid1) !== "string" || isTypeArgs(uuid2) !== "string") return false;
+    if (isTypeArgs(uuid1) !== "string" || isTypeArgs(uuid2) !== "string")
+      return false;
 
     return uuid1.toLowerCase() === uuid2.toLowerCase();
   }
@@ -402,7 +424,9 @@ class Batch extends UUIDMethodBuilder {
       throw this.throwErrorFormatters(new Error("Count must be positive"));
     }
     if (![1, 3, 4, 5].includes(version)) {
-      throw this.throwErrorFormatters(new Error("Version must be 1, 3, 4, or 5"));
+      throw this.throwErrorFormatters(
+        new Error("Version must be 1, 3, 4, or 5"),
+      );
     }
 
     const uuids: string[] = [];
@@ -439,7 +463,8 @@ class Short extends UUIDMethodBuilder {
     const hex = uuidToConvert.replace(/-/g, "");
     const decimal = BigInt("0x" + hex);
 
-    const chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    const chars =
+      "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
     let result = "";
     let num = decimal;
 
@@ -457,14 +482,17 @@ class FromShort extends UUIDMethodBuilder {
     const [short] = this.args;
     this.validateString(short, "short");
 
-    const chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    const chars =
+      "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
     let decimal = 0n;
 
     for (let i = 0; i < short.length; i++) {
       const char = short[i];
       const index = chars.indexOf(char);
       if (index === -1) {
-        throw this.throwErrorFormatters(new Error("Invalid character in short UUID"));
+        throw this.throwErrorFormatters(
+          new Error("Invalid character in short UUID"),
+        );
       }
       decimal = decimal * 62n + BigInt(index);
     }
@@ -485,7 +513,9 @@ class GetTime extends UUIDMethodBuilder {
 
     const version = new Version([uuid], [], this.environment).call();
     if (version !== 1) {
-      throw this.throwErrorFormatters(new Error("UUID must be version 1 (time-based)"));
+      throw this.throwErrorFormatters(
+        new Error("UUID must be version 1 (time-based)"),
+      );
     }
 
     const parsed = new Parse([uuid], [], this.environment).call();

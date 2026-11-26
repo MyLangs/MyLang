@@ -21,25 +21,34 @@ abstract class RuntimeMethodBuilder extends FunctionBuilder {
 
   protected validateFunction(func: any, argName: string = "callback"): void {
     if (isTypeArgs(func) !== "function") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "function",
-        received: isTypeArgs(func),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "function",
+          received: isTypeArgs(func),
+        },
+      );
     }
   }
 
   protected validateNumber(value: any, argName: string): void {
     if (isTypeArgs(value) !== "int") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "int",
-        received: isTypeArgs(value),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "int",
+          received: isTypeArgs(value),
+        },
+      );
     }
   }
 
-  protected override *executeCallback(callbackFunc: any, args: any[]): Gen<any> {
+  protected override *executeCallback(
+    callbackFunc: any,
+    args: any[],
+  ): Gen<any> {
     if (this.isBuildModuleFunction(callbackFunc)) {
       return yield callNative(new callbackFunc(args, [], this.environment));
     }
@@ -118,7 +127,11 @@ class SchedulerBuilder extends RuntimeMethodBuilder {
             this.validateNumber(maxRuns, "maxRuns");
           }
 
-          const { cancel } = pool.scheduleRepeating(this.job(callback), intervalMs, maxRuns);
+          const { cancel } = pool.scheduleRepeating(
+            this.job(callback),
+            intervalMs,
+            maxRuns,
+          );
 
           return {
             cancel: class extends RuntimeMethodBuilder {
@@ -201,7 +214,9 @@ class RuntimeScheduleDelayed extends PoolMethodBuilder {
     this.validateFunction(callback);
     this.validateNumber(delayMs, "delayMs");
 
-    return this.handle(defaultPool.scheduleDelayed(this.job(callback), delayMs));
+    return this.handle(
+      defaultPool.scheduleDelayed(this.job(callback), delayMs),
+    );
   }
 }
 
@@ -222,7 +237,11 @@ class RuntimeScheduleRepeating extends PoolMethodBuilder {
       this.validateNumber(maxRuns, "maxRuns");
     }
 
-    const { cancel } = defaultPool.scheduleRepeating(this.job(callback), intervalMs, maxRuns);
+    const { cancel } = defaultPool.scheduleRepeating(
+      this.job(callback),
+      intervalMs,
+      maxRuns,
+    );
 
     return {
       cancel: class extends RuntimeMethodBuilder {
@@ -241,7 +260,10 @@ class RuntimeSpawn extends PoolMethodBuilder {
     const [callbackFunc] = this.args;
     this.validateFunction(callbackFunc);
 
-    const handler = runtime.scheduler.create(this.job(callbackFunc), "runtime-spawn");
+    const handler = runtime.scheduler.create(
+      this.job(callbackFunc),
+      "runtime-spawn",
+    );
 
     return {
       ...convertSpawnState(handler, this.environment),

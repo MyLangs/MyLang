@@ -9,7 +9,13 @@ class Duration extends TimeMethodBuilder {
     let totalMs: number;
 
     if (isTypeArgs(milliseconds) === "object") {
-      const { days = 0, hours = 0, minutes = 0, seconds = 0, milliseconds: ms = 0 } = milliseconds;
+      const {
+        days = 0,
+        hours = 0,
+        minutes = 0,
+        seconds = 0,
+        milliseconds: ms = 0,
+      } = milliseconds;
 
       totalMs =
         days * 24 * 60 * 60 * 1000 +
@@ -41,13 +47,17 @@ class Duration extends TimeMethodBuilder {
 
       hours: class extends TimeMethodBuilder {
         override call() {
-          return Math.floor((Math.abs(totalMs) % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+          return Math.floor(
+            (Math.abs(totalMs) % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60),
+          );
         }
       },
 
       minutes: class extends TimeMethodBuilder {
         override call() {
-          return Math.floor((Math.abs(totalMs) % (1000 * 60 * 60)) / (1000 * 60));
+          return Math.floor(
+            (Math.abs(totalMs) % (1000 * 60 * 60)) / (1000 * 60),
+          );
         }
       },
 
@@ -67,7 +77,11 @@ class Duration extends TimeMethodBuilder {
         override call() {
           const [other] = this.args;
           if (typeof other === "object" && "totalMilliseconds" in other) {
-            return new Duration([totalMs + other.totalMilliseconds], [], this.environment).call();
+            return new Duration(
+              [totalMs + other.totalMilliseconds],
+              [],
+              this.environment,
+            ).call();
           } else {
             this.validateNumber(other, "duration");
             return new Duration([totalMs + other], [], this.environment).call();
@@ -79,7 +93,11 @@ class Duration extends TimeMethodBuilder {
         override call() {
           const [other] = this.args;
           if (typeof other === "object" && "totalMilliseconds" in other) {
-            return new Duration([totalMs - other.totalMilliseconds], [], this.environment).call();
+            return new Duration(
+              [totalMs - other.totalMilliseconds],
+              [],
+              this.environment,
+            ).call();
           } else {
             this.validateNumber(other, "duration");
             return new Duration([totalMs - other], [], this.environment).call();
@@ -181,12 +199,15 @@ class Duration extends TimeMethodBuilder {
           const absMs = Math.abs(totalMs);
 
           const days = Math.floor(absMs / (1000 * 60 * 60 * 24));
-          const hours = Math.floor((absMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+          const hours = Math.floor(
+            (absMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60),
+          );
           const minutes = Math.floor((absMs % (1000 * 60 * 60)) / (1000 * 60));
           const seconds = Math.floor((absMs % (1000 * 60)) / 1000);
           const ms = Math.floor(absMs % 1000);
 
-          const pad = (num: number, length = 2) => num.toString().padStart(length, "0");
+          const pad = (num: number, length = 2) =>
+            num.toString().padStart(length, "0");
 
           let result = template
             .replace(/DD/g, pad(days))
@@ -210,7 +231,9 @@ class Duration extends TimeMethodBuilder {
           const absMs = Math.abs(totalMs);
 
           const days = Math.floor(absMs / (1000 * 60 * 60 * 24));
-          const hours = Math.floor((absMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+          const hours = Math.floor(
+            (absMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60),
+          );
           const minutes = Math.floor((absMs % (1000 * 60 * 60)) / (1000 * 60));
           const seconds = Math.floor((absMs % (1000 * 60)) / 1000);
           const ms = Math.floor(absMs % 1000);

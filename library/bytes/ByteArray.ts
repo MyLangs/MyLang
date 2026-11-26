@@ -25,7 +25,9 @@ class ByteArray extends BytesMethodBuilder {
     } else if (Buffer.isBuffer(source?.[Environment.SymbolBuffer])) {
       buffer = new Uint8Array(source[Environment.SymbolBuffer]);
     } else {
-      throw this.throwErrorFormatters(new Error("Invalid source type for ByteArray"));
+      throw this.throwErrorFormatters(
+        new Error("Invalid source type for ByteArray"),
+      );
     }
 
     return {
@@ -40,7 +42,9 @@ class ByteArray extends BytesMethodBuilder {
           this.validateNumber(index, "index");
           if (index < 0 || index >= buffer.length) {
             throw this.throwErrorFormatters(
-              new Error(`Index ${index} out of bounds for buffer of length ${buffer.length}`),
+              new Error(
+                `Index ${index} out of bounds for buffer of length ${buffer.length}`,
+              ),
             );
           }
           return buffer[index];
@@ -54,7 +58,9 @@ class ByteArray extends BytesMethodBuilder {
           this.validateNumber(value, "value");
           if (index < 0 || index >= buffer.length) {
             throw this.throwErrorFormatters(
-              new Error(`Index ${index} out of bounds for buffer of length ${buffer.length}`),
+              new Error(
+                `Index ${index} out of bounds for buffer of length ${buffer.length}`,
+              ),
             );
           }
           if (value < 0 || value > 255) {
@@ -71,7 +77,9 @@ class ByteArray extends BytesMethodBuilder {
         override call() {
           const [item] = this.args;
           if (typeof item !== "number" || item < 0 || item > 255) {
-            throw this.throwErrorFormatters(new Error("Item must be an integer between 0 and 255"));
+            throw this.throwErrorFormatters(
+              new Error("Item must be an integer between 0 and 255"),
+            );
           }
 
           const newBuffer = new Uint8Array(buffer.length + 1);
@@ -116,7 +124,9 @@ class ByteArray extends BytesMethodBuilder {
           this.validateNumber(item, "item");
 
           if (item < 0 || item > 255) {
-            throw this.throwErrorFormatters(new Error("Item must be between 0 and 255"));
+            throw this.throwErrorFormatters(
+              new Error("Item must be between 0 and 255"),
+            );
           }
 
           const actualIndex = Math.max(0, Math.min(index, buffer.length));
@@ -136,12 +146,16 @@ class ByteArray extends BytesMethodBuilder {
           const [index = -1] = this.args;
 
           if (buffer.length === 0) {
-            throw this.throwErrorFormatters(new Error("pop from empty bytearray"));
+            throw this.throwErrorFormatters(
+              new Error("pop from empty bytearray"),
+            );
           }
 
           const actualIndex = index < 0 ? buffer.length + index : index;
           if (actualIndex < 0 || actualIndex >= buffer.length) {
-            throw this.throwErrorFormatters(new Error("pop index out of range"));
+            throw this.throwErrorFormatters(
+              new Error("pop index out of range"),
+            );
           }
 
           const value = buffer[actualIndex];
@@ -162,7 +176,9 @@ class ByteArray extends BytesMethodBuilder {
 
           const index = buffer.indexOf(value);
           if (index === -1) {
-            throw this.throwErrorFormatters(new Error("bytearray.remove(x): x not in bytearray"));
+            throw this.throwErrorFormatters(
+              new Error("bytearray.remove(x): x not in bytearray"),
+            );
           }
 
           const newBuffer = new Uint8Array(buffer.length - 1);

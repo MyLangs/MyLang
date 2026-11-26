@@ -62,9 +62,7 @@ abstract class CryptoMethodBuilder extends FunctionBuilder {
   constructor(args: any[], astArgs: StmtType[], environment: Environment) {
     // `Bytes` / `ByteArray` values are accepted wherever a buffer is: unwrap them once
     super(
-      args.map((arg) =>
-        unwrapBuffer(arg) ?? arg,
-      ),
+      args.map((arg) => unwrapBuffer(arg) ?? arg),
       astArgs,
       environment,
     );
@@ -83,66 +81,106 @@ abstract class CryptoMethodBuilder extends FunctionBuilder {
     };
   }
 
-  protected validateString(str: any, argName: string = "string"): asserts str is string {
+  protected validateString(
+    str: any,
+    argName: string = "string",
+  ): asserts str is string {
     if (isTypeArgs(str) !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     }
   }
 
   protected validateBuffer(buf: any, argName: string = "buffer"): void {
     if (!Buffer.isBuffer(buf) && isTypeArgs(buf) !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "buffer or string",
-        received: isTypeArgs(buf),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "buffer or string",
+          received: isTypeArgs(buf),
+        },
+      );
     }
   }
 
-  protected validateNumber(num: any, argName: string = "number"): asserts num is number {
+  protected validateNumber(
+    num: any,
+    argName: string = "number",
+  ): asserts num is number {
     if (isTypeArgs(num) !== "int" && isTypeArgs(num) !== "float") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "number",
-        received: isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "number",
+          received: isTypeArgs(num),
+        },
+      );
     }
   }
 
-  protected validateBoolean(bool: any, argName: string = "boolean"): asserts bool is boolean {
+  protected validateBoolean(
+    bool: any,
+    argName: string = "boolean",
+  ): asserts bool is boolean {
     if (isTypeArgs(bool) !== "boolean") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "boolean",
-        received: isTypeArgs(bool),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "boolean",
+          received: isTypeArgs(bool),
+        },
+      );
     }
   }
 
-  protected validateObject(obj: any, argName: string = "object"): asserts obj is object {
+  protected validateObject(
+    obj: any,
+    argName: string = "object",
+  ): asserts obj is object {
     if (isTypeArgs(obj) !== "object") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "object",
-        received: isTypeArgs(obj),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "object",
+          received: isTypeArgs(obj),
+        },
+      );
     }
   }
 
   protected validateEncoding(encoding: any): asserts encoding is Encoding {
-    const validEncodings: Encoding[] = ["hex", "base64", "base64url", "utf8", "utf-8", "binary"];
+    const validEncodings: Encoding[] = [
+      "hex",
+      "base64",
+      "base64url",
+      "utf8",
+      "utf-8",
+      "binary",
+    ];
     if (!validEncodings.includes(encoding)) {
-      throw this.throwErrorFormatters(new Error(`Invalid encoding: ${encoding}. Valid encodings are: ${validEncodings.join(", ")}`));
+      throw this.throwErrorFormatters(
+        new Error(
+          `Invalid encoding: ${encoding}. Valid encodings are: ${validEncodings.join(", ")}`,
+        ),
+      );
     }
   }
 
   protected validatePositive(num: number, argName: string = "number"): void {
     if (num <= 0) {
-      throw this.throwErrorFormatters(new Error(`${argName} must be positive, got: ${num}`));
+      throw this.throwErrorFormatters(
+        new Error(`${argName} must be positive, got: ${num}`),
+      );
     }
   }
 
@@ -188,9 +226,16 @@ abstract class CryptoMethodBuilder extends FunctionBuilder {
     });
   }
 
-  protected validateRange(num: number, min: number, max: number, argName: string = "number"): void {
+  protected validateRange(
+    num: number,
+    min: number,
+    max: number,
+    argName: string = "number",
+  ): void {
     if (num < min || num > max) {
-      throw this.throwErrorFormatters(new Error(`${argName} must be between ${min} and ${max}, got: ${num}`));
+      throw this.throwErrorFormatters(
+        new Error(`${argName} must be between ${min} and ${max}, got: ${num}`),
+      );
     }
   }
 
@@ -223,10 +268,16 @@ abstract class CryptoMethodBuilder extends FunctionBuilder {
     return this.toBuffer(value);
   }
 
-  protected ensureBufferLength(buffer: Buffer, expectedLength: number, argName: string): void {
+  protected ensureBufferLength(
+    buffer: Buffer,
+    expectedLength: number,
+    argName: string,
+  ): void {
     if (buffer.length !== expectedLength) {
       throw this.throwErrorFormatters(
-        new Error(`${argName} must be ${expectedLength} bytes, got: ${buffer.length} bytes`)
+        new Error(
+          `${argName} must be ${expectedLength} bytes, got: ${buffer.length} bytes`,
+        ),
       );
     }
   }
@@ -252,7 +303,10 @@ class Md5 extends CryptoMethodBuilder {
       this.validateEncoding(encoding);
     }
 
-    return crypto.createHash("md5").update(this.toBuffer(data)).digest(encoding as crypto.BinaryToTextEncoding);
+    return crypto
+      .createHash("md5")
+      .update(this.toBuffer(data))
+      .digest(encoding as crypto.BinaryToTextEncoding);
   }
 }
 
@@ -264,7 +318,10 @@ class Sha1 extends CryptoMethodBuilder {
       this.validateEncoding(encoding);
     }
 
-    return crypto.createHash("sha1").update(this.toBuffer(data)).digest(encoding as crypto.BinaryToTextEncoding);
+    return crypto
+      .createHash("sha1")
+      .update(this.toBuffer(data))
+      .digest(encoding as crypto.BinaryToTextEncoding);
   }
 }
 
@@ -276,7 +333,10 @@ class Sha256 extends CryptoMethodBuilder {
       this.validateEncoding(encoding);
     }
 
-    return crypto.createHash("sha256").update(this.toBuffer(data)).digest(encoding as crypto.BinaryToTextEncoding);
+    return crypto
+      .createHash("sha256")
+      .update(this.toBuffer(data))
+      .digest(encoding as crypto.BinaryToTextEncoding);
   }
 }
 
@@ -288,7 +348,10 @@ class Sha384 extends CryptoMethodBuilder {
       this.validateEncoding(encoding);
     }
 
-    return crypto.createHash("sha384").update(this.toBuffer(data)).digest(encoding as crypto.BinaryToTextEncoding);
+    return crypto
+      .createHash("sha384")
+      .update(this.toBuffer(data))
+      .digest(encoding as crypto.BinaryToTextEncoding);
   }
 }
 
@@ -300,7 +363,10 @@ class Sha512 extends CryptoMethodBuilder {
       this.validateEncoding(encoding);
     }
 
-    return crypto.createHash("sha512").update(this.toBuffer(data)).digest(encoding as crypto.BinaryToTextEncoding);
+    return crypto
+      .createHash("sha512")
+      .update(this.toBuffer(data))
+      .digest(encoding as crypto.BinaryToTextEncoding);
   }
 }
 
@@ -314,9 +380,16 @@ class Hash extends CryptoMethodBuilder {
     }
 
     try {
-      return crypto.createHash(algorithm).update(this.toBuffer(data)).digest(encoding as crypto.BinaryToTextEncoding);
+      return crypto
+        .createHash(algorithm)
+        .update(this.toBuffer(data))
+        .digest(encoding as crypto.BinaryToTextEncoding);
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Unsupported hash algorithm: ${algorithm}. Error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(
+          `Unsupported hash algorithm: ${algorithm}. Error: ${error.message}`,
+        ),
+      );
     }
   }
 }
@@ -381,7 +454,10 @@ class HmacMd5 extends CryptoMethodBuilder {
       this.validateEncoding(encoding);
     }
 
-    return crypto.createHmac("md5", this.toBuffer(key)).update(this.toBuffer(data)).digest(encoding as crypto.BinaryToTextEncoding);
+    return crypto
+      .createHmac("md5", this.toBuffer(key))
+      .update(this.toBuffer(data))
+      .digest(encoding as crypto.BinaryToTextEncoding);
   }
 }
 
@@ -394,7 +470,10 @@ class HmacSha256 extends CryptoMethodBuilder {
       this.validateEncoding(encoding);
     }
 
-    return crypto.createHmac("sha256", this.toBuffer(key)).update(this.toBuffer(data)).digest(encoding as crypto.BinaryToTextEncoding);
+    return crypto
+      .createHmac("sha256", this.toBuffer(key))
+      .update(this.toBuffer(data))
+      .digest(encoding as crypto.BinaryToTextEncoding);
   }
 }
 
@@ -407,7 +486,10 @@ class HmacSha512 extends CryptoMethodBuilder {
       this.validateEncoding(encoding);
     }
 
-    return crypto.createHmac("sha512", this.toBuffer(key)).update(this.toBuffer(data)).digest(encoding as crypto.BinaryToTextEncoding);
+    return crypto
+      .createHmac("sha512", this.toBuffer(key))
+      .update(this.toBuffer(data))
+      .digest(encoding as crypto.BinaryToTextEncoding);
   }
 }
 
@@ -422,9 +504,14 @@ class Hmac extends CryptoMethodBuilder {
     }
 
     try {
-      return crypto.createHmac(algorithm, this.toBuffer(key)).update(this.toBuffer(data)).digest(encoding as crypto.BinaryToTextEncoding);
+      return crypto
+        .createHmac(algorithm, this.toBuffer(key))
+        .update(this.toBuffer(data))
+        .digest(encoding as crypto.BinaryToTextEncoding);
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`HMAC error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`HMAC error: ${error.message}`),
+      );
     }
   }
 }
@@ -435,11 +522,11 @@ class Base64Encode extends CryptoMethodBuilder {
     this.validateBuffer(data, "data");
 
     const encoded = this.toBuffer(data).toString("base64");
-    
+
     if (urlSafe) {
       return encoded.replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
     }
-    
+
     return encoded;
   }
 }
@@ -464,7 +551,9 @@ class Base64Decode extends CryptoMethodBuilder {
       // Anyone who wanted text calls `.toString()` on the result.
       return this.toBytes(Buffer.from(normalized, "base64"));
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Base64 decode error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Base64 decode error: ${error.message}`),
+      );
     }
   }
 }
@@ -488,7 +577,9 @@ class HexDecode extends CryptoMethodBuilder {
       // worked this way, so the two libraries now agree.
       return this.toBytes(Buffer.from(data, "hex"));
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Hex decode error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Hex decode error: ${error.message}`),
+      );
     }
   }
 }
@@ -510,7 +601,9 @@ class UrlDecode extends CryptoMethodBuilder {
     try {
       return decodeURIComponent(data);
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`URL decode error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`URL decode error: ${error.message}`),
+      );
     }
   }
 }
@@ -526,7 +619,9 @@ class RandomBytes extends CryptoMethodBuilder {
     }
 
     const buffer = crypto.randomBytes(size);
-    return encoding ? buffer.toString(encoding as BufferEncoding) : this.wrapBytes(buffer);
+    return encoding
+      ? buffer.toString(encoding as BufferEncoding)
+      : this.wrapBytes(buffer);
   }
 }
 
@@ -544,7 +639,9 @@ class RandomInt extends CryptoMethodBuilder {
     this.validateNumber(max, "max");
 
     if (min >= max) {
-      throw this.throwErrorFormatters(new Error(`min must be less than max. Got min: ${min}, max: ${max}`));
+      throw this.throwErrorFormatters(
+        new Error(`min must be less than max. Got min: ${min}, max: ${max}`),
+      );
     }
 
     return crypto.randomInt(min, max);
@@ -567,14 +664,16 @@ class RandomString extends CryptoMethodBuilder {
     const charsets: Record<string, string> = {
       numeric: "0123456789",
       alpha: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
-      alphanumeric: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
+      alphanumeric:
+        "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
       hex: "0123456789abcdef",
-      base64: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
+      base64:
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
     };
 
     const chars = charsets[charset] || charset;
     const bytes = crypto.randomBytes(length);
-    
+
     let result = "";
     for (let i = 0; i < length; i++) {
       const byte = bytes[i];
@@ -620,12 +719,14 @@ class RandomPassword extends CryptoMethodBuilder {
     }
 
     if (chars.length === 0) {
-      throw this.throwErrorFormatters(new Error("No characters available for password generation"));
+      throw this.throwErrorFormatters(
+        new Error("No characters available for password generation"),
+      );
     }
 
     const bytes = crypto.randomBytes(length * 2);
     let result = "";
-    
+
     for (let i = 0; i < length; i++) {
       const byte = bytes[i];
       if (byte !== undefined) {
@@ -661,7 +762,11 @@ class AesEncrypt extends CryptoMethodBuilder {
     if (keyBuffer.length === keyLength) {
       actualKey = keyBuffer;
     } else if (keyBuffer.length < keyLength) {
-      actualKey = crypto.createHash("sha256").update(keyBuffer).digest().slice(0, keyLength);
+      actualKey = crypto
+        .createHash("sha256")
+        .update(keyBuffer)
+        .digest()
+        .slice(0, keyLength);
     } else {
       actualKey = keyBuffer.slice(0, keyLength);
     }
@@ -675,8 +780,12 @@ class AesEncrypt extends CryptoMethodBuilder {
 
     try {
       const cipher = crypto.createCipheriv(algorithm, actualKey, ivBuffer);
-      
-      let encrypted = cipher.update(this.toBuffer(data), undefined, encoding as crypto.BinaryToTextEncoding);
+
+      let encrypted = cipher.update(
+        this.toBuffer(data),
+        undefined,
+        encoding as crypto.BinaryToTextEncoding,
+      );
       encrypted += cipher.final(encoding as crypto.BinaryToTextEncoding);
 
       if (outputFormat === "object") {
@@ -687,7 +796,9 @@ class AesEncrypt extends CryptoMethodBuilder {
         };
 
         if (algorithm.includes("gcm")) {
-          result.authTag = (cipher as any).getAuthTag().toString(encoding as BufferEncoding);
+          result.authTag = (cipher as any)
+            .getAuthTag()
+            .toString(encoding as BufferEncoding);
         }
 
         return result;
@@ -695,7 +806,9 @@ class AesEncrypt extends CryptoMethodBuilder {
 
       return encrypted;
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Encryption error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Encryption error: ${error.message}`),
+      );
     }
   }
 }
@@ -707,15 +820,12 @@ class AesDecrypt extends CryptoMethodBuilder {
     this.validateObject(options, "options");
 
     const opts = options as DecryptOptions;
-    const {
-      algorithm = "aes-256-gcm",
-      iv,
-      authTag,
-      encoding = "hex",
-    } = opts;
+    const { algorithm = "aes-256-gcm", iv, authTag, encoding = "hex" } = opts;
 
     if (!iv) {
-      throw this.throwErrorFormatters(new Error("IV is required for decryption"));
+      throw this.throwErrorFormatters(
+        new Error("IV is required for decryption"),
+      );
     }
 
     this.validateString(algorithm, "algorithm");
@@ -727,7 +837,11 @@ class AesDecrypt extends CryptoMethodBuilder {
     if (keyBuffer.length === keyLength) {
       actualKey = keyBuffer;
     } else if (keyBuffer.length < keyLength) {
-      actualKey = crypto.createHash("sha256").update(keyBuffer).digest().slice(0, keyLength);
+      actualKey = crypto
+        .createHash("sha256")
+        .update(keyBuffer)
+        .digest()
+        .slice(0, keyLength);
     } else {
       actualKey = keyBuffer.slice(0, keyLength);
     }
@@ -739,17 +853,25 @@ class AesDecrypt extends CryptoMethodBuilder {
 
       if (algorithm.includes("gcm")) {
         if (!authTag) {
-          throw this.throwErrorFormatters(new Error("Auth tag is required for GCM mode decryption"));
+          throw this.throwErrorFormatters(
+            new Error("Auth tag is required for GCM mode decryption"),
+          );
         }
         (decipher as any).setAuthTag(this.decodeBinary(authTag, encoding));
       }
 
-      let decrypted = decipher.update(encryptedData, encoding as crypto.BinaryToTextEncoding, "utf-8");
+      let decrypted = decipher.update(
+        encryptedData,
+        encoding as crypto.BinaryToTextEncoding,
+        "utf-8",
+      );
       decrypted += decipher.final("utf-8");
 
       return decrypted;
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Decryption error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Decryption error: ${error.message}`),
+      );
     }
   }
 }
@@ -761,16 +883,27 @@ class Encrypt extends CryptoMethodBuilder {
     this.validateBuffer(password, "password");
 
     const salt = crypto.randomBytes(32);
-    const key = yield this.pbkdf2(this.toBuffer(password), salt, 100000, 32, "sha256");
+    const key = yield this.pbkdf2(
+      this.toBuffer(password),
+      salt,
+      100000,
+      32,
+      "sha256",
+    );
     const iv = crypto.randomBytes(16);
 
     const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
-    const encrypted = Buffer.concat([cipher.update(this.toBuffer(data)), cipher.final()]);
+    const encrypted = Buffer.concat([
+      cipher.update(this.toBuffer(data)),
+      cipher.final(),
+    ]);
     const authTag = (cipher as any).getAuthTag();
 
     const result = Buffer.concat([salt, iv, authTag, encrypted]);
 
-    return (options as any).encoding ? result.toString((options as any).encoding as BufferEncoding) : this.wrapBytes(result);
+    return (options as any).encoding
+      ? result.toString((options as any).encoding as BufferEncoding)
+      : this.wrapBytes(result);
   }
 }
 
@@ -787,20 +920,31 @@ class Decrypt extends CryptoMethodBuilder {
     const authTag = buffer.slice(48, 64);
     const encrypted = buffer.slice(64);
 
-    const key = yield this.pbkdf2(this.toBuffer(password), salt, 100000, 32, "sha256");
+    const key = yield this.pbkdf2(
+      this.toBuffer(password),
+      salt,
+      100000,
+      32,
+      "sha256",
+    );
 
     try {
       const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
       (decipher as any).setAuthTag(authTag);
 
-      const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
+      const decrypted = Buffer.concat([
+        decipher.update(encrypted),
+        decipher.final(),
+      ]);
 
       // `bytes`. Returning text meant encrypting binary and decrypting it did not give
       // the binary back - the invalid UTF-8 was replaced on the way out, silently. Text
       // round trips the same as before through `.toString()`.
       return this.toBytes(decrypted);
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Decryption failed: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Decryption failed: ${error.message}`),
+      );
     }
   }
 }
@@ -849,7 +993,14 @@ class ConstantTimeCompare extends CryptoMethodBuilder {
 
 class Pbkdf2 extends CryptoMethodBuilder {
   override *call(): Gen<any> {
-    const [password, salt, iterations, keylen, digest = "sha256", encoding = "hex"] = this.args;
+    const [
+      password,
+      salt,
+      iterations,
+      keylen,
+      digest = "sha256",
+      encoding = "hex",
+    ] = this.args;
     this.validateBuffer(password, "password");
     this.validateBuffer(salt, "salt");
     this.validateNumber(iterations, "iterations");
@@ -867,9 +1018,13 @@ class Pbkdf2 extends CryptoMethodBuilder {
         digest,
       );
 
-      return encoding ? derived.toString(encoding as BufferEncoding) : this.wrapBytes(derived);
+      return encoding
+        ? derived.toString(encoding as BufferEncoding)
+        : this.wrapBytes(derived);
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`PBKDF2 error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`PBKDF2 error: ${error.message}`),
+      );
     }
   }
 }
@@ -890,9 +1045,13 @@ class Scrypt extends CryptoMethodBuilder {
         options,
       );
 
-      return encoding ? derived.toString(encoding as BufferEncoding) : this.wrapBytes(derived);
+      return encoding
+        ? derived.toString(encoding as BufferEncoding)
+        : this.wrapBytes(derived);
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Scrypt error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Scrypt error: ${error.message}`),
+      );
     }
   }
 }
@@ -916,9 +1075,13 @@ class Hkdf extends CryptoMethodBuilder {
 
       // `hkdfSync` yields an ArrayBuffer: convert it, then encode it
       const okm = Buffer.from(derived);
-      return encoding ? okm.toString(encoding as BufferEncoding) : this.wrapBytes(okm);
+      return encoding
+        ? okm.toString(encoding as BufferEncoding)
+        : this.wrapBytes(okm);
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`HKDF error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`HKDF error: ${error.message}`),
+      );
     }
   }
 }
@@ -937,7 +1100,7 @@ class DeriveKey extends CryptoMethodBuilder {
     } = opts;
 
     const saltBuffer = salt ? this.toBuffer(salt) : crypto.randomBytes(32);
-    
+
     const key = yield this.pbkdf2(
       this.toBuffer(password),
       saltBuffer,
@@ -976,9 +1139,13 @@ class Sign extends CryptoMethodBuilder {
       }
 
       const signature = sign.sign(passphrase ? signOptions : privateKey);
-      return encoding ? signature.toString(encoding as BufferEncoding) : this.wrapBytes(signature);
+      return encoding
+        ? signature.toString(encoding as BufferEncoding)
+        : this.wrapBytes(signature);
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Signing error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Signing error: ${error.message}`),
+      );
     }
   }
 }
@@ -997,13 +1164,16 @@ class Verify extends CryptoMethodBuilder {
       const verify = crypto.createVerify(algorithm);
       verify.update(this.toBuffer(data));
 
-      const sigBuffer = typeof signature === "string" 
-        ? Buffer.from(signature, encoding as BufferEncoding)
-        : this.toBuffer(signature);
+      const sigBuffer =
+        typeof signature === "string"
+          ? Buffer.from(signature, encoding as BufferEncoding)
+          : this.toBuffer(signature);
 
       return verify.verify(publicKey, sigBuffer);
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Verification error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Verification error: ${error.message}`),
+      );
     }
   }
 }
@@ -1050,7 +1220,9 @@ class GenerateKeyPair extends CryptoMethodBuilder {
 
       return { publicKey, privateKey };
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Key pair generation error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Key pair generation error: ${error.message}`),
+      );
     }
   }
 }
@@ -1079,10 +1251,7 @@ class HashPassword extends CryptoMethodBuilder {
     this.validateBuffer(password, "password");
 
     const opts = options as HashPasswordOptions;
-    const {
-      saltRounds = 10,
-      algorithm = "sha256",
-    } = opts;
+    const { saltRounds = 10, algorithm = "sha256" } = opts;
 
     const iterations = Math.pow(2, saltRounds);
     const salt = crypto.randomBytes(16);
@@ -1110,11 +1279,16 @@ class VerifyPassword extends CryptoMethodBuilder {
 
     try {
       const parts = hash.split("$");
-      if (parts.length !== 5 || parts[0] !== "" || !parts[1]?.startsWith("pbkdf2")) {
+      if (
+        parts.length !== 5 ||
+        parts[0] !== "" ||
+        !parts[1]?.startsWith("pbkdf2")
+      ) {
         throw new Error("Invalid hash format");
       }
 
-      const digest = parts[1] === "pbkdf2" ? "sha256" : parts[1].slice("pbkdf2-".length);
+      const digest =
+        parts[1] === "pbkdf2" ? "sha256" : parts[1].slice("pbkdf2-".length);
 
       const iterationsStr = parts[2];
       const saltStr = parts[3];
@@ -1137,10 +1311,12 @@ class VerifyPassword extends CryptoMethodBuilder {
 
       return crypto.timingSafeEqual(
         Buffer.from(storedHash, "base64"),
-        computed
+        computed,
       );
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Password verification error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Password verification error: ${error.message}`),
+      );
     }
   }
 }
@@ -1151,19 +1327,19 @@ class Crc32 extends CryptoMethodBuilder {
     this.validateBuffer(data, "data");
 
     const buffer = this.toBuffer(data);
-    let crc = 0xFFFFFFFF;
+    let crc = 0xffffffff;
 
     for (let i = 0; i < buffer.length; i++) {
       const byte = buffer[i];
       if (byte !== undefined) {
         crc = crc ^ byte;
         for (let j = 0; j < 8; j++) {
-          crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
+          crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
         }
       }
     }
 
-    return (crc ^ 0xFFFFFFFF) >>> 0;
+    return (crc ^ 0xffffffff) >>> 0;
   }
 }
 

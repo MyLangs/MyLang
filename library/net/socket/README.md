@@ -8,7 +8,7 @@ returned by `tcp.connect`, `tcp.connectUnix`, `tcp.listen().accept()`, `tls.conn
 
 ## Why it exists
 
-`tcp` and `tls` differ in how a connection is *established*: one opens a plain socket, the
+`tcp` and `tls` differ in how a connection is _established_: one opens a plain socket, the
 other performs a handshake and verifies a certificate. Once established they are the same
 thing — a stream of bytes with a queue in front of it — so the reading, the writing, the
 buffering, the release and the counted slot live in this one place.
@@ -27,21 +27,21 @@ readHeader(tcp.connectUnix("/tmp/app.sock"));            // a file
 
 ## What every socket has
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `read(n)` | yes | the next chunk, at most `n` bytes; empty once the peer closes |
-| `readExactly(n)` | yes | exactly `n` bytes, or an error if the peer closes first |
-| `readAll()` | yes | everything until the peer closes its side |
-| `write(data)` | yes | send bytes or text; returns how many bytes |
-| `end()` | yes | stop sending, keep reading |
-| `close()` | yes | release the socket (idempotent) |
-| `buffered()` | — | bytes that arrived and are not read yet |
-| `ended()` | — | has the peer closed its side? |
-| `closed` | — | field: has this socket been closed? |
-| `setTimeout(ms)` | — | idle timeout |
-| `setNoDelay(on)` | — | disable Nagle's algorithm |
-| `setKeepAlive(on, delay)` | — | probe an idle peer after `delay` ms |
-| `address()` | — | `{host, port}`, or `{path}` for a unix socket |
+| Method                    | Suspends | Description                                                   |
+| ------------------------- | -------- | ------------------------------------------------------------- |
+| `read(n)`                 | yes      | the next chunk, at most `n` bytes; empty once the peer closes |
+| `readExactly(n)`          | yes      | exactly `n` bytes, or an error if the peer closes first       |
+| `readAll()`               | yes      | everything until the peer closes its side                     |
+| `write(data)`             | yes      | send bytes or text; returns how many bytes                    |
+| `end()`                   | yes      | stop sending, keep reading                                    |
+| `close()`                 | yes      | release the socket (idempotent)                               |
+| `buffered()`              | —        | bytes that arrived and are not read yet                       |
+| `ended()`                 | —        | has the peer closed its side?                                 |
+| `closed`                  | —        | field: has this socket been closed?                           |
+| `setTimeout(ms)`          | —        | idle timeout                                                  |
+| `setNoDelay(on)`          | —        | disable Nagle's algorithm                                     |
+| `setKeepAlive(on, delay)` | —        | probe an idle peer after `delay` ms                           |
+| `address()`               | —        | `{host, port}`, or `{path}` for a unix socket                 |
 
 A `tls` socket adds `protocol()`, `cipher()`, `alpn()`, `peerCertificate()` and
 `authorized()` on top of these.

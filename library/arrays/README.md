@@ -13,42 +13,42 @@ callback-taking methods run your function as part of the call, so if the functio
 reads a file, calls a server — the whole call suspends with it. You still write the call
 normally; use `spawn` only to overlap it with other work.
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `arrays.forEach(a, fn)` | with the callback | visit each element |
-| `arrays.map(a, fn)` | with the callback | transform each element |
-| `arrays.filter(a, fn)` | with the callback | keep the ones that match |
-| `arrays.reduce(a, fn, start)` / `reduceRight` | with the callback | fold to one value |
-| `arrays.find(a, fn)` / `findIndex` / `findLast` / `findLastIndex` | with the callback | search |
-| `arrays.some(a, fn)` / `every(a, fn)` | with the callback | test |
-| `arrays.flatMap(a, fn)` | with the callback | map, then flatten one level |
-| `arrays.sort(a, compare)` | with the comparator | sort in place |
-| everything below | — | immediate |
+| Method                                                            | Suspends            | Description                 |
+| ----------------------------------------------------------------- | ------------------- | --------------------------- |
+| `arrays.forEach(a, fn)`                                           | with the callback   | visit each element          |
+| `arrays.map(a, fn)`                                               | with the callback   | transform each element      |
+| `arrays.filter(a, fn)`                                            | with the callback   | keep the ones that match    |
+| `arrays.reduce(a, fn, start)` / `reduceRight`                     | with the callback   | fold to one value           |
+| `arrays.find(a, fn)` / `findIndex` / `findLast` / `findLastIndex` | with the callback   | search                      |
+| `arrays.some(a, fn)` / `every(a, fn)`                             | with the callback   | test                        |
+| `arrays.flatMap(a, fn)`                                           | with the callback   | map, then flatten one level |
+| `arrays.sort(a, compare)`                                         | with the comparator | sort in place               |
+| everything below                                                  | —                   | immediate                   |
 
 ### Changing an array
 
-| Method | Description |
-| --- | --- |
-| `arrays.push(a, …)` / `pop(a)` | at the end |
-| `arrays.unshift(a, …)` / `shift(a)` | at the start |
-| `arrays.splice(a, start, count, …)` | remove and insert |
-| `arrays.reverse(a)` | in place |
-| `arrays.with(a, i, value)` | a copy with one element replaced |
+| Method                                                         | Description                        |
+| -------------------------------------------------------------- | ---------------------------------- |
+| `arrays.push(a, …)` / `pop(a)`                                 | at the end                         |
+| `arrays.unshift(a, …)` / `shift(a)`                            | at the start                       |
+| `arrays.splice(a, start, count, …)`                            | remove and insert                  |
+| `arrays.reverse(a)`                                            | in place                           |
+| `arrays.with(a, i, value)`                                     | a copy with one element replaced   |
 | `arrays.toReversed(a)` / `toSorted(a, fn)` / `toSpliced(a, …)` | copies, leaving the original alone |
 
 ### Reading
 
-| Method | Description |
-| --- | --- |
-| `arrays.at(a, i)` | one element; negatives count from the end |
-| `arrays.slice(a, start, end)` | a piece |
-| `arrays.concat(a, …)` | join arrays |
-| `arrays.includes(a, v)` / `indexOf` / `lastIndexOf` | search by value |
-| `arrays.join(a, separator)` | to text |
-| `arrays.flat(a, depth)` | flatten nested arrays |
-| `arrays.keys(a)` / `values(a)` / `entries(a)` | iterate |
-| `arrays.from(value, fn)` / `of(…)` | build one |
-| `arrays.toString(a)` / `toLocaleString(a)` | text |
+| Method                                              | Description                               |
+| --------------------------------------------------- | ----------------------------------------- |
+| `arrays.at(a, i)`                                   | one element; negatives count from the end |
+| `arrays.slice(a, start, end)`                       | a piece                                   |
+| `arrays.concat(a, …)`                               | join arrays                               |
+| `arrays.includes(a, v)` / `indexOf` / `lastIndexOf` | search by value                           |
+| `arrays.join(a, separator)`                         | to text                                   |
+| `arrays.flat(a, depth)`                             | flatten nested arrays                     |
+| `arrays.keys(a)` / `values(a)` / `entries(a)`       | iterate                                   |
+| `arrays.from(value, fn)` / `of(…)`                  | build one                                 |
+| `arrays.toString(a)` / `toLocaleString(a)`          | text                                      |
 
 ## Examples
 

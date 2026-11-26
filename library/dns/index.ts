@@ -64,7 +64,9 @@ abstract class DNSMethodBuilder extends FunctionBuilder {
     const code = error?.code ? ` (${error.code})` : "";
 
     throw this.throwErrorFormatters(
-      new Error(`dns lookup for "${hostname}" failed${code}: ${error?.message ?? error}`),
+      new Error(
+        `dns lookup for "${hostname}" failed${code}: ${error?.message ?? error}`,
+      ),
     );
   }
 

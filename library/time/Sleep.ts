@@ -15,7 +15,9 @@ class Sleep extends TimeMethodBuilder {
     this.validateNumber(ms, "milliseconds");
 
     if (ms < 0) {
-      throw this.throwErrorFormatters(new Error("Sleep time cannot be negative"));
+      throw this.throwErrorFormatters(
+        new Error("Sleep time cannot be negative"),
+      );
     }
 
     yield sleepFor(runtime.scheduler, ms);
@@ -157,11 +159,14 @@ class Throttle extends TimeMethodBuilder {
             latestArgs = this.args;
 
             if (!timeout) {
-              timeout = runtime.scheduler.after(limit - (now - lastCall), () => {
-                lastCall = Date.now();
-                this.fireCallback(func, latestArgs, "throttle");
-                timeout = null;
-              });
+              timeout = runtime.scheduler.after(
+                limit - (now - lastCall),
+                () => {
+                  lastCall = Date.now();
+                  this.fireCallback(func, latestArgs, "throttle");
+                  timeout = null;
+                },
+              );
             }
           }
 

@@ -278,7 +278,7 @@ describe("tcp: concurrency", func() {
 describe("tcp: unix domain sockets", func() {
   var sock = os.platform() == "win32"
     ? $"\\\\.\\pipe\\mylang-tcp-test-{os.getpid()}"
-    : sock;
+    : path.join(os.tmpdir(), "mylang-tcp-test.sock");
 
   // A unix socket is a file rather than a host and port: nothing is routed, and two
   // processes on one machine talk through the filesystem.

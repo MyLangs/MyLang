@@ -8,16 +8,16 @@ import "core:dns";
 
 ## Suspension
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `dns.lookup(hostname, family)` | yes | the address the operating system would use |
-| `dns.lookupAll(hostname)` | yes | every address the system resolver knows |
-| `dns.resolve(hostname, type)` | yes | query a DNS server directly |
-| `dns.reverse(address)` | yes | the names that point at an address |
-| `dns.servers()` | — | the resolvers in use |
-| `dns.setServers([…])` | — | replace the resolver list |
-| `dns.isIP(text)` | — | `4`, `6`, or `0` when it is not an address |
-| `dns.types` | — | the record types `resolve` understands (a field) |
+| Method                         | Suspends | Description                                      |
+| ------------------------------ | -------- | ------------------------------------------------ |
+| `dns.lookup(hostname, family)` | yes      | the address the operating system would use       |
+| `dns.lookupAll(hostname)`      | yes      | every address the system resolver knows          |
+| `dns.resolve(hostname, type)`  | yes      | query a DNS server directly                      |
+| `dns.reverse(address)`         | yes      | the names that point at an address               |
+| `dns.servers()`                | —        | the resolvers in use                             |
+| `dns.setServers([…])`          | —        | replace the resolver list                        |
+| `dns.isIP(text)`               | —        | `4`, `6`, or `0` when it is not an address       |
+| `dns.types`                    | —        | the record types `resolve` understands (a field) |
 
 A lookup parks the calling task, so a slow or unreachable DNS server delays only the task
 that asked. Use `spawn` to resolve several names at once:

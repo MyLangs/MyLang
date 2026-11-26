@@ -277,11 +277,14 @@ class Stopwatch extends TimeMethodBuilder {
               : totalElapsed;
 
           const hours = Math.floor(elapsed / (1000 * 60 * 60));
-          const minutes = Math.floor((elapsed % (1000 * 60 * 60)) / (1000 * 60));
+          const minutes = Math.floor(
+            (elapsed % (1000 * 60 * 60)) / (1000 * 60),
+          );
           const seconds = Math.floor((elapsed % (1000 * 60)) / 1000);
           const milliseconds = Math.floor(elapsed % 1000);
 
-          const pad = (num: number, length = 2) => num.toString().padStart(length, "0");
+          const pad = (num: number, length = 2) =>
+            num.toString().padStart(length, "0");
 
           return template
             .replace(/HH/g, pad(hours))
@@ -306,7 +309,8 @@ class Stopwatch extends TimeMethodBuilder {
           const seconds = Math.floor((elapsed % (1000 * 60)) / 1000);
           const ms = Math.floor(elapsed % 1000);
 
-          const pad = (num: number, length = 2) => num.toString().padStart(length, "0");
+          const pad = (num: number, length = 2) =>
+            num.toString().padStart(length, "0");
 
           return `${pad(minutes)}:${pad(seconds)}.${pad(ms, 3)}`;
         }

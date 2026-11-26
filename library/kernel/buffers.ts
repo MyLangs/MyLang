@@ -55,7 +55,10 @@ function isHandedOver(binary: Uint8Array): boolean {
  * Normalise any binary-ish value to a Node `Buffer`.
  * Throws a plain `TypeError`; callers wrap it in their own library error.
  */
-function toBuffer(value: BinaryLike, encoding: BufferEncoding = "utf8"): Buffer {
+function toBuffer(
+  value: BinaryLike,
+  encoding: BufferEncoding = "utf8",
+): Buffer {
   if (value === null || value === undefined) return Buffer.alloc(0);
 
   const unwrapped = unwrapBuffer(value);

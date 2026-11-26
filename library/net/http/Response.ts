@@ -6,7 +6,13 @@ class HttpResponse extends HttpMethodBuilder {
   override call() {
     const [responseData] = this.args;
 
-    const { status, statusText, headers, data, url: responseUrl } = responseData;
+    const {
+      status,
+      statusText,
+      headers,
+      data,
+      url: responseUrl,
+    } = responseData;
 
     return {
       status: class extends HttpMethodBuilder {
@@ -40,8 +46,11 @@ class HttpResponse extends HttpMethodBuilder {
             const text = data.toString("utf8");
             return JSON.parse(text);
           } catch (error) {
-            const errorMessage = error instanceof Error ? error.message : "Unknown error";
-            throw this.throwErrorFormatters(new Error(`Failed to parse JSON: ${errorMessage}`));
+            const errorMessage =
+              error instanceof Error ? error.message : "Unknown error";
+            throw this.throwErrorFormatters(
+              new Error(`Failed to parse JSON: ${errorMessage}`),
+            );
           }
         }
       },
@@ -55,7 +64,12 @@ class HttpResponse extends HttpMethodBuilder {
       arrayBuffer: class extends HttpMethodBuilder {
         override call() {
           return new ByteArray(
-            [data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)],
+            [
+              data.buffer.slice(
+                data.byteOffset,
+                data.byteOffset + data.byteLength,
+              ),
+            ],
             [],
             this.environment,
           ).call();

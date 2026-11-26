@@ -27,7 +27,12 @@ class EventDispatcher extends EventMethodBuilder {
           this.validateString(eventType);
           this.validateFunction(listener);
 
-          const { priority = 0, once = false, passive = false, capture = false } = options || {};
+          const {
+            priority = 0,
+            once = false,
+            passive = false,
+            capture = false,
+          } = options || {};
 
           const targetMap = capture ? beforeListeners : listeners;
 
@@ -63,7 +68,9 @@ class EventDispatcher extends EventMethodBuilder {
           }
 
           const eventListeners = targetMap.get(eventType)!;
-          const index = eventListeners.findIndex((l) => l.listener === listener);
+          const index = eventListeners.findIndex(
+            (l) => l.listener === listener,
+          );
 
           if (index !== -1) {
             eventListeners.splice(index, 1);
@@ -117,7 +124,9 @@ class EventDispatcher extends EventMethodBuilder {
             return yield this.processEvent(buildEvent(event.type, event));
           } else {
             throw this.throwErrorFormatters(
-              new Error("Event must be a string or event object with type property"),
+              new Error(
+                "Event must be a string or event object with type property",
+              ),
             );
           }
         }
@@ -232,7 +241,9 @@ class EventDispatcher extends EventMethodBuilder {
             };
 
             return (
-              checkInMap(listeners) || checkInMap(beforeListeners) || checkInMap(afterListeners)
+              checkInMap(listeners) ||
+              checkInMap(beforeListeners) ||
+              checkInMap(afterListeners)
             );
           }
 

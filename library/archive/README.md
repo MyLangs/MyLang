@@ -12,27 +12,27 @@ reimplemented here: deflate comes from the same code `compress` uses.
 
 ## Suspension
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `archive.zip(entries, options)` | yes | build a zip (entries are deflated) |
-| `archive.unzip(data)` | yes | entries of a zip |
-| `archive.tar(entries)` | — | build a tar (no compression involved) |
-| `archive.untar(data)` | — | entries of a tar |
-| `archive.read(data)` | yes | entries of a zip, tar or tar.gz, format detected |
-| `archive.extract(data, destination)` | yes | unpack onto disk; returns the names written |
-| `archive.create(directory, format, options)` | yes | pack a directory into `"zip"` or `"tar"` |
-| `archive.extractFile(archive, destination)` | yes | unpack an archive **from disk**, one entry at a time |
-| `archive.createFile(directory, archive, format)` | yes | pack a directory **onto disk**, streaming each file |
-| `archive.format(data)` | — | `"zip"`, `"tar"`, `"gzip"` or `"unknown"` |
+| Method                                           | Suspends | Description                                          |
+| ------------------------------------------------ | -------- | ---------------------------------------------------- |
+| `archive.zip(entries, options)`                  | yes      | build a zip (entries are deflated)                   |
+| `archive.unzip(data)`                            | yes      | entries of a zip                                     |
+| `archive.tar(entries)`                           | —        | build a tar (no compression involved)                |
+| `archive.untar(data)`                            | —        | entries of a tar                                     |
+| `archive.read(data)`                             | yes      | entries of a zip, tar or tar.gz, format detected     |
+| `archive.extract(data, destination)`             | yes      | unpack onto disk; returns the names written          |
+| `archive.create(directory, format, options)`     | yes      | pack a directory into `"zip"` or `"tar"`             |
+| `archive.extractFile(archive, destination)`      | yes      | unpack an archive **from disk**, one entry at a time |
+| `archive.createFile(directory, archive, format)` | yes      | pack a directory **onto disk**, streaming each file  |
+| `archive.format(data)`                           | —        | `"zip"`, `"tar"`, `"gzip"` or `"unknown"`            |
 
 ## Permissions
 
-| Method | Needs |
-| --- | --- |
-| `archive.extract` | `--allow-write` for the destination |
-| `archive.create` | `--allow-read` for the directory |
+| Method                | Needs                                                               |
+| --------------------- | ------------------------------------------------------------------- |
+| `archive.extract`     | `--allow-write` for the destination                                 |
+| `archive.create`      | `--allow-read` for the directory                                    |
 | `archive.extractFile` | `--allow-read` for the archive, `--allow-write` for the destination |
-| `archive.createFile` | `--allow-read` for the directory, `--allow-write` for the archive |
+| `archive.createFile`  | `--allow-read` for the directory, `--allow-write` for the archive   |
 
 Everything else works purely on values in memory and needs no permission.
 
@@ -40,13 +40,13 @@ Everything else works purely on values in memory and needs no permission.
 
 An entry you pass in:
 
-| Field | Meaning |
-| --- | --- |
-| `name` | path inside the archive (required) |
-| `data` | contents: `bytes`, a string, or a byte array |
-| `directory` | `true` for a directory entry |
-| `mode` | permission bits; `0644` for files, `0755` for directories |
-| `mtime` | modification time |
+| Field       | Meaning                                                   |
+| ----------- | --------------------------------------------------------- |
+| `name`      | path inside the archive (required)                        |
+| `data`      | contents: `bytes`, a string, or a byte array              |
+| `directory` | `true` for a directory entry                              |
+| `mode`      | permission bits; `0644` for files, `0755` for directories |
+| `mtime`     | modification time                                         |
 
 An entry you get back carries `name`, `data` (as `bytes`), `size`, `directory`, `mode` and
 `mtime`.
@@ -90,11 +90,11 @@ Both formats have limits that an old reader cannot see past, and both have a sta
 around them, which this library writes and reads:
 
 - **A zip** counts its entries in 16 bits and its sizes in 32, so past 65,535 entries or
-  4 GB it carries a *zip64* end record. Archives written here use it only when they must,
+  4 GB it carries a _zip64_ end record. Archives written here use it only when they must,
   so a small archive stays readable by anything, and archives read here follow it when it
   is there.
-- **A tar** has 100 bytes for an entry name. A longer one travels in a *PAX extended
-  header* ahead of its entry — what GNU tar and bsdtar both write — and is read back
+- **A tar** has 100 bytes for an entry name. A longer one travels in a _PAX extended
+  header_ ahead of its entry — what GNU tar and bsdtar both write — and is read back
   whole. The older GNU long-name form is read as well.
 
 Nothing has to be asked for: a 70,000-entry zip and a deeply nested path simply work, and

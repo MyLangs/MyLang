@@ -19,41 +19,53 @@ abstract class NumbersMethodBuilder extends FunctionBuilder {
   protected validateNumber(num: any, argName: string = "number"): void {
     const type = isTypeArgs(num);
     if (type !== "int" && type !== "float") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "number",
-        received: type,
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "number",
+          received: type,
+        },
+      );
     }
   }
 
   protected validateInteger(num: any, argName: string = "integer"): void {
     if (isTypeArgs(num) !== "int") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "int",
-        received: isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "int",
+          received: isTypeArgs(num),
+        },
+      );
     }
   }
 
   protected validateArray(arr: any, argName: string = "array"): void {
     if (isTypeArgs(arr) !== "array") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "array",
-        received: isTypeArgs(arr),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "array",
+          received: isTypeArgs(arr),
+        },
+      );
     }
   }
 
   protected validateFunction(func: any, argName: string = "function"): void {
     if (isTypeArgs(func) !== "function") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "function",
-        received: isTypeArgs(func),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "function",
+          received: isTypeArgs(func),
+        },
+      );
     }
   }
 
@@ -83,17 +95,26 @@ abstract class NumbersMethodBuilder extends FunctionBuilder {
 
   protected validatePositiveNumber(num: number, argName: string): void {
     if (num <= 0) {
-      throw this.throwErrorFormatters(new Error(`${argName} must be positive, got ${num}`));
+      throw this.throwErrorFormatters(
+        new Error(`${argName} must be positive, got ${num}`),
+      );
     }
   }
 
   protected validateNonNegativeNumber(num: number, argName: string): void {
     if (num < 0) {
-      throw this.throwErrorFormatters(new Error(`${argName} must be non-negative, got ${num}`));
+      throw this.throwErrorFormatters(
+        new Error(`${argName} must be non-negative, got ${num}`),
+      );
     }
   }
 
-  protected validateRange(num: number, min: number, max: number, argName: string): void {
+  protected validateRange(
+    num: number,
+    min: number,
+    max: number,
+    argName: string,
+  ): void {
     if (num < min || num > max) {
       throw this.throwErrorFormatters(
         new Error(`${argName} must be between ${min} and ${max}, got ${num}`),

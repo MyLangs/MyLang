@@ -176,7 +176,7 @@ function* validate(
 
   if (missing) {
     if (schema.nullable || schema.optional) {
-      return "fallback" in schema ? schema.fallback : value ?? null;
+      return "fallback" in schema ? schema.fallback : (value ?? null);
     }
 
     failures.push({ path, message: schema.message ?? "is required" });
@@ -202,7 +202,8 @@ function* validate(
       if (schema.min !== undefined && value.length < schema.min) {
         failures.push({
           path,
-          message: schema.message ?? `must be at least ${schema.min} characters`,
+          message:
+            schema.message ?? `must be at least ${schema.min} characters`,
         });
       }
 

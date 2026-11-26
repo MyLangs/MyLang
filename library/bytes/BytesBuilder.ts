@@ -29,36 +29,48 @@ abstract class BytesMethodBuilder extends FunctionBuilder {
 
   protected validateBytes(bytes: any, argName?: string): void {
     if (argName && !(bytes instanceof Uint8Array)) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "bytes",
-        received: isTypeArgs(bytes),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "bytes",
+          received: isTypeArgs(bytes),
+        },
+      );
     } else if (!(bytes instanceof Uint8Array)) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsFirstTypeError, {
-        expectType: "bytes",
-        received: isTypeArgs(bytes),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsFirstTypeError,
+        {
+          expectType: "bytes",
+          received: isTypeArgs(bytes),
+        },
+      );
     }
   }
 
   protected validateNumber(num: any, argName: string): void {
     if (typeof num !== "number" || !Number.isInteger(num)) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "integer",
-        received: isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "integer",
+          received: isTypeArgs(num),
+        },
+      );
     }
   }
 
   protected validateString(str: any, argName: string): void {
     if (typeof str !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     }
   }
 
@@ -75,7 +87,9 @@ abstract class BytesMethodBuilder extends FunctionBuilder {
     ];
     if (!validEncodings.includes(encoding.toLowerCase())) {
       throw this.throwErrorFormatters(
-        new Error(`Invalid encoding: ${encoding}. Valid encodings: ${validEncodings.join(", ")}`),
+        new Error(
+          `Invalid encoding: ${encoding}. Valid encodings: ${validEncodings.join(", ")}`,
+        ),
       );
     }
   }
@@ -96,7 +110,9 @@ abstract class BytesMethodBuilder extends FunctionBuilder {
         if (str.length % 2 !== 0) {
           throw this.throwErrorFormatters(new Error("Invalid hex string"));
         }
-        return new Uint8Array(str.match(/.{2}/g)!.map((byte) => parseInt(byte, 16)));
+        return new Uint8Array(
+          str.match(/.{2}/g)!.map((byte) => parseInt(byte, 16)),
+        );
       case "base64":
         const binary = atob(str);
         return new Uint8Array(binary.split("").map((c) => c.charCodeAt(0)));
@@ -105,11 +121,16 @@ abstract class BytesMethodBuilder extends FunctionBuilder {
         const padding = "====".slice(0, (4 - (base64.length % 4)) % 4);
         return this.stringToBytes(base64 + padding, "base64");
       default:
-        throw this.throwErrorFormatters(new Error(`Unsupported encoding: ${encoding}`));
+        throw this.throwErrorFormatters(
+          new Error(`Unsupported encoding: ${encoding}`),
+        );
     }
   }
 
-  protected bytesToString(bytes: Uint8Array, encoding: string = "utf8"): string {
+  protected bytesToString(
+    bytes: Uint8Array,
+    encoding: string = "utf8",
+  ): string {
     this.validateEncoding(encoding);
     const enc = encoding.toLowerCase();
 
@@ -122,14 +143,18 @@ abstract class BytesMethodBuilder extends FunctionBuilder {
       case "binary":
         return String.fromCharCode(...bytes);
       case "hex":
-        return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+        return Array.from(bytes, (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join("");
       case "base64":
         return btoa(String.fromCharCode(...bytes));
       case "base64url":
         const base64 = btoa(String.fromCharCode(...bytes));
         return base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
       default:
-        throw this.throwErrorFormatters(new Error(`Unsupported encoding: ${encoding}`));
+        throw this.throwErrorFormatters(
+          new Error(`Unsupported encoding: ${encoding}`),
+        );
     }
   }
 

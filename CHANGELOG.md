@@ -9,14 +9,14 @@ four bugs, all fixed here.
 
 ### Highlights
 
-| | |
-| --- | --- |
-| **`mylang prettier`** | A formatter for the language. Settings in `mylang.json`, `--check` for CI, `--write` to fix, `--stdin` for editors. Streams every file. Changes only whitespace, and `--verify` proves it. |
-| **`--no-colors`** | One switch, every command, every source of colour — the program's own output included. |
-| **`func [symbol.dispose]()`** | A struct declares its disposer (and its iterator) in its own body. |
-| **`obj.x++`** | `++` and `--` on members, indexes and statics. |
-| **`iter`, finished** | `map`, `filter`, `take`, `skip`, `toArray`, `forEach`, and custom iterables everywhere. |
-| **Quiet servers** | `onError` and `logErrors`; a client that hangs up is no longer a stack trace. |
+|                               |                                                                                                                                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **`mylang prettier`**         | A formatter for the language. Settings in `mylang.json`, `--check` for CI, `--write` to fix, `--stdin` for editors. Streams every file. Changes only whitespace, and `--verify` proves it. |
+| **`--no-colors`**             | One switch, every command, every source of colour — the program's own output included.                                                                                                     |
+| **`func [symbol.dispose]()`** | A struct declares its disposer (and its iterator) in its own body.                                                                                                                         |
+| **`obj.x++`**                 | `++` and `--` on members, indexes and statics.                                                                                                                                             |
+| **`iter`, finished**          | `map`, `filter`, `take`, `skip`, `toArray`, `forEach`, and custom iterables everywhere.                                                                                                    |
+| **Quiet servers**             | `onError` and `logErrors`; a client that hangs up is no longer a stack trace.                                                                                                              |
 
 ### The formatter: `mylang prettier`
 
@@ -75,11 +75,12 @@ four bugs, all fixed here.
   The brackets hold an expression, evaluated once per instance, and it has to come out as
   one of the two protocol symbols. The parser refuses `private` and `static` on such a
   member — a symbol is not a name `private` could hide, and a protocol belongs to the
-  instance rather than to the type — and refuses a bracketed *field*. Instantiation refuses
+  instance rather than to the type — and refuses a bracketed _field_. Instantiation refuses
   a bracketed name that is not a protocol symbol, and the same symbol declared twice.
 
   Assigning the member in `init` keeps working and means the same thing, which is still the
   way to choose a disposer at run time.
+
 - **`++` and `--` on a member.** `o.n++`, `items[i]--`, `this.count++`, `Counter.created++`.
   Postfix, like the bare-name form: the value is the one before the step. The step goes
   through the same path as `+= 1`, so `readonly`, `const`, enum members and `private` and
@@ -302,7 +303,7 @@ resource released by `defer`.
 - An `http` server that could not bind printed the problem and carried on, so the program
   believed it had a server and the only sign was the exit code. `listen` now parks until the
   port is bound, raises a catchable error if it cannot be, and returns `{port, host,
-  protocol}` — the only way to learn the port when binding to port 0.
+protocol}` — the only way to learn the port when binding to port 0.
 - An `http` server kept its `SIGTERM` and `SIGINT` handlers after being closed, and the
   handler, finding no server left to close, swallowed the signal: the process could then
   only be killed by force.

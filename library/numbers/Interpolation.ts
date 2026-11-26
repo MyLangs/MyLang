@@ -8,14 +8,20 @@ class LinearInterp extends NumbersMethodBuilder {
     const xiNumbers = this.validateNumericArray(xi, "xi");
 
     if (xNumbers.length !== yNumbers.length) {
-      throw this.throwErrorFormatters(new Error("x and y arrays must have the same length"));
+      throw this.throwErrorFormatters(
+        new Error("x and y arrays must have the same length"),
+      );
     }
 
     if (xNumbers.length < 2) {
-      throw this.throwErrorFormatters(new Error("Need at least 2 points for interpolation"));
+      throw this.throwErrorFormatters(
+        new Error("Need at least 2 points for interpolation"),
+      );
     }
 
-    const points = xNumbers.map((x, i) => ({ x, y: yNumbers[i]! })).sort((a, b) => a.x - b.x);
+    const points = xNumbers
+      .map((x, i) => ({ x, y: yNumbers[i]! }))
+      .sort((a, b) => a.x - b.x);
 
     const result: number[] = [];
 
@@ -52,14 +58,20 @@ class SplineInterp extends NumbersMethodBuilder {
     const xiNumbers = this.validateNumericArray(xi, "xi");
 
     if (xNumbers.length !== yNumbers.length) {
-      throw this.throwErrorFormatters(new Error("x and y arrays must have the same length"));
+      throw this.throwErrorFormatters(
+        new Error("x and y arrays must have the same length"),
+      );
     }
 
     if (xNumbers.length < 3) {
-      throw this.throwErrorFormatters(new Error("Need at least 3 points for spline interpolation"));
+      throw this.throwErrorFormatters(
+        new Error("Need at least 3 points for spline interpolation"),
+      );
     }
 
-    const points = xNumbers.map((x, i) => ({ x, y: yNumbers[i]! })).sort((a, b) => a.x - b.x);
+    const points = xNumbers
+      .map((x, i) => ({ x, y: yNumbers[i]! }))
+      .sort((a, b) => a.x - b.x);
 
     const n = points.length;
 
@@ -103,7 +115,9 @@ class SplineInterp extends NumbersMethodBuilder {
     const d: number[] = new Array(n - 1);
 
     for (let j = 0; j < n - 1; j++) {
-      b[j] = (points[j + 1]!.y - points[j]!.y) / h[j]! - (h[j]! * (c[j + 1]! + 2 * c[j]!)) / 3;
+      b[j] =
+        (points[j + 1]!.y - points[j]!.y) / h[j]! -
+        (h[j]! * (c[j + 1]! + 2 * c[j]!)) / 3;
       d[j] = (c[j + 1]! - c[j]!) / (3 * h[j]!);
     }
 
@@ -118,7 +132,8 @@ class SplineInterp extends NumbersMethodBuilder {
       if (j >= n - 1) j = n - 2;
 
       const dx = xi_val - points[j]!.x;
-      const yi = points[j]!.y + b[j]! * dx + c[j]! * dx * dx + d[j]! * dx * dx * dx;
+      const yi =
+        points[j]!.y + b[j]! * dx + c[j]! * dx * dx + d[j]! * dx * dx * dx;
       result.push(yi);
     }
 
@@ -134,14 +149,18 @@ class PolynomialFit extends NumbersMethodBuilder {
     this.validateInteger(degree, "degree");
 
     if (xNumbers.length !== yNumbers.length) {
-      throw this.throwErrorFormatters(new Error("x and y arrays must have the same length"));
+      throw this.throwErrorFormatters(
+        new Error("x and y arrays must have the same length"),
+      );
     }
 
     const deg = Number(degree);
     this.validateNonNegativeNumber(deg, "degree");
 
     if (deg >= xNumbers.length) {
-      throw this.throwErrorFormatters(new Error("Degree must be less than number of data points"));
+      throw this.throwErrorFormatters(
+        new Error("Degree must be less than number of data points"),
+      );
     }
 
     const n = xNumbers.length;
@@ -288,7 +307,9 @@ class TrapezoidalRule extends NumbersMethodBuilder {
     this.validatePositiveNumber(spacing, "dx");
 
     if (yNumbers.length < 2) {
-      throw this.throwErrorFormatters(new Error("Need at least 2 points for integration"));
+      throw this.throwErrorFormatters(
+        new Error("Need at least 2 points for integration"),
+      );
     }
 
     let integral = 0;
@@ -310,11 +331,15 @@ class SimpsonsRule extends NumbersMethodBuilder {
     this.validatePositiveNumber(spacing, "dx");
 
     if (yNumbers.length < 3) {
-      throw this.throwErrorFormatters(new Error("Need at least 3 points for Simpson's rule"));
+      throw this.throwErrorFormatters(
+        new Error("Need at least 3 points for Simpson's rule"),
+      );
     }
 
     if (yNumbers.length % 2 === 0) {
-      throw this.throwErrorFormatters(new Error("Simpson's rule requires odd number of points"));
+      throw this.throwErrorFormatters(
+        new Error("Simpson's rule requires odd number of points"),
+      );
     }
 
     let integral = yNumbers[0]! + yNumbers[yNumbers.length - 1]!;
@@ -354,7 +379,11 @@ class AdaptiveQuadrature extends NumbersMethodBuilder {
       return (h / 3) * (fx1 + 4 * fmid + fx2);
     };
 
-    const adaptiveIntegral = (x1: number, x2: number, depth: number): number => {
+    const adaptiveIntegral = (
+      x1: number,
+      x2: number,
+      depth: number,
+    ): number => {
       const mid = (x1 + x2) / 2;
 
       const s1 = simpson(x1, x2);
@@ -364,7 +393,10 @@ class AdaptiveQuadrature extends NumbersMethodBuilder {
         return s2;
       }
 
-      return adaptiveIntegral(x1, mid, depth + 1) + adaptiveIntegral(mid, x2, depth + 1);
+      return (
+        adaptiveIntegral(x1, mid, depth + 1) +
+        adaptiveIntegral(mid, x2, depth + 1)
+      );
     };
 
     return adaptiveIntegral(Number(a), Number(b), 0);
@@ -393,7 +425,9 @@ class Bisection extends NumbersMethodBuilder {
     const fb = this.executeCallback(func, [right]);
 
     if (fa * fb > 0) {
-      throw this.throwErrorFormatters(new Error("Function must have opposite signs at endpoints"));
+      throw this.throwErrorFormatters(
+        new Error("Function must have opposite signs at endpoints"),
+      );
     }
 
     for (let i = 0; i < maxIter; i++) {
@@ -411,7 +445,9 @@ class Bisection extends NumbersMethodBuilder {
       }
     }
 
-    throw this.throwErrorFormatters(new Error("Maximum iterations reached without convergence"));
+    throw this.throwErrorFormatters(
+      new Error("Maximum iterations reached without convergence"),
+    );
   }
 }
 
@@ -437,7 +473,9 @@ class NewtonRaphson extends NumbersMethodBuilder {
       const fpx = this.executeCallback(derivative, [x]);
 
       if (Math.abs(fpx) < 1e-14) {
-        throw this.throwErrorFormatters(new Error("Derivative too close to zero"));
+        throw this.throwErrorFormatters(
+          new Error("Derivative too close to zero"),
+        );
       }
 
       const xNew = x - fx / fpx;
@@ -449,7 +487,9 @@ class NewtonRaphson extends NumbersMethodBuilder {
       x = xNew;
     }
 
-    throw this.throwErrorFormatters(new Error("Maximum iterations reached without convergence"));
+    throw this.throwErrorFormatters(
+      new Error("Maximum iterations reached without convergence"),
+    );
   }
 }
 
@@ -476,7 +516,9 @@ class Secant extends NumbersMethodBuilder {
       const fCurr = this.executeCallback(func, [xCurr]);
 
       if (Math.abs(fCurr - fPrev) < 1e-14) {
-        throw this.throwErrorFormatters(new Error("Function values too close together"));
+        throw this.throwErrorFormatters(
+          new Error("Function values too close together"),
+        );
       }
 
       const xNext = xCurr - (fCurr * (xCurr - xPrev)) / (fCurr - fPrev);
@@ -489,7 +531,9 @@ class Secant extends NumbersMethodBuilder {
       xCurr = xNext;
     }
 
-    throw this.throwErrorFormatters(new Error("Maximum iterations reached without convergence"));
+    throw this.throwErrorFormatters(
+      new Error("Maximum iterations reached without convergence"),
+    );
   }
 }
 
@@ -515,7 +559,9 @@ class BrentMethod extends NumbersMethodBuilder {
     let fb = this.executeCallback(func, [bVal]);
 
     if (fa * fb > 0) {
-      throw this.throwErrorFormatters(new Error("Function must have opposite signs at endpoints"));
+      throw this.throwErrorFormatters(
+        new Error("Function must have opposite signs at endpoints"),
+      );
     }
 
     if (Math.abs(fa) < Math.abs(fb)) {
@@ -577,7 +623,9 @@ class BrentMethod extends NumbersMethodBuilder {
       }
     }
 
-    throw this.throwErrorFormatters(new Error("Maximum iterations reached without convergence"));
+    throw this.throwErrorFormatters(
+      new Error("Maximum iterations reached without convergence"),
+    );
   }
 }
 
@@ -699,7 +747,9 @@ class FiniteDifference extends NumbersMethodBuilder {
       const fx_h = this.executeCallback(func, [xVal - stepSize]);
       return (fxh - fx_h) / (2 * stepSize);
     } else {
-      throw this.throwErrorFormatters(new Error(`Unknown differentiation method: ${diffMethod}`));
+      throw this.throwErrorFormatters(
+        new Error(`Unknown differentiation method: ${diffMethod}`),
+      );
     }
   }
 }
@@ -781,9 +831,18 @@ class RungeKutta4 extends NumbersMethodBuilder {
       const yi = y[i]!;
 
       const k1 = this.executeCallback(func, [xi, yi]);
-      const k2 = this.executeCallback(func, [xi + stepSize / 2, yi + (stepSize * k1) / 2]);
-      const k3 = this.executeCallback(func, [xi + stepSize / 2, yi + (stepSize * k2) / 2]);
-      const k4 = this.executeCallback(func, [xi + stepSize, yi + stepSize * k3]);
+      const k2 = this.executeCallback(func, [
+        xi + stepSize / 2,
+        yi + (stepSize * k1) / 2,
+      ]);
+      const k3 = this.executeCallback(func, [
+        xi + stepSize / 2,
+        yi + (stepSize * k2) / 2,
+      ]);
+      const k4 = this.executeCallback(func, [
+        xi + stepSize,
+        yi + stepSize * k3,
+      ]);
 
       const yNext = yi + (stepSize * (k1 + 2 * k2 + 2 * k3 + k4)) / 6;
       const xNext = xi + stepSize;
@@ -834,7 +893,10 @@ class AdamsBashforth extends NumbersMethodBuilder {
       const fi = f[i]!;
 
       const yNext =
-        yi + (stepSize * (55 * fi - 59 * f[i - 1]! + 37 * f[i - 2]! - 9 * f[i - 3]!)) / 24;
+        yi +
+        (stepSize *
+          (55 * fi - 59 * f[i - 1]! + 37 * f[i - 2]! - 9 * f[i - 3]!)) /
+          24;
       const xNext = xi + stepSize;
 
       x.push(xNext);
@@ -861,7 +923,9 @@ class MonteCarloIntegration extends NumbersMethodBuilder {
     this.validatePositiveNumber(numSamples, "n");
 
     if (lowerBound >= upperBound) {
-      throw this.throwErrorFormatters(new Error("Lower bound must be less than upper bound"));
+      throw this.throwErrorFormatters(
+        new Error("Lower bound must be less than upper bound"),
+      );
     }
 
     let sum = 0;
@@ -894,7 +958,9 @@ class MonteCarloMultiDim extends NumbersMethodBuilder {
 
     for (let i = 0; i < dimensions; i++) {
       if (!Array.isArray(bounds[i]!) || bounds[i]!.length !== 2) {
-        throw this.throwErrorFormatters(new Error(`bounds[${i}] must be [lower, upper]`));
+        throw this.throwErrorFormatters(
+          new Error(`bounds[${i}] must be [lower, upper]`),
+        );
       }
 
       const [lower, upper] = bounds[i];
@@ -906,7 +972,9 @@ class MonteCarloMultiDim extends NumbersMethodBuilder {
 
       if (lowerVal >= upperVal) {
         throw this.throwErrorFormatters(
-          new Error(`Lower bound must be less than upper bound for dimension ${i}`),
+          new Error(
+            `Lower bound must be less than upper bound for dimension ${i}`,
+          ),
         );
       }
 
@@ -921,7 +989,8 @@ class MonteCarloMultiDim extends NumbersMethodBuilder {
       const point: number[] = [];
 
       for (let d = 0; d < dimensions; d++) {
-        const x = lowerBounds[d]! + Math.random() * (upperBounds[d]! - lowerBounds[d]!);
+        const x =
+          lowerBounds[d]! + Math.random() * (upperBounds[d]! - lowerBounds[d]!);
         point.push(x);
       }
 
@@ -948,14 +1017,16 @@ class Gamma extends NumbersMethodBuilder {
 
     const g = 7;
     const p = [
-      0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
-      -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6,
-      1.5056327351493116e-7,
+      0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+      771.32342877765313, -176.61502916214059, 12.507343278686905,
+      -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
     ];
 
     if (xVal < 0.5) {
       return (
-        Math.PI / (Math.sin(Math.PI * xVal) * new Gamma([1 - xVal], [], this.environment).call())
+        Math.PI /
+        (Math.sin(Math.PI * xVal) *
+          new Gamma([1 - xVal], [], this.environment).call())
       );
     }
 
@@ -1011,7 +1082,11 @@ class Erf extends NumbersMethodBuilder {
     const absX = Math.abs(xVal);
 
     const t = 1.0 / (1.0 + p * absX);
-    const y = 1.0 - ((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t * Math.exp(-absX * absX);
+    const y =
+      1.0 -
+      ((((a5 * t + a4) * t + a3) * t + a2) * t + a1) *
+        t *
+        Math.exp(-absX * absX);
 
     return sign * y;
   }
@@ -1045,10 +1120,15 @@ class FFT extends NumbersMethodBuilder {
     const n = real.length;
 
     if ((n & (n - 1)) !== 0) {
-      throw this.throwErrorFormatters(new Error("Array length must be a power of 2"));
+      throw this.throwErrorFormatters(
+        new Error("Array length must be a power of 2"),
+      );
     }
 
-    const fftRecursive = (real: number[], imag: number[]): { real: number[]; imag: number[] } => {
+    const fftRecursive = (
+      real: number[],
+      imag: number[],
+    ): { real: number[]; imag: number[] } => {
       const n = real.length;
 
       if (n <= 1) {
@@ -1071,8 +1151,10 @@ class FFT extends NumbersMethodBuilder {
         const cosAngle = Math.cos(angle);
         const sinAngle = Math.sin(angle);
 
-        const tReal = cosAngle * oddResult.real[k]! - sinAngle * oddResult.imag[k]!;
-        const tImag = sinAngle * oddResult.real[k]! + cosAngle * oddResult.imag[k]!;
+        const tReal =
+          cosAngle * oddResult.real[k]! - sinAngle * oddResult.imag[k]!;
+        const tImag =
+          sinAngle * oddResult.real[k]! + cosAngle * oddResult.imag[k]!;
 
         resultReal[k] = evenResult.real[k]! + tReal;
         resultImag[k] = evenResult.imag[k]! + tImag;
@@ -1101,7 +1183,11 @@ class IFFT extends NumbersMethodBuilder {
 
     const conjugateImag = imag.map((x) => -x);
 
-    const fftResult = new FFT([real, conjugateImag], [], this.environment).call();
+    const fftResult = new FFT(
+      [real, conjugateImag],
+      [],
+      this.environment,
+    ).call();
 
     const n = real.length;
     const resultReal = fftResult.real.map((x) => x / n);

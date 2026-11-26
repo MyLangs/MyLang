@@ -13,32 +13,32 @@ sides exchange messages.
 
 ## Suspension
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `workers.start(file, options)` | — | run a file on another thread |
-| `workers.pool(file, size, options)` | — | a fixed set of threads sharing a queue |
-| `pool.run(value, options)` | yes | give one job to a free thread, park for its answer |
-| `w.receive()` | yes | the next value the worker posted; `nil` once it has ended |
-| `w.result()` | yes | park until the worker's program finishes, then its value |
-| `w.close()` | yes | terminate the thread (idempotent) |
-| `w.post(value, options)` | — | send a value to the worker |
-| `pool.busy()` | — | how many threads are working |
-| `pool.queued()` | — | how many jobs wait for a free thread |
-| `pool.size` / `pool.file` / `pool.closed` | — | fields |
-| `w.pending()` | — | values that arrived and are not taken yet |
-| `w.running()` | — | is it still going? |
-| `w.file` / `w.closed` | — | fields |
+| Method                                    | Suspends | Description                                               |
+| ----------------------------------------- | -------- | --------------------------------------------------------- |
+| `workers.start(file, options)`            | —        | run a file on another thread                              |
+| `workers.pool(file, size, options)`       | —        | a fixed set of threads sharing a queue                    |
+| `pool.run(value, options)`                | yes      | give one job to a free thread, park for its answer        |
+| `w.receive()`                             | yes      | the next value the worker posted; `nil` once it has ended |
+| `w.result()`                              | yes      | park until the worker's program finishes, then its value  |
+| `w.close()`                               | yes      | terminate the thread (idempotent)                         |
+| `w.post(value, options)`                  | —        | send a value to the worker                                |
+| `pool.busy()`                             | —        | how many threads are working                              |
+| `pool.queued()`                           | —        | how many jobs wait for a free thread                      |
+| `pool.size` / `pool.file` / `pool.closed` | —        | fields                                                    |
+| `w.pending()`                             | —        | values that arrived and are not taken yet                 |
+| `w.running()`                             | —        | is it still going?                                        |
+| `w.file` / `w.closed`                     | —        | fields                                                    |
 
 ## Inside the worker file
 
 A `worker` object is available without importing anything:
 
-| Member | Suspends | Description |
-| --- | --- | --- |
-| `worker.data` | — | what `start` passed in |
-| `worker.post(value, options)` | — | send a value back |
-| `worker.receive()` | yes | the next value sent to this worker |
-| `worker.pending()` | — | values waiting |
+| Member                        | Suspends | Description                        |
+| ----------------------------- | -------- | ---------------------------------- |
+| `worker.data`                 | —        | what `start` passed in             |
+| `worker.post(value, options)` | —        | send a value back                  |
+| `worker.receive()`            | yes      | the next value sent to this worker |
+| `worker.pending()`            | —        | values waiting                     |
 
 The value of the worker file's last expression becomes `w.result()`.
 

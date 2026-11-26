@@ -9,7 +9,12 @@ import { Environment } from "../../../src/Environment";
 import { Bytes } from "../../bytes/Bytes";
 import { HttpMethodBuilder } from "./HttpBuilder";
 import { unwrapBuffer, toBytes } from "../../kernel/buffers";
-import { type Gen, lift, hostAwait, park } from "../../../src/runtime/coroutine";
+import {
+  type Gen,
+  lift,
+  hostAwait,
+  park,
+} from "../../../src/runtime/coroutine";
 import { runtime } from "../../../src/runtime/Runtime";
 import { paintText } from "../../../src/output/colors";
 
@@ -39,7 +44,10 @@ function onProcessExit(cleanup: () => void): void {
 }
 
 type Handler = (ctx: RequestContext) => Promise<any> | any;
-type Middleware =(ctx: RequestContext, next: () => Promise<void>) => Promise<void> | void;
+type Middleware = (
+  ctx: RequestContext,
+  next: () => Promise<void>,
+) => Promise<void> | void;
 
 interface RouteEntry {
   method: string;
@@ -127,7 +135,11 @@ function serverErrorReporter(options: ServerOptions, builder: any) {
   const handler = options.onError;
   const logErrors = options.logErrors;
 
-  return (kind: ServerErrorKind, err: any, extra: { status?: number; method?: string; path?: string } = {}) => {
+  return (
+    kind: ServerErrorKind,
+    err: any,
+    extra: { status?: number; method?: string; path?: string } = {},
+  ) => {
     const event = {
       kind,
       message: String(err?.message ?? err),
@@ -142,7 +154,10 @@ function serverErrorReporter(options: ServerOptions, builder: any) {
         name: "http-on-error",
         onError: (failure: any) =>
           process.stderr.write(
-            paintText("33", `http: onError failed: ${failure?.message ?? failure}`) + "\n",
+            paintText(
+              "33",
+              `http: onError failed: ${failure?.message ?? failure}`,
+            ) + "\n",
           ),
       });
       return;
@@ -150,14 +165,19 @@ function serverErrorReporter(options: ServerOptions, builder: any) {
 
     if (logErrors === false) return;
 
-    const routine = kind === "client" || (kind === "request" && (event.status ?? 500) < 500);
+    const routine =
+      kind === "client" || (kind === "request" && (event.status ?? 500) < 500);
 
     if (routine && logErrors !== true) return;
 
-    const where = event.method && event.path ? ` (${event.method} ${event.path})` : "";
+    const where =
+      event.method && event.path ? ` (${event.method} ${event.path})` : "";
     const code = event.code ? ` [${event.code}]` : "";
 
-    process.stderr.write(paintText("33", `http ${kind} error: ${event.message}${code}${where}`) + "\n");
+    process.stderr.write(
+      paintText("33", `http ${kind} error: ${event.message}${code}${where}`) +
+        "\n",
+    );
   };
 }
 
@@ -223,7 +243,9 @@ interface RateLimitEntry {
  * language handler never blocks the server or any other task.
  */
 const asTask =
-  (handler: (req: Request, res: Response, next: NextFunction) => Gen<unknown>) =>
+  (
+    handler: (req: Request, res: Response, next: NextFunction) => Gen<unknown>,
+  ) =>
   (req: Request, res: Response, next: NextFunction): void => {
     runtime.scheduler.spawn(() => handler(req, res, next), {
       name: "http-request",
@@ -275,7 +297,10 @@ class HttpServer extends HttpMethodBuilder {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   };
 
-  private static cache = new Map<string, { data: Buffer; timestamp: number; etag?: string }>();
+  private static cache = new Map<
+    string,
+    { data: Buffer; timestamp: number; etag?: string }
+  >();
   private static cacheStats = { hits: 0, misses: 0, size: 0 };
 
   override call() {
@@ -287,7 +312,9 @@ class HttpServer extends HttpMethodBuilder {
 
     const validatePath = (pathStr: string): string => {
       if (!pathStr || typeof pathStr !== "string") {
-        throw this.throwErrorFormatters(new Error("Path must be a non-empty string"));
+        throw this.throwErrorFormatters(
+          new Error("Path must be a non-empty string"),
+        );
       }
       const resolved = path.resolve(pathStr);
       return resolved;
@@ -339,7 +366,8 @@ class HttpServer extends HttpMethodBuilder {
 
     const staticOptions = {
       root: validatePath(
-        options.static?.root || path.join(this.environment.get("import").base, "public"),
+        options.static?.root ||
+          path.join(this.environment.get("import").base, "public"),
       ),
       index: options.static?.index || "index.html",
       maxAge: Math.max(0, options.static?.maxAge ?? 3600),
@@ -369,7 +397,9 @@ class HttpServer extends HttpMethodBuilder {
       req.on("error", cleanup);
 
       if (options.maxConnections && connectionCount > options.maxConnections) {
-        return res.status(503).json({ error: "Service Unavailable - Too many connections" });
+        return res
+          .status(503)
+          .json({ error: "Service Unavailable - Too many connections" });
       }
 
       if (shuttingDown) {
@@ -382,9 +412,11 @@ class HttpServer extends HttpMethodBuilder {
     if (options.security) {
       app.use((_req: Request, res: Response, next: NextFunction) => {
         if (options.security?.helmet !== false) {
-          Object.entries(HttpServer.SECURITY_HEADERS).forEach(([key, value]) => {
-            res.setHeader(key, value);
-          });
+          Object.entries(HttpServer.SECURITY_HEADERS).forEach(
+            ([key, value]) => {
+              res.setHeader(key, value);
+            },
+          );
         }
         next();
       });
@@ -405,11 +437,15 @@ class HttpServer extends HttpMethodBuilder {
         res.setHeader("Access-Control-Allow-Origin", allowOrigin);
         res.setHeader(
           "Access-Control-Allow-Methods",
-          (corsOptions.methods || ["GET", "POST", "PUT", "DELETE", "OPTIONS"]).join(", "),
+          (
+            corsOptions.methods || ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+          ).join(", "),
         );
         res.setHeader(
           "Access-Control-Allow-Headers",
-          (corsOptions.allowedHeaders || ["Content-Type", "Authorization"]).join(", "),
+          (
+            corsOptions.allowedHeaders || ["Content-Type", "Authorization"]
+          ).join(", "),
         );
 
         if (corsOptions.credentials) {
@@ -417,7 +453,10 @@ class HttpServer extends HttpMethodBuilder {
         }
 
         if (corsOptions.exposedHeaders?.length) {
-          res.setHeader("Access-Control-Expose-Headers", corsOptions.exposedHeaders.join(", "));
+          res.setHeader(
+            "Access-Control-Expose-Headers",
+            corsOptions.exposedHeaders.join(", "),
+          );
         }
 
         if (corsOptions.maxAge) {
@@ -454,12 +493,11 @@ class HttpServer extends HttpMethodBuilder {
           // Compression runs on the host's thread pool: a large response no longer
           // stops every other task while it is packed. `send` has to return the
           // response object straight away, so the body is sent from the callback.
-          const pack =
-            acceptEncoding.includes("gzip")
-              ? { encoding: "gzip", run: zlib.gzip }
-              : acceptEncoding.includes("deflate")
-                ? { encoding: "deflate", run: zlib.deflate }
-                : null;
+          const pack = acceptEncoding.includes("gzip")
+            ? { encoding: "gzip", run: zlib.gzip }
+            : acceptEncoding.includes("deflate")
+              ? { encoding: "deflate", run: zlib.deflate }
+              : null;
 
           if (!pack) return originalSend.call(this, body);
 
@@ -495,7 +533,9 @@ class HttpServer extends HttpMethodBuilder {
           const [name, ...rest] = cookie.trim().split("=");
           if (name && rest.length > 0) {
             try {
-              req.cookies[decodeURIComponent(name)] = decodeURIComponent(rest.join("="));
+              req.cookies[decodeURIComponent(name)] = decodeURIComponent(
+                rest.join("="),
+              );
             } catch (err) {
               req.cookies[name] = rest.join("=");
             }
@@ -508,7 +548,9 @@ class HttpServer extends HttpMethodBuilder {
     const routes: RouteEntry[] = [];
     const middlewares: Middleware[] = [];
 
-    const compilePath = (pattern: string): { regex: RegExp; keys: string[] } => {
+    const compilePath = (
+      pattern: string,
+    ): { regex: RegExp; keys: string[] } => {
       validateRoute(pattern);
 
       const keys: string[] = [];
@@ -519,7 +561,9 @@ class HttpServer extends HttpMethodBuilder {
           .replace(/([.+?^=!:${}()|[\]\/\\])/g, "\\$1")
           .replace(/\\:([a-zA-Z_][a-zA-Z0-9_]*)/g, (_, key) => {
             if (keys.includes(key)) {
-              throw this.throwErrorFormatters(new Error(`Duplicate route parameter: ${key}`));
+              throw this.throwErrorFormatters(
+                new Error(`Duplicate route parameter: ${key}`),
+              );
             }
             keys.push(key);
             return "([^\\/]+)";
@@ -528,20 +572,41 @@ class HttpServer extends HttpMethodBuilder {
         "\\/?$";
 
       try {
-        return { regex: pattern === "/" ? new RegExp("^\\/?$") : new RegExp(regexStr, "i"), keys };
+        return {
+          regex:
+            pattern === "/" ? new RegExp("^\\/?$") : new RegExp(regexStr, "i"),
+          keys,
+        };
       } catch (err) {
-        throw this.throwErrorFormatters(new Error(`Invalid route pattern: ${pattern}`));
+        throw this.throwErrorFormatters(
+          new Error(`Invalid route pattern: ${pattern}`),
+        );
       }
     };
 
-    const addRoute = (method: string, pattern: string, handler: Handler): void => {
+    const addRoute = (
+      method: string,
+      pattern: string,
+      handler: Handler,
+    ): void => {
       validateHandler(handler);
 
       const normalizedMethod = method.toUpperCase();
-      const validMethods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "ALL"];
+      const validMethods = [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "HEAD",
+        "OPTIONS",
+        "ALL",
+      ];
 
       if (!validMethods.includes(normalizedMethod)) {
-        throw this.throwErrorFormatters(new Error(`Invalid HTTP method: ${method}`));
+        throw this.throwErrorFormatters(
+          new Error(`Invalid HTTP method: ${method}`),
+        );
       }
 
       const { regex, keys } = compilePath(pattern);
@@ -551,7 +616,9 @@ class HttpServer extends HttpMethodBuilder {
       );
 
       if (existingRoute) {
-        console.warn(`Warning: Overriding existing route ${normalizedMethod} ${pattern}`);
+        console.warn(
+          `Warning: Overriding existing route ${normalizedMethod} ${pattern}`,
+        );
         const index = routes.indexOf(existingRoute);
         routes.splice(index, 1);
       }
@@ -676,7 +743,9 @@ class HttpServer extends HttpMethodBuilder {
         // `express.raw` gives a Buffer for a binary body. Handed over as it was, the
         // program saw a byte-indexed object - `{"0": 114, "1": 97, ...}` - which no
         // library accepts. As `bytes` it is the same value every other library produces.
-        body: Buffer.isBuffer(req.body) ? toBytes(req.body, this.environment) : req.body,
+        body: Buffer.isBuffer(req.body)
+          ? toBytes(req.body, this.environment)
+          : req.body,
         ...(ip && { ip }),
         state: {},
         cookies,
@@ -719,7 +788,9 @@ class HttpServer extends HttpMethodBuilder {
 
               if (!contentType && options.filename) {
                 const ext = path.extname(options.filename).toLowerCase();
-                contentType = HttpServer.DEFAULT_MIME_TYPES[ext] || "application/octet-stream";
+                contentType =
+                  HttpServer.DEFAULT_MIME_TYPES[ext] ||
+                  "application/octet-stream";
               }
 
               if (!contentType) {
@@ -729,9 +800,15 @@ class HttpServer extends HttpMethodBuilder {
               res.setHeader("Content-Type", contentType);
 
               if (options.download === true && options.filename) {
-                res.setHeader("Content-Disposition", `attachment; filename="${options.filename}"`);
+                res.setHeader(
+                  "Content-Disposition",
+                  `attachment; filename="${options.filename}"`,
+                );
               } else if (options.download === false && options.filename) {
-                res.setHeader("Content-Disposition", `inline; filename="${options.filename}"`);
+                res.setHeader(
+                  "Content-Disposition",
+                  `inline; filename="${options.filename}"`,
+                );
               }
 
               res.setHeader("Content-Length", filePathOrBuffer.length);
@@ -757,10 +834,14 @@ class HttpServer extends HttpMethodBuilder {
             } else if (typeof filePathOrBuffer === "string") {
               res.sendFile(filePathOrBuffer, options, (err) => {
                 if (err && !res.headersSent) {
-                  res.status((err as unknown as { status: number }).status ?? 500).json({
-                    error: "Error sending file",
-                    message: err.message,
-                  });
+                  res
+                    .status(
+                      (err as unknown as { status: number }).status ?? 500,
+                    )
+                    .json({
+                      error: "Error sending file",
+                      message: err.message,
+                    });
                 }
 
                 if (callback && isTypeArgs(callback) === "function") {
@@ -768,7 +849,9 @@ class HttpServer extends HttpMethodBuilder {
                 }
               });
             } else {
-              const error = new Error("sendFile requires a file path (string) or Buffer");
+              const error = new Error(
+                "sendFile requires a file path (string) or Buffer",
+              );
               if (callback && isTypeArgs(callback) === "function") {
                 this.fireCallback(callback, [error]);
               } else {
@@ -845,7 +928,12 @@ class HttpServer extends HttpMethodBuilder {
 
     app.use(
       asTask(
-        function* (this: any, req: Request, res: Response, next: NextFunction): Gen<any> {
+        function* (
+          this: any,
+          req: Request,
+          res: Response,
+          next: NextFunction,
+        ): Gen<any> {
           try {
             const ctx = createContext(req, res);
 
@@ -881,7 +969,9 @@ class HttpServer extends HttpMethodBuilder {
 
             ctx.params = match.params;
 
-            const result = yield lift(this.executeCallback(match.handler, [ctx]));
+            const result = yield lift(
+              this.executeCallback(match.handler, [ctx]),
+            );
 
             if (!res.headersSent && result !== undefined && result !== null) {
               let finalResult = result;
@@ -890,7 +980,10 @@ class HttpServer extends HttpMethodBuilder {
 
               if (resultBuffer) finalResult = resultBuffer;
 
-              if (typeof finalResult === "object" && !Buffer.isBuffer(finalResult)) {
+              if (
+                typeof finalResult === "object" &&
+                !Buffer.isBuffer(finalResult)
+              ) {
                 if (finalResult && typeof finalResult.pipe === "function") {
                   finalResult.pipe(res);
                 } else {
@@ -918,7 +1011,11 @@ class HttpServer extends HttpMethodBuilder {
 
     if (options.static) {
       app.use(
-        asTask(function* (req: Request, res: Response, next: NextFunction): Gen<any> {
+        asTask(function* (
+          req: Request,
+          res: Response,
+          next: NextFunction,
+        ): Gen<any> {
           if (req.method !== "GET" && req.method !== "HEAD") {
             return next();
           }
@@ -942,7 +1039,10 @@ class HttpServer extends HttpMethodBuilder {
           // "allow" serves them. `.` / `..` segments are handled below.
           const hasDotSegment = urlPath
             .split("/")
-            .some((segment) => segment.startsWith(".") && segment !== "." && segment !== "..");
+            .some(
+              (segment) =>
+                segment.startsWith(".") && segment !== "." && segment !== "..",
+            );
 
           if (hasDotSegment && staticOptions.dotfiles !== "allow") {
             if (staticOptions.dotfiles === "deny") {
@@ -952,13 +1052,19 @@ class HttpServer extends HttpMethodBuilder {
             return next();
           }
 
-          let targetPath = path.join(staticOptions.root, urlPath || staticOptions.index);
+          let targetPath = path.join(
+            staticOptions.root,
+            urlPath || staticOptions.index,
+          );
 
           // never leave the static root: `..` (also from %2e%2e) must not escape it
           const rootDir = path.resolve(staticOptions.root);
           const resolvedTarget = path.resolve(targetPath);
 
-          if (resolvedTarget !== rootDir && !resolvedTarget.startsWith(rootDir + path.sep)) {
+          if (
+            resolvedTarget !== rootDir &&
+            !resolvedTarget.startsWith(rootDir + path.sep)
+          ) {
             return next();
           }
 
@@ -979,7 +1085,8 @@ class HttpServer extends HttpMethodBuilder {
 
                 const ext = path.extname(targetPath).toLowerCase();
                 const contentType =
-                  HttpServer.DEFAULT_MIME_TYPES[ext] || "application/octet-stream";
+                  HttpServer.DEFAULT_MIME_TYPES[ext] ||
+                  "application/octet-stream";
 
                 res.setHeader("Content-Type", contentType);
                 res.setHeader("Content-Length", String(cached.data.length));
@@ -989,11 +1096,17 @@ class HttpServer extends HttpMethodBuilder {
                 }
 
                 if (options.static?.noCache) {
-                  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+                  res.setHeader(
+                    "Cache-Control",
+                    "no-cache, no-store, must-revalidate",
+                  );
                 } else if (options.static?.cacheControl) {
                   res.setHeader("Cache-Control", options.static.cacheControl);
                 } else {
-                  res.setHeader("Cache-Control", `public, max-age=${staticOptions.maxAge}`);
+                  res.setHeader(
+                    "Cache-Control",
+                    `public, max-age=${staticOptions.maxAge}`,
+                  );
                 }
 
                 return res.send(cached.data);
@@ -1006,7 +1119,8 @@ class HttpServer extends HttpMethodBuilder {
 
             const content = yield hostAwait(fs.promises.readFile(targetPath));
             const ext = path.extname(targetPath).toLowerCase();
-            const contentType = HttpServer.DEFAULT_MIME_TYPES[ext] || "application/octet-stream";
+            const contentType =
+              HttpServer.DEFAULT_MIME_TYPES[ext] || "application/octet-stream";
             const fileStat = yield hostAwait(fs.promises.stat(targetPath));
 
             const lastModified = fileStat.mtime.toUTCString();
@@ -1033,17 +1147,26 @@ class HttpServer extends HttpMethodBuilder {
             }
 
             if (options.static?.noCache) {
-              res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+              res.setHeader(
+                "Cache-Control",
+                "no-cache, no-store, must-revalidate",
+              );
             } else if (options.static?.cacheControl) {
               res.setHeader("Cache-Control", options.static.cacheControl);
             } else {
-              res.setHeader("Cache-Control", `public, max-age=${staticOptions.maxAge}`);
+              res.setHeader(
+                "Cache-Control",
+                `public, max-age=${staticOptions.maxAge}`,
+              );
             }
 
             res.send(content);
           } catch (err) {
             if (staticOptions.spa && req.method === "GET") {
-              const indexPath = path.join(staticOptions.root, staticOptions.index);
+              const indexPath = path.join(
+                staticOptions.root,
+                staticOptions.index,
+              );
               try {
                 yield hostAwait(fs.promises.access(indexPath));
                 return res.sendFile(indexPath);
@@ -1177,15 +1300,22 @@ class HttpServer extends HttpMethodBuilder {
 
     const validateRoute = (pattern: string): void => {
       if (!pattern || typeof pattern !== "string") {
-        throw this.throwErrorFormatters(new Error("Route pattern must be a non-empty string"));
+        throw this.throwErrorFormatters(
+          new Error("Route pattern must be a non-empty string"),
+        );
       }
       if (!pattern.startsWith("/")) {
-        throw this.throwErrorFormatters(new Error('Route pattern must start with "/"'));
+        throw this.throwErrorFormatters(
+          new Error('Route pattern must start with "/"'),
+        );
       }
     };
 
     const validateHandler = (handler: any): void => {
-      if (!handler || (typeof handler !== "function" && isTypeArgs(handler) !== "function")) {
+      if (
+        !handler ||
+        (typeof handler !== "function" && isTypeArgs(handler) !== "function")
+      ) {
         throw this.throwErrorFormatters(
           new Error("Route handler must be a function or HttpMethodBuilder"),
         );
@@ -1306,8 +1436,13 @@ class HttpServer extends HttpMethodBuilder {
       use: class extends HttpMethodBuilder {
         override call() {
           const [middleware] = this.args;
-          if (typeof middleware !== "function" && isTypeArgs(middleware) !== "function") {
-            throw this.throwErrorFormatters(new Error("Middleware must be a function"));
+          if (
+            typeof middleware !== "function" &&
+            isTypeArgs(middleware) !== "function"
+          ) {
+            throw this.throwErrorFormatters(
+              new Error("Middleware must be a function"),
+            );
           }
 
           middlewares.push(middleware);
@@ -1318,44 +1453,67 @@ class HttpServer extends HttpMethodBuilder {
       cors: class extends HttpMethodBuilder {
         override call() {
           const [corsOptions = {}] = this.args;
-          nativeMiddleware.use((req: Request, res: Response, next: NextFunction) => {
-            const origin = req.headers.origin;
+          nativeMiddleware.use(
+            (req: Request, res: Response, next: NextFunction) => {
+              const origin = req.headers.origin;
 
-            let allowOrigin: string = "*";
-            if (typeof corsOptions.origin === "function") {
-              allowOrigin = corsOptions.origin(origin) ? origin || "*" : "null";
-            } else if (typeof corsOptions.origin === "string") {
-              allowOrigin = corsOptions.origin;
-            }
+              let allowOrigin: string = "*";
+              if (typeof corsOptions.origin === "function") {
+                allowOrigin = corsOptions.origin(origin)
+                  ? origin || "*"
+                  : "null";
+              } else if (typeof corsOptions.origin === "string") {
+                allowOrigin = corsOptions.origin;
+              }
 
-            res.setHeader("Access-Control-Allow-Origin", allowOrigin);
-            res.setHeader(
-              "Access-Control-Allow-Methods",
-              (corsOptions.methods || ["GET", "POST", "PUT", "DELETE", "OPTIONS"]).join(", "),
-            );
-            res.setHeader(
-              "Access-Control-Allow-Headers",
-              (corsOptions.allowedHeaders || ["Content-Type", "Authorization"]).join(", "),
-            );
+              res.setHeader("Access-Control-Allow-Origin", allowOrigin);
+              res.setHeader(
+                "Access-Control-Allow-Methods",
+                (
+                  corsOptions.methods || [
+                    "GET",
+                    "POST",
+                    "PUT",
+                    "DELETE",
+                    "OPTIONS",
+                  ]
+                ).join(", "),
+              );
+              res.setHeader(
+                "Access-Control-Allow-Headers",
+                (
+                  corsOptions.allowedHeaders || [
+                    "Content-Type",
+                    "Authorization",
+                  ]
+                ).join(", "),
+              );
 
-            if (corsOptions.credentials) {
-              res.setHeader("Access-Control-Allow-Credentials", "true");
-            }
+              if (corsOptions.credentials) {
+                res.setHeader("Access-Control-Allow-Credentials", "true");
+              }
 
-            if (corsOptions.exposedHeaders?.length) {
-              res.setHeader("Access-Control-Expose-Headers", corsOptions.exposedHeaders.join(", "));
-            }
+              if (corsOptions.exposedHeaders?.length) {
+                res.setHeader(
+                  "Access-Control-Expose-Headers",
+                  corsOptions.exposedHeaders.join(", "),
+                );
+              }
 
-            if (corsOptions.maxAge) {
-              res.setHeader("Access-Control-Max-Age", String(corsOptions.maxAge));
-            }
+              if (corsOptions.maxAge) {
+                res.setHeader(
+                  "Access-Control-Max-Age",
+                  String(corsOptions.maxAge),
+                );
+              }
 
-            if (req.method === "OPTIONS") {
-              return res.sendStatus(204);
-            }
+              if (req.method === "OPTIONS") {
+                return res.sendStatus(204);
+              }
 
-            return next();
-          });
+              return next();
+            },
+          );
         }
       },
 
@@ -1379,41 +1537,52 @@ class HttpServer extends HttpMethodBuilder {
           cleanupInterval.unref();
           onProcessExit(() => clearInterval(cleanupInterval));
 
-          nativeMiddleware.use((req: Request, res: Response, next: NextFunction) => {
-            const key = rateLimitOptions.keyGenerator
-              ? rateLimitOptions.keyGenerator(createContext(req, res))
-              : req.ip || "unknown";
+          nativeMiddleware.use(
+            (req: Request, res: Response, next: NextFunction) => {
+              const key = rateLimitOptions.keyGenerator
+                ? rateLimitOptions.keyGenerator(createContext(req, res))
+                : req.ip || "unknown";
 
-            const now = Date.now();
-            const record = store.get(key);
+              const now = Date.now();
+              const record = store.get(key);
 
-            if (!record || record.expires < now) {
-              store.set(key, {
-                count: 1,
-                expires: now + windowMs,
-                resetTime: now + windowMs,
-              });
-            } else {
-              record.count++;
-              if (record.count > max) {
-                res.setHeader("X-RateLimit-Limit", String(max));
-                res.setHeader("X-RateLimit-Remaining", "0");
-                res.setHeader("X-RateLimit-Reset", String(Math.ceil(record.resetTime / 1000)));
-
-                return res.status(429).json({
-                  error: "Too Many Requests",
-                  retryAfter: Math.ceil((record.resetTime - now) / 1000),
+              if (!record || record.expires < now) {
+                store.set(key, {
+                  count: 1,
+                  expires: now + windowMs,
+                  resetTime: now + windowMs,
                 });
+              } else {
+                record.count++;
+                if (record.count > max) {
+                  res.setHeader("X-RateLimit-Limit", String(max));
+                  res.setHeader("X-RateLimit-Remaining", "0");
+                  res.setHeader(
+                    "X-RateLimit-Reset",
+                    String(Math.ceil(record.resetTime / 1000)),
+                  );
+
+                  return res.status(429).json({
+                    error: "Too Many Requests",
+                    retryAfter: Math.ceil((record.resetTime - now) / 1000),
+                  });
+                }
               }
-            }
 
-            const currentRecord = store.get(key)!;
-            res.setHeader("X-RateLimit-Limit", String(max));
-            res.setHeader("X-RateLimit-Remaining", String(Math.max(0, max - currentRecord.count)));
-            res.setHeader("X-RateLimit-Reset", String(Math.ceil(currentRecord.resetTime / 1000)));
+              const currentRecord = store.get(key)!;
+              res.setHeader("X-RateLimit-Limit", String(max));
+              res.setHeader(
+                "X-RateLimit-Remaining",
+                String(Math.max(0, max - currentRecord.count)),
+              );
+              res.setHeader(
+                "X-RateLimit-Reset",
+                String(Math.ceil(currentRecord.resetTime / 1000)),
+              );
 
-            return next();
-          });
+              return next();
+            },
+          );
 
           return null;
         }
@@ -1448,10 +1617,14 @@ class HttpServer extends HttpMethodBuilder {
             if (typeof config.maxAge === "number")
               staticOptions.maxAge = Math.max(0, config.maxAge);
             if (typeof config.spa === "boolean") staticOptions.spa = config.spa;
-            if (config.dotfiles && ["allow", "deny", "ignore"].includes(config.dotfiles)) {
+            if (
+              config.dotfiles &&
+              ["allow", "deny", "ignore"].includes(config.dotfiles)
+            ) {
               staticOptions.dotfiles = config.dotfiles;
             }
-            if (typeof config.etag === "boolean") staticOptions.etag = config.etag;
+            if (typeof config.etag === "boolean")
+              staticOptions.etag = config.etag;
             if (typeof config.lastModified === "boolean")
               staticOptions.lastModified = config.lastModified;
           }
@@ -1471,15 +1644,24 @@ class HttpServer extends HttpMethodBuilder {
        */
       listen: class extends HttpMethodBuilder {
         override *call(): Gen<any> {
-          let [port = options.port || 3000, host = options.host || "0.0.0.0", callback] = this.args;
+          let [
+            port = options.port || 3000,
+            host = options.host || "0.0.0.0",
+            callback,
+          ] = this.args;
 
-          if (isTypeArgs(callback) !== "function" && isTypeArgs(host) === "function") {
+          if (
+            isTypeArgs(callback) !== "function" &&
+            isTypeArgs(host) === "function"
+          ) {
             callback = host;
             host = "0.0.0.0";
           }
 
           if (server) {
-            throw this.throwErrorFormatters(new Error("Server is already listening"));
+            throw this.throwErrorFormatters(
+              new Error("Server is already listening"),
+            );
           }
 
           // binding a port is a network operation like any other
@@ -1556,7 +1738,9 @@ class HttpServer extends HttpMethodBuilder {
             });
           } catch (err: any) {
             throw this.throwErrorFormatters(
-              new Error(`cannot listen on ${host}:${port}: ${err?.message ?? err}`),
+              new Error(
+                `cannot listen on ${host}:${port}: ${err?.message ?? err}`,
+              ),
             );
           }
 
@@ -1669,9 +1853,13 @@ class HttpServer extends HttpMethodBuilder {
   private validateOptions(options: ServerOptions): void {
     if (
       options.port &&
-      (typeof options.port !== "number" || options.port < 1 || options.port > 65535)
+      (typeof options.port !== "number" ||
+        options.port < 1 ||
+        options.port > 65535)
     ) {
-      throw this.throwErrorFormatters(new Error("Port must be a number between 1 and 65535"));
+      throw this.throwErrorFormatters(
+        new Error("Port must be a number between 1 and 65535"),
+      );
     }
 
     if (
@@ -1682,23 +1870,40 @@ class HttpServer extends HttpMethodBuilder {
       throw this.throwErrorFormatters(new Error("onError must be a function"));
     }
 
-    if (options.logErrors !== undefined && typeof options.logErrors !== "boolean") {
-      throw this.throwErrorFormatters(new Error("logErrors must be true or false"));
+    if (
+      options.logErrors !== undefined &&
+      typeof options.logErrors !== "boolean"
+    ) {
+      throw this.throwErrorFormatters(
+        new Error("logErrors must be true or false"),
+      );
     }
 
-    if (options.bodyLimit && (typeof options.bodyLimit !== "number" || options.bodyLimit < 0)) {
-      throw this.throwErrorFormatters(new Error("bodyLimit must be a positive number"));
+    if (
+      options.bodyLimit &&
+      (typeof options.bodyLimit !== "number" || options.bodyLimit < 0)
+    ) {
+      throw this.throwErrorFormatters(
+        new Error("bodyLimit must be a positive number"),
+      );
     }
 
-    if (options.timeout && (typeof options.timeout !== "number" || options.timeout < 0)) {
-      throw this.throwErrorFormatters(new Error("timeout must be a positive number"));
+    if (
+      options.timeout &&
+      (typeof options.timeout !== "number" || options.timeout < 0)
+    ) {
+      throw this.throwErrorFormatters(
+        new Error("timeout must be a positive number"),
+      );
     }
 
     if (
       options.maxConnections &&
       (typeof options.maxConnections !== "number" || options.maxConnections < 1)
     ) {
-      throw this.throwErrorFormatters(new Error("maxConnections must be a positive number"));
+      throw this.throwErrorFormatters(
+        new Error("maxConnections must be a positive number"),
+      );
     }
   }
 

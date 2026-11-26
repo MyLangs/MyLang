@@ -26,12 +26,12 @@ and calls you back later. The direct form is usually clearer.
 
 ## Permissions
 
-| Operation | Needs |
-| --- | --- |
-| reading a file, a directory, a link, `stat`, `exists` | `--allow-read` |
-| writing, creating, deleting, renaming, `chmod`, `chown`, `truncate` | `--allow-write` |
-| `rename`, `copyFile`, `FSUtils().move` | both, on both paths |
-| `fs.open` / `fs.file` | whichever the flags imply (`"r"` → read, `"w"`/`"a"`/`"+"` → write) |
+| Operation                                                           | Needs                                                               |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| reading a file, a directory, a link, `stat`, `exists`               | `--allow-read`                                                      |
+| writing, creating, deleting, renaming, `chmod`, `chown`, `truncate` | `--allow-write`                                                     |
+| `rename`, `copyFile`, `FSUtils().move`                              | both, on both paths                                                 |
+| `fs.open` / `fs.file`                                               | whichever the flags imply (`"r"` → read, `"w"`/`"a"`/`"+"` → write) |
 
 ```
 mylang run app.ml --allow-read=./data --allow-write=./out
@@ -39,40 +39,40 @@ mylang run app.ml --allow-read=./data --allow-write=./out
 
 ## Whole files
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `fs.readFile(path, options)` | yes | contents as `bytes` |
-| `fs.writeFile(path, data, options)` | yes | replace the contents |
-| `fs.appendFile(path, data, options)` | yes | add to the end |
-| `fs.exists(path)` | yes | `true` / `false` |
-| `fs.unlink(path)` | yes | delete a file |
-| `fs.rename(from, to)` | yes | move or rename |
-| `fs.copyFile(src, dest, mode)` | yes | copy |
-| `fs.truncate(path, length)` | yes | shorten or extend |
+| Method                               | Suspends | Description          |
+| ------------------------------------ | -------- | -------------------- |
+| `fs.readFile(path, options)`         | yes      | contents as `bytes`  |
+| `fs.writeFile(path, data, options)`  | yes      | replace the contents |
+| `fs.appendFile(path, data, options)` | yes      | add to the end       |
+| `fs.exists(path)`                    | yes      | `true` / `false`     |
+| `fs.unlink(path)`                    | yes      | delete a file        |
+| `fs.rename(from, to)`                | yes      | move or rename       |
+| `fs.copyFile(src, dest, mode)`       | yes      | copy                 |
+| `fs.truncate(path, length)`          | yes      | shorten or extend    |
 
 `data` may be a string, a `bytes` value, a buffer or an array of byte values.
 
 ## Directories
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `fs.readdir(path, options)` | yes | the names inside |
-| `fs.makedir(path, options)` | yes | create (`{ recursive: true }` for parents) |
-| `fs.removedir(path, options)` | yes | remove |
+| Method                        | Suspends | Description                                |
+| ----------------------------- | -------- | ------------------------------------------ |
+| `fs.readdir(path, options)`   | yes      | the names inside                           |
+| `fs.makedir(path, options)`   | yes      | create (`{ recursive: true }` for parents) |
+| `fs.removedir(path, options)` | yes      | remove                                     |
 
 ## Metadata
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `fs.stat(path)` | yes | follows symbolic links |
-| `fs.lstat(path)` | yes | does not follow them |
-| `fs.FStat(fd)` | yes | by file descriptor |
-| `fs.access(path, mode)` | yes | can this be reached? |
-| `fs.chmod(path, mode)` | yes | permission bits |
-| `fs.chown(path, uid, gid)` | yes | ownership |
-| `fs.symlink(target, path, type)` | yes | create a symbolic link |
-| `fs.readlink(path)` | yes | where a link points |
-| `fs.realpath(path)` | yes | resolve every link |
+| Method                           | Suspends | Description            |
+| -------------------------------- | -------- | ---------------------- |
+| `fs.stat(path)`                  | yes      | follows symbolic links |
+| `fs.lstat(path)`                 | yes      | does not follow them   |
+| `fs.FStat(fd)`                   | yes      | by file descriptor     |
+| `fs.access(path, mode)`          | yes      | can this be reached?   |
+| `fs.chmod(path, mode)`           | yes      | permission bits        |
+| `fs.chown(path, uid, gid)`       | yes      | ownership              |
+| `fs.symlink(target, path, type)` | yes      | create a symbolic link |
+| `fs.readlink(path)`              | yes      | where a link points    |
+| `fs.realpath(path)`              | yes      | resolve every link     |
 
 A stats value answers `isFile()`, `isDirectory()`, `isSymbolicLink()`, `size()`, `mode()`,
 `uid()`, `gid()`, `mtime()`, `ctime()`, `atime()` and `birthtime()`.
@@ -90,12 +90,12 @@ so by name, instead of exhausting the system's own descriptors — which is the 
 
 **A descriptor** — the low-level form, for code that already works with descriptors:
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `fs.open(path, flags, mode)` | yes | returns a numeric descriptor |
-| `fs.read(fd, buffer, offset, length, position)` | yes | `{ bytesRead, buffer }` |
-| `fs.write(fd, data, offset, length, position)` | yes | bytes written |
-| `fs.close(fd)` | yes | release it |
+| Method                                          | Suspends | Description                  |
+| ----------------------------------------------- | -------- | ---------------------------- |
+| `fs.open(path, flags, mode)`                    | yes      | returns a numeric descriptor |
+| `fs.read(fd, buffer, offset, length, position)` | yes      | `{ bytesRead, buffer }`      |
+| `fs.write(fd, data, offset, length, position)`  | yes      | bytes written                |
+| `fs.close(fd)`                                  | yes      | release it                   |
 
 **A handle** — the owned-resource form, which `defer` can release:
 
@@ -108,28 +108,28 @@ func readHeader(path) {
 }
 ```
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `fs.file(path, flags, mode)` | yes | an open file as a resource |
-| `file.read(size, position)` | yes | up to `size` bytes; empty at the end |
-| `file.readAll()` | yes | the whole file from the current position |
-| `file.write(data, position)` | yes | bytes written |
-| `file.stat()` | yes | metadata of this handle |
-| `file.truncate(length)` | yes | shorten |
-| `file.sync()` | yes | flush to the device |
-| `file.close()` | yes | release it (idempotent) |
-| `file.closed` / `file.path` | — | fields |
+| Method                       | Suspends | Description                              |
+| ---------------------------- | -------- | ---------------------------------------- |
+| `fs.file(path, flags, mode)` | yes      | an open file as a resource               |
+| `file.read(size, position)`  | yes      | up to `size` bytes; empty at the end     |
+| `file.readAll()`             | yes      | the whole file from the current position |
+| `file.write(data, position)` | yes      | bytes written                            |
+| `file.stat()`                | yes      | metadata of this handle                  |
+| `file.truncate(length)`      | yes      | shorten                                  |
+| `file.sync()`                | yes      | flush to the device                      |
+| `file.close()`               | yes      | release it (idempotent)                  |
+| `file.closed` / `file.path`  | —        | fields                                   |
 
 ## Watching
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `fs.Watcher(path, options, listener)` | — | a watcher, as a resource |
-| `watcher.on(event, handler)` | — | add a listener |
-| `watcher.once(event, handler)` | — | add a one-shot listener |
-| `watcher.close()` | — | stop watching (idempotent) |
-| `watcher.ref()` / `watcher.unref()` | — | whether it keeps the program alive |
-| `fs.WatchFile(path, options, listener)` | — | poll one file for changes |
+| Method                                  | Suspends | Description                        |
+| --------------------------------------- | -------- | ---------------------------------- |
+| `fs.Watcher(path, options, listener)`   | —        | a watcher, as a resource           |
+| `watcher.on(event, handler)`            | —        | add a listener                     |
+| `watcher.once(event, handler)`          | —        | add a one-shot listener            |
+| `watcher.close()`                       | —        | stop watching (idempotent)         |
+| `watcher.ref()` / `watcher.unref()`     | —        | whether it keeps the program alive |
+| `fs.WatchFile(path, options, listener)` | —        | poll one file for changes          |
 
 A watcher also carries `symbol.dispose`, so `defer` stops it.
 
@@ -137,16 +137,16 @@ A watcher also carries `symbol.dispose`, so `defer` stops it.
 
 `fs.FSUtils()` returns an object of higher-level operations:
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `ensureDir(path)` | yes | create a directory and its parents |
-| `removeDir(path)` | yes | remove a directory and everything in it |
-| `copyDir(src, dest)` | yes | copy recursively |
-| `move(src, dest)` | yes | rename, falling back to copy+delete across devices |
-| `getSize(path)` | yes | size of a file, or of a whole directory |
-| `isEmpty(path)` | yes | is this directory empty? |
-| `createTemp(prefix, suffix, dir)` | yes | create a temporary file and return its path |
-| `walk(path, callback, options)` | yes | visit every entry; return `false` to skip a directory |
+| Method                            | Suspends | Description                                           |
+| --------------------------------- | -------- | ----------------------------------------------------- |
+| `ensureDir(path)`                 | yes      | create a directory and its parents                    |
+| `removeDir(path)`                 | yes      | remove a directory and everything in it               |
+| `copyDir(src, dest)`              | yes      | copy recursively                                      |
+| `move(src, dest)`                 | yes      | rename, falling back to copy+delete across devices    |
+| `getSize(path)`                   | yes      | size of a file, or of a whole directory               |
+| `isEmpty(path)`                   | yes      | is this directory empty?                              |
+| `createTemp(prefix, suffix, dir)` | yes      | create a temporary file and return its path           |
+| `walk(path, callback, options)`   | yes      | visit every entry; return `false` to skip a directory |
 
 ## Examples
 

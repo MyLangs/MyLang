@@ -11,22 +11,22 @@ import "core:events";
 Registering a listener returns immediately. Emitting runs the listeners, so emitting
 suspends if a listener does.
 
-| Type | Description |
-| --- | --- |
-| `events.EventEmitter()` | the classic `on` / `emit` pair |
-| `events.EventBus()` | a shared emitter with namespaced topics |
-| `events.Signal()` | one event, many listeners, typed |
-| `events.Observable(producer)` | a stream of values with `subscribe` |
-| `events.EventDispatcher()` | listeners with priorities and cancellation |
+| Type                          | Description                                |
+| ----------------------------- | ------------------------------------------ |
+| `events.EventEmitter()`       | the classic `on` / `emit` pair             |
+| `events.EventBus()`           | a shared emitter with namespaced topics    |
+| `events.Signal()`             | one event, many listeners, typed           |
+| `events.Observable(producer)` | a stream of values with `subscribe`        |
+| `events.EventDispatcher()`    | listeners with priorities and cancellation |
 
 ### `EventEmitter`
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `on(event, fn)` / `once(event, fn)` | — | add a listener |
-| `off(event, fn)` / `removeAllListeners(event)` | — | remove listeners |
-| `emit(event, …)` | with the listeners | notify everyone |
-| `listenerCount(event)` / `eventNames()` | — | inspect |
+| Method                                         | Suspends           | Description      |
+| ---------------------------------------------- | ------------------ | ---------------- |
+| `on(event, fn)` / `once(event, fn)`            | —                  | add a listener   |
+| `off(event, fn)` / `removeAllListeners(event)` | —                  | remove listeners |
+| `emit(event, …)`                               | with the listeners | notify everyone  |
+| `listenerCount(event)` / `eventNames()`        | —                  | inspect          |
 
 ## Examples
 

@@ -3,7 +3,8 @@ import { type Gen, type Signal } from "./coroutine";
 type Mode = "next" | "throw";
 
 type TrampolineResult<T> =
-  { done: true; value: T } | { done: false; signal: Signal };
+  | { done: true; value: T }
+  | { done: false; signal: Signal };
 
 /**
  * Drives a tree of nested coroutines WITHOUT using the JavaScript call stack.

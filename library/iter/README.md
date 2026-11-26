@@ -14,30 +14,30 @@ work with a sequence that is enormous, or endless, without building it in memory
 Building an iterator returns immediately. Consuming one runs your callbacks, so a step
 that waits makes the consumption wait with it.
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `iter.Iterator(source)` | — | wrap an array, string, object or custom iterable |
-| `iter.range(start, stop, step)` | — | numbers |
-| `iter.count(start, step)` | — | endless counting |
-| `iter.cycle(items)` | — | repeat a sequence forever |
-| `iter.repeat(value, times)` | — | the same value |
-| `iter.enumerate(items, start)` | — | `{index, value}` for each item |
-| `iter.zip(…)` / `zipLongest(…)` | — | walk several sequences together |
-| `iter.chain(…)` | — | one sequence after another |
-| `iter.takeWhile(items, fn)` / `dropWhile(items, fn)` | with the callback | cut a sequence |
-| `iter.filterFalse(items, fn)` | with the callback | keep what does not match |
-| `iter.compress(items, flags)` | — | keep where a flag is true |
-| `iter.groupBy(items, fn)` | with the callback | group consecutive runs |
-| `iter.accumulate(items, fn)` | with the callback | running totals |
-| `iter.pairwise(items)` | — | each element with the next |
-| `iter.flatten(items, depth)` | — | flatten nesting |
-| `iter.map(items, fn)` | with the callback | each value through `fn` |
-| `iter.filter(items, fn)` | with the callback | keep what matches |
-| `iter.take(items, n)` | — | the first `n` values |
-| `iter.skip(items, n)` | — | everything after the first `n` |
-| `iter.toArray(items)` | with the source | collect every value |
-| `iter.forEach(items, fn)` | with the callback | call `fn` with every value |
-| `iter.symbol` | — | the protocol symbol a custom iterable implements |
+| Method                                               | Suspends          | Description                                      |
+| ---------------------------------------------------- | ----------------- | ------------------------------------------------ |
+| `iter.Iterator(source)`                              | —                 | wrap an array, string, object or custom iterable |
+| `iter.range(start, stop, step)`                      | —                 | numbers                                          |
+| `iter.count(start, step)`                            | —                 | endless counting                                 |
+| `iter.cycle(items)`                                  | —                 | repeat a sequence forever                        |
+| `iter.repeat(value, times)`                          | —                 | the same value                                   |
+| `iter.enumerate(items, start)`                       | —                 | `{index, value}` for each item                   |
+| `iter.zip(…)` / `zipLongest(…)`                      | —                 | walk several sequences together                  |
+| `iter.chain(…)`                                      | —                 | one sequence after another                       |
+| `iter.takeWhile(items, fn)` / `dropWhile(items, fn)` | with the callback | cut a sequence                                   |
+| `iter.filterFalse(items, fn)`                        | with the callback | keep what does not match                         |
+| `iter.compress(items, flags)`                        | —                 | keep where a flag is true                        |
+| `iter.groupBy(items, fn)`                            | with the callback | group consecutive runs                           |
+| `iter.accumulate(items, fn)`                         | with the callback | running totals                                   |
+| `iter.pairwise(items)`                               | —                 | each element with the next                       |
+| `iter.flatten(items, depth)`                         | —                 | flatten nesting                                  |
+| `iter.map(items, fn)`                                | with the callback | each value through `fn`                          |
+| `iter.filter(items, fn)`                             | with the callback | keep what matches                                |
+| `iter.take(items, n)`                                | —                 | the first `n` values                             |
+| `iter.skip(items, n)`                                | —                 | everything after the first `n`                   |
+| `iter.toArray(items)`                                | with the source   | collect every value                              |
+| `iter.forEach(items, fn)`                            | with the callback | call `fn` with every value                       |
+| `iter.symbol`                                        | —                 | the protocol symbol a custom iterable implements |
 
 Like every library, `iter` is functions that take the sequence as their **first argument** —
 `iter.take(iter.count(), 3)`, never `iter.count().take(3)`. An iterator itself has one

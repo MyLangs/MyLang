@@ -58,7 +58,9 @@ class Sqrt extends NumbersMethodBuilder {
 
     const num = Number(n);
     if (num < 0) {
-      throw this.throwErrorFormatters(new Error("Cannot calculate square root of negative number"));
+      throw this.throwErrorFormatters(
+        new Error("Cannot calculate square root of negative number"),
+      );
     }
 
     return Math.sqrt(num);
@@ -175,7 +177,9 @@ class DivMod extends NumbersMethodBuilder {
 class Max extends NumbersMethodBuilder {
   override call() {
     if (this.args.length === 0) {
-      throw this.throwErrorFormatters(new Error("max() requires at least one argument"));
+      throw this.throwErrorFormatters(
+        new Error("max() requires at least one argument"),
+      );
     }
 
     if (this.args.length === 1 && Array.isArray(this.args[0])) {
@@ -196,7 +200,9 @@ class Max extends NumbersMethodBuilder {
 class Min extends NumbersMethodBuilder {
   override call() {
     if (this.args.length === 0) {
-      throw this.throwErrorFormatters(new Error("min() requires at least one argument"));
+      throw this.throwErrorFormatters(
+        new Error("min() requires at least one argument"),
+      );
     }
 
     if (this.args.length === 1 && Array.isArray(this.args[0])) {

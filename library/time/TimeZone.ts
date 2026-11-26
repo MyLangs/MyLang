@@ -3,13 +3,16 @@ import { Environment } from "../../src/Environment";
 
 class TimeZone extends TimeMethodBuilder {
   override call() {
-    const [timezone = Intl.DateTimeFormat().resolvedOptions().timeZone] = this.args;
+    const [timezone = Intl.DateTimeFormat().resolvedOptions().timeZone] =
+      this.args;
     this.validateString(timezone, "timezone");
 
     try {
       Intl.DateTimeFormat("en", { timeZone: timezone });
     } catch (error) {
-      throw this.throwErrorFormatters(new Error(`Invalid timezone: ${timezone}`));
+      throw this.throwErrorFormatters(
+        new Error(`Invalid timezone: ${timezone}`),
+      );
     }
 
     const calculateOffset = (date = new Date()) => {
@@ -103,13 +106,19 @@ class TimeZone extends TimeMethodBuilder {
           try {
             Intl.DateTimeFormat("en", { timeZone: toTimezone });
           } catch (error) {
-            throw this.throwErrorFormatters(new Error(`Invalid target timezone: ${toTimezone}`));
+            throw this.throwErrorFormatters(
+              new Error(`Invalid target timezone: ${toTimezone}`),
+            );
           }
 
-          const fromString = date.toLocaleString("sv-SE", { timeZone: timezone });
+          const fromString = date.toLocaleString("sv-SE", {
+            timeZone: timezone,
+          });
           const toDate = new Date(fromString + "Z");
 
-          return this.wrapDate(new Date(toDate.toLocaleString("sv-SE", { timeZone: toTimezone })));
+          return this.wrapDate(
+            new Date(toDate.toLocaleString("sv-SE", { timeZone: toTimezone })),
+          );
         }
       },
 
@@ -137,7 +146,9 @@ class TimeZone extends TimeMethodBuilder {
         override call() {
           const now = new Date();
           const utc = new Date(now.getTime() + now.getTimezoneOffset() * 60000);
-          const target = new Date(utc.toLocaleString("en-US", { timeZone: timezone }));
+          const target = new Date(
+            utc.toLocaleString("en-US", { timeZone: timezone }),
+          );
           return target;
         }
       },
@@ -151,7 +162,9 @@ class TimeZone extends TimeMethodBuilder {
           });
 
           const parts = formatter.formatToParts(date);
-          const timeZoneName = parts.find((part) => part.type === "timeZoneName");
+          const timeZoneName = parts.find(
+            (part) => part.type === "timeZoneName",
+          );
           return timeZoneName ? timeZoneName.value : timezone;
         }
       },
@@ -165,7 +178,9 @@ class TimeZone extends TimeMethodBuilder {
           });
 
           const parts = formatter.formatToParts(date);
-          const timeZoneName = parts.find((part) => part.type === "timeZoneName");
+          const timeZoneName = parts.find(
+            (part) => part.type === "timeZoneName",
+          );
           return timeZoneName ? timeZoneName.value : timezone;
         }
       },
@@ -187,7 +202,11 @@ class TimeZone extends TimeMethodBuilder {
           this.validateString(otherTimezone, "otherTimezone");
 
           const offset1 = calculateOffset(date);
-          const tz2 = new TimeZone([otherTimezone], [], this.environment).call();
+          const tz2 = new TimeZone(
+            [otherTimezone],
+            [],
+            this.environment,
+          ).call();
           const offset2 = new tz2.offset([date], [], this.environment).call();
 
           return {
@@ -241,7 +260,9 @@ class TimeZones extends TimeMethodBuilder {
           this.validateString(name, "name");
 
           const timezone =
-            commonTimezones[name.toUpperCase() as keyof typeof commonTimezones] || name;
+            commonTimezones[
+              name.toUpperCase() as keyof typeof commonTimezones
+            ] || name;
           return new TimeZone([timezone], [], this.environment).call();
         }
       },
@@ -271,7 +292,11 @@ class TimeZones extends TimeMethodBuilder {
           for (const tz of allTimezones) {
             try {
               const tzObj = new TimeZone([tz], [], this.environment).call();
-              const offset = new tzObj.offset([date], [], this.environment).call();
+              const offset = new tzObj.offset(
+                [date],
+                [],
+                this.environment,
+              ).call();
               if (Math.abs(offset - targetOffsetMinutes) < 1) {
                 matching.push(tz);
               }

@@ -16,44 +16,44 @@ Everything here is in-memory work: **every method returns immediately.**
 
 ## Creating
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `bytes.Bytes(source, encoding)` | — | from a string, a number (size), an array or another `bytes` |
-| `bytes.ByteArray(…)` | — | a mutable byte array |
-| `bytes.alloc(size, fill, encoding)` | — | zeroed (or filled) bytes |
-| `bytes.allocUnsafe(size)` | — | uninitialised, for buffers you fill immediately |
-| `bytes.allocUnsafeSlow(size)` | — | the same, outside the shared pool |
-| `bytes.concat([…], totalLength)` | — | join several values |
+| Method                              | Suspends | Description                                                 |
+| ----------------------------------- | -------- | ----------------------------------------------------------- |
+| `bytes.Bytes(source, encoding)`     | —        | from a string, a number (size), an array or another `bytes` |
+| `bytes.ByteArray(…)`                | —        | a mutable byte array                                        |
+| `bytes.alloc(size, fill, encoding)` | —        | zeroed (or filled) bytes                                    |
+| `bytes.allocUnsafe(size)`           | —        | uninitialised, for buffers you fill immediately             |
+| `bytes.allocUnsafeSlow(size)`       | —        | the same, outside the shared pool                           |
+| `bytes.concat([…], totalLength)`    | —        | join several values                                         |
 
 ## Inspecting and transforming
 
 A `bytes` value answers:
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `b.length` | — | size in bytes (a field) |
-| `b.get(index)` / `b.set(index, value)` | — | one byte |
-| `b.slice(start, end)` | — | a copy of a range |
-| `b.subarray(start, end)` | — | a view of a range |
-| `b.toString(encoding)` | — | decode as text (`"utf8"` by default) |
-| `b.decode(encoding)` | — | the same |
-| `b.indexOf(value, from)` | — | find a byte, a string or another `bytes` |
-| `b.includes(value)` | — | is it there? |
-| `b.fill(value, start, end)` | — | a copy with a range filled |
-| `b.toArray()` | — | an array of numbers |
-| `b.toArrayBuffer()` | — | the raw buffer |
+| Method                                 | Suspends | Description                              |
+| -------------------------------------- | -------- | ---------------------------------------- |
+| `b.length`                             | —        | size in bytes (a field)                  |
+| `b.get(index)` / `b.set(index, value)` | —        | one byte                                 |
+| `b.slice(start, end)`                  | —        | a copy of a range                        |
+| `b.subarray(start, end)`               | —        | a view of a range                        |
+| `b.toString(encoding)`                 | —        | decode as text (`"utf8"` by default)     |
+| `b.decode(encoding)`                   | —        | the same                                 |
+| `b.indexOf(value, from)`               | —        | find a byte, a string or another `bytes` |
+| `b.includes(value)`                    | —        | is it there?                             |
+| `b.fill(value, start, end)`            | —        | a copy with a range filled               |
+| `b.toArray()`                          | —        | an array of numbers                      |
+| `b.toArrayBuffer()`                    | —        | the raw buffer                           |
 
 ## Module functions
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `bytes.is(value)` | — | is this binary data? |
-| `bytes.byteLength(value, encoding)` | — | how many bytes a value takes |
-| `bytes.compare(a, b)` | — | ordering, like a sort comparator |
-| `bytes.equal(a, b)` | — | same contents? |
-| `bytes.join([…], separator)` | — | join with a separator |
-| `bytes.trim` / `trimLeft` / `trimRight` | — | drop padding bytes |
-| `bytes.isEncoding(name)` | — | is this encoding supported? |
+| Method                                  | Suspends | Description                      |
+| --------------------------------------- | -------- | -------------------------------- |
+| `bytes.is(value)`                       | —        | is this binary data?             |
+| `bytes.byteLength(value, encoding)`     | —        | how many bytes a value takes     |
+| `bytes.compare(a, b)`                   | —        | ordering, like a sort comparator |
+| `bytes.equal(a, b)`                     | —        | same contents?                   |
+| `bytes.join([…], separator)`            | —        | join with a separator            |
+| `bytes.trim` / `trimLeft` / `trimRight` | —        | drop padding bytes               |
+| `bytes.isEncoding(name)`                | —        | is this encoding supported?      |
 
 Encodings: `utf8`, `ascii`, `latin1`, `binary`, `hex`, `base64`, `base64url`, `ucs2`,
 `utf16le`.

@@ -18,36 +18,48 @@ abstract class StringMethodBuilder extends FunctionBuilder {
 
   protected validateString(str: any, argName?: string): void {
     if (argName && isTypeArgs(str) !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     } else if (isTypeArgs(str) !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsFirstTypeError, {
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsFirstTypeError,
+        {
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     }
   }
 
   protected validateNumber(num: any, argName: string = "number"): void {
     if (isTypeArgs(num) !== "int") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "int",
-        received: isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "int",
+          received: isTypeArgs(num),
+        },
+      );
     }
   }
 
   protected validateFunction(func: any, argName: string = "callback"): void {
     if (isTypeArgs(func) !== "function") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "function",
-        received: isTypeArgs(func),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "function",
+          received: isTypeArgs(func),
+        },
+      );
     }
   }
 
@@ -156,7 +168,11 @@ class Replace extends StringMethodBuilder {
 
       const args = [searchValue, index, str];
       const replacement = yield lift(this.executeCallback(replaceValue, args));
-      return yield lift(str.slice(0, index) + replacement + str.slice(index + searchValue.length));
+      return yield lift(
+        str.slice(0, index) +
+          replacement +
+          str.slice(index + searchValue.length),
+      );
     }
 
     return yield lift(str.replace(searchValue, replaceValue));
@@ -187,8 +203,13 @@ class ReplaceAll extends StringMethodBuilder {
       for (let i = matches.length - 1; i >= 0; i--) {
         const index = matches[i];
         const args = [searchValue, index, str];
-        const replacement = yield lift(this.executeCallback(replaceValue, args));
-        result = result.slice(0, index) + replacement + result.slice(index + searchValue.length);
+        const replacement = yield lift(
+          this.executeCallback(replaceValue, args),
+        );
+        result =
+          result.slice(0, index) +
+          replacement +
+          result.slice(index + searchValue.length);
       }
       return result;
     }
@@ -342,7 +363,9 @@ class ToTitleCase extends StringMethodBuilder {
     const [str] = this.args;
     this.validateString(str);
 
-    return str.toLowerCase().replace(/\b\w/g, (char: string) => char.toUpperCase());
+    return str
+      .toLowerCase()
+      .replace(/\b\w/g, (char: string) => char.toUpperCase());
   }
 }
 

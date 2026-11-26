@@ -11,30 +11,30 @@ one `receive`, unlike `tcp`, where you have to frame messages yourself.
 
 ## Suspension
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `ws.connect(url, options)` | yes | open a client connection (`ws://host:port/path`) |
-| `ws.listen(port, host)` | yes | accept connections |
-| `socket.send(data)` | yes | text goes out as a text frame, bytes as a binary frame |
-| `socket.receive()` | yes | the next message; `nil` once the peer closes |
-| `socket.close()` | yes | send a close frame and release the socket (idempotent) |
-| `socket.ping(data)` | — | the peer answers with a pong, which the library absorbs |
-| `socket.pending()` | — | messages that arrived and are not taken yet |
-| `socket.ended()` | — | has the peer closed? |
-| `socket.closeCode()` / `closeReason()` | — | why the peer closed |
-| `socket.closed` | — | field |
-| `server.accept()` | yes | the next connection |
-| `server.accept(handler)` | — | run `handler(peer)` for every connection, each on its own task |
-| `server.close()` | yes | stop listening (idempotent) |
-| `server.pending()` | — | connections waiting |
-| `server.port` / `server.host` | — | fields |
+| Method                                 | Suspends | Description                                                    |
+| -------------------------------------- | -------- | -------------------------------------------------------------- |
+| `ws.connect(url, options)`             | yes      | open a client connection (`ws://host:port/path`)               |
+| `ws.listen(port, host)`                | yes      | accept connections                                             |
+| `socket.send(data)`                    | yes      | text goes out as a text frame, bytes as a binary frame         |
+| `socket.receive()`                     | yes      | the next message; `nil` once the peer closes                   |
+| `socket.close()`                       | yes      | send a close frame and release the socket (idempotent)         |
+| `socket.ping(data)`                    | —        | the peer answers with a pong, which the library absorbs        |
+| `socket.pending()`                     | —        | messages that arrived and are not taken yet                    |
+| `socket.ended()`                       | —        | has the peer closed?                                           |
+| `socket.closeCode()` / `closeReason()` | —        | why the peer closed                                            |
+| `socket.closed`                        | —        | field                                                          |
+| `server.accept()`                      | yes      | the next connection                                            |
+| `server.accept(handler)`               | —        | run `handler(peer)` for every connection, each on its own task |
+| `server.close()`                       | yes      | stop listening (idempotent)                                    |
+| `server.pending()`                     | —        | connections waiting                                            |
+| `server.port` / `server.host`          | —        | fields                                                         |
 
 A received message is `{ kind, data, text }`:
 
-| Field | Meaning |
-| --- | --- |
-| `kind` | `"text"` or `"binary"` |
-| `data` | the payload as `bytes`, always |
+| Field  | Meaning                                                            |
+| ------ | ------------------------------------------------------------------ |
+| `kind` | `"text"` or `"binary"`                                             |
+| `data` | the payload as `bytes`, always                                     |
 | `text` | the payload as a string for a text message, `nil` for a binary one |
 
 ## `wss://`

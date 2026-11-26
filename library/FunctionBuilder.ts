@@ -79,10 +79,13 @@ abstract class FunctionBuilder {
     const { runtime } =
       require("../src/runtime/Runtime") as typeof import("../src/runtime/Runtime");
 
-    return runtime.scheduler.spawn(() => this.executeCallback(callbackFunc, args), {
-      name,
-      onError: (error) => console.error(`Error in ${name}:`, error),
-    });
+    return runtime.scheduler.spawn(
+      () => this.executeCallback(callbackFunc, args),
+      {
+        name,
+        onError: (error) => console.error(`Error in ${name}:`, error),
+      },
+    );
   }
 
   // ----------------------------------------------------------------- kernel
@@ -172,16 +175,23 @@ abstract class FunctionBuilder {
     return isSubclassOfByName(value, "FunctionBuilder");
   }
 
-  isNodeFunction(value: any): value is FunctionExpression | FunctionDeclaration {
+  isNodeFunction(
+    value: any,
+  ): value is FunctionExpression | FunctionDeclaration {
     if (!value) return false;
 
-    return value instanceof FunctionExpression || value instanceof FunctionDeclaration;
+    return (
+      value instanceof FunctionExpression ||
+      value instanceof FunctionDeclaration
+    );
   }
 
   isStructData(value: any): value is StructExpression | StructDeclaration {
     if (!value) return false;
 
-    return value instanceof StructExpression || value instanceof StructDeclaration;
+    return (
+      value instanceof StructExpression || value instanceof StructDeclaration
+    );
   }
 
   throwErrorFormatters(
@@ -192,7 +202,9 @@ abstract class FunctionBuilder {
       return new BaseError(err.toString(), {
         name: err.name,
         code: (err as any).code,
-        files: [`${this.constructor.name} (${this.pkgInfo.path}  mylang:${this.pkgInfo.name})`],
+        files: [
+          `${this.constructor.name} (${this.pkgInfo.path}  mylang:${this.pkgInfo.name})`,
+        ],
       });
     }
 
@@ -203,7 +215,9 @@ abstract class FunctionBuilder {
       {
         name: (err as any).name,
         code: (err as any).code,
-        files: [`${this.constructor.name} (${this.pkgInfo.path} mylang:${this.pkgInfo.name})`],
+        files: [
+          `${this.constructor.name} (${this.pkgInfo.path} mylang:${this.pkgInfo.name})`,
+        ],
       },
     );
   }

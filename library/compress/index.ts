@@ -76,7 +76,9 @@ abstract class CompressMethodBuilder extends FunctionBuilder {
     if (typeof options["level"] === "number") {
       if (options["level"] < 0 || options["level"] > 9) {
         throw this.throwErrorFormatters(
-          new Error(`level must be between 0 and 9, received ${options["level"]}`),
+          new Error(
+            `level must be between 0 and 9, received ${options["level"]}`,
+          ),
         );
       }
 
@@ -282,7 +284,6 @@ class Ratio extends CompressMethodBuilder {
   }
 }
 
-
 // ------------------------------------------------------- streaming, file to file
 
 /** The transforms a stream or a file-to-file conversion can apply. */
@@ -335,7 +336,9 @@ class TransformFile extends StreamingBuilder {
     this.checkPermission("write", destination);
 
     const level =
-      options && typeof options["level"] === "number" ? options["level"] : undefined;
+      options && typeof options["level"] === "number"
+        ? options["level"]
+        : undefined;
 
     const input = fs.createReadStream(source);
     const output = fs.createWriteStream(destination);

@@ -8,25 +8,25 @@ import "core:net/http";
 
 ## Suspension
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `http.Client(options)` | — | build a client |
-| `client.get(url, config)` | yes | send a request |
-| `client.post(url, data, config)` | yes | the same, with a body |
-| `client.put` / `patch` / `delete` / `head` / `options` | yes | the rest of the verbs |
-| `client.request(config)` | yes | any request |
-| `client.setBaseURL` / `setHeader` / `setTimeout` | — | change the defaults |
-| `client.addRequestInterceptor(fn)` | — | run `fn` before every request |
-| `client.addResponseInterceptor(fn)` | — | run `fn` after every response |
-| `http.Request(url, options)` | — | build one request |
-| `request.send(data)` | yes | send it |
-| `http.Server(options)` | — | build a server |
-| `server.get(path, handler)` … | — | register a route |
-| `server.use(middleware)` | — | register middleware |
-| `server.static(root, config)` | — | serve a directory |
-| `server.listen(port, host, callback)` | yes | bind the port and start accepting |
-| `server.close(callback)` | yes | stop |
-| `server.info()` | — | current state |
+| Method                                                 | Suspends | Description                       |
+| ------------------------------------------------------ | -------- | --------------------------------- |
+| `http.Client(options)`                                 | —        | build a client                    |
+| `client.get(url, config)`                              | yes      | send a request                    |
+| `client.post(url, data, config)`                       | yes      | the same, with a body             |
+| `client.put` / `patch` / `delete` / `head` / `options` | yes      | the rest of the verbs             |
+| `client.request(config)`                               | yes      | any request                       |
+| `client.setBaseURL` / `setHeader` / `setTimeout`       | —        | change the defaults               |
+| `client.addRequestInterceptor(fn)`                     | —        | run `fn` before every request     |
+| `client.addResponseInterceptor(fn)`                    | —        | run `fn` after every response     |
+| `http.Request(url, options)`                           | —        | build one request                 |
+| `request.send(data)`                                   | yes      | send it                           |
+| `http.Server(options)`                                 | —        | build a server                    |
+| `server.get(path, handler)` …                          | —        | register a route                  |
+| `server.use(middleware)`                               | —        | register middleware               |
+| `server.static(root, config)`                          | —        | serve a directory                 |
+| `server.listen(port, host, callback)`                  | yes      | bind the port and start accepting |
+| `server.close(callback)`                               | yes      | stop                              |
+| `server.info()`                                        | —        | current state                     |
 
 A request parks the calling task, so other tasks keep running while it is in flight; route
 handlers run as their own tasks, so one slow handler does not hold up the others.
@@ -74,29 +74,29 @@ server.get("/users/:id", func(ctx) {
 
 What is in the request:
 
-| Field | Description |
-| --- | --- |
-| `ctx.method` / `ctx.url` / `ctx.path` | the request line |
-| `ctx.params` | path parameters, so `/users/:id` gives `ctx.params.id` |
-| `ctx.query` | the query string, parsed |
-| `ctx.body` | the parsed body: an object for JSON, text for text |
-| `ctx.headers` | the request headers |
-| `ctx.cookies` | the cookies sent |
-| `ctx.ip` / `ctx.hostname` / `ctx.protocol` / `ctx.secure` | where it came from |
-| `ctx.state` | yours: middleware puts things here for later handlers |
+| Field                                                     | Description                                            |
+| --------------------------------------------------------- | ------------------------------------------------------ |
+| `ctx.method` / `ctx.url` / `ctx.path`                     | the request line                                       |
+| `ctx.params`                                              | path parameters, so `/users/:id` gives `ctx.params.id` |
+| `ctx.query`                                               | the query string, parsed                               |
+| `ctx.body`                                                | the parsed body: an object for JSON, text for text     |
+| `ctx.headers`                                             | the request headers                                    |
+| `ctx.cookies`                                             | the cookies sent                                       |
+| `ctx.ip` / `ctx.hostname` / `ctx.protocol` / `ctx.secure` | where it came from                                     |
+| `ctx.state`                                               | yours: middleware puts things here for later handlers  |
 
 How to answer:
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `ctx.send(body, status, headers)` | — | send text, html or binary |
-| `ctx.json(value, status)` | — | send JSON |
-| `ctx.status(code)` | — | set the status; returns the context, so it chains |
-| `ctx.sendFile(path, options)` | yes | send a file from disk |
-| `ctx.redirect(url, status)` | — | send a redirect |
-| `ctx.error(message, status)` | — | send an error response |
-| `ctx.cookie(name, value, options)` | — | set a cookie |
-| `ctx.clearCookie(name, options)` | — | remove one |
+| Method                             | Suspends | Description                                       |
+| ---------------------------------- | -------- | ------------------------------------------------- |
+| `ctx.send(body, status, headers)`  | —        | send text, html or binary                         |
+| `ctx.json(value, status)`          | —        | send JSON                                         |
+| `ctx.status(code)`                 | —        | set the status; returns the context, so it chains |
+| `ctx.sendFile(path, options)`      | yes      | send a file from disk                             |
+| `ctx.redirect(url, status)`        | —        | send a redirect                                   |
+| `ctx.error(message, status)`       | —        | send an error response                            |
+| `ctx.cookie(name, value, options)` | —        | set a cookie                                      |
+| `ctx.clearCookie(name, options)`   | —        | remove one                                        |
 
 `ctx.status` chains, which is the usual way to answer a bad request:
 
@@ -122,15 +122,15 @@ server.get("/download", func(ctx) {
 A client response answers through methods rather than fields, because the body is only
 decoded if you ask for it:
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `response.status()` | — | the status code |
-| `response.text()` | — | the body as text |
-| `response.json()` | — | the body parsed as JSON |
-| `response.buffer()` | — | the body as `bytes` |
-| `response.getHeader(name)` | — | one response header |
-| `response.ok` | — | field: was the status 2xx? |
-| `response.statusText` / `response.url` / `response.redirected` | — | fields |
+| Method                                                         | Suspends | Description                |
+| -------------------------------------------------------------- | -------- | -------------------------- |
+| `response.status()`                                            | —        | the status code            |
+| `response.text()`                                              | —        | the body as text           |
+| `response.json()`                                              | —        | the body parsed as JSON    |
+| `response.buffer()`                                            | —        | the body as `bytes`        |
+| `response.getHeader(name)`                                     | —        | one response header        |
+| `response.ok`                                                  | —        | field: was the status 2xx? |
+| `response.statusText` / `response.url` / `response.redirected` | —        | fields                     |
 
 ```ml
 var response = client.get("/users/1");
@@ -147,12 +147,12 @@ scanner speaking garbage, a browser that does not trust the certificate, a body 
 limit. Each is answered correctly (the client gets its 400 or 413), and none of them is
 worth a screen of host internals. What is printed, and who hears about it:
 
-| Setting | What happens |
-| --- | --- |
-| *(default)* | only the **server's** failures are printed — the server itself failing, or a request that ended in a 5xx — one line each |
-| `logErrors: true` | every error is printed, one line each |
-| `logErrors: false` | nothing is printed |
-| `onError: func(event) { ... }` | every error goes to the function, on its own task, and nothing is printed |
+| Setting                        | What happens                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| _(default)_                    | only the **server's** failures are printed — the server itself failing, or a request that ended in a 5xx — one line each |
+| `logErrors: true`              | every error is printed, one line each                                                                                    |
+| `logErrors: false`             | nothing is printed                                                                                                       |
+| `onError: func(event) { ... }` | every error goes to the function, on its own task, and nothing is printed                                                |
 
 ```ml
 var server = http.Server({

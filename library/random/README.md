@@ -12,20 +12,20 @@ import "core:random";
 
 ## Methods
 
-| Method | Description |
-| --- | --- |
-| `random.random()` | a float in `[0, 1)` |
-| `random.randint(a, b)` | an integer, both ends included |
-| `random.randrange(start, stop, step)` | an integer from a range |
-| `random.uniform(a, b)` | a float between two bounds |
-| `random.choice(items)` | one element |
-| `random.choices(items, k, weights)` | `k` elements, with replacement |
-| `random.sample(items, k)` | `k` distinct elements |
-| `random.shuffle(items)` | shuffle in place |
-| `random.getrandbits(n)` | `n` random bits |
-| `random.seed(value)` | make the sequence reproducible |
-| `random.getState()` / `setState(state)` | save and restore the generator |
-| `random.SystemRandom()` | a generator backed by the OS, which cannot be seeded |
+| Method                                  | Description                                          |
+| --------------------------------------- | ---------------------------------------------------- |
+| `random.random()`                       | a float in `[0, 1)`                                  |
+| `random.randint(a, b)`                  | an integer, both ends included                       |
+| `random.randrange(start, stop, step)`   | an integer from a range                              |
+| `random.uniform(a, b)`                  | a float between two bounds                           |
+| `random.choice(items)`                  | one element                                          |
+| `random.choices(items, k, weights)`     | `k` elements, with replacement                       |
+| `random.sample(items, k)`               | `k` distinct elements                                |
+| `random.shuffle(items)`                 | shuffle in place                                     |
+| `random.getrandbits(n)`                 | `n` random bits                                      |
+| `random.seed(value)`                    | make the sequence reproducible                       |
+| `random.getState()` / `setState(state)` | save and restore the generator                       |
+| `random.SystemRandom()`                 | a generator backed by the OS, which cannot be seeded |
 
 ### Distributions
 

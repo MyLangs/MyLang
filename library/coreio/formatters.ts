@@ -7,16 +7,22 @@ import { isSubclassOfByName } from "../../src/utils/isSubclassOfByName";
 import { type FunctionBuilderConstructor } from "../FunctionBuilder";
 import { Environment } from "../../src/Environment";
 
-function isBuildModuleFunction(value: any): value is FunctionBuilderConstructor {
+function isBuildModuleFunction(
+  value: any,
+): value is FunctionBuilderConstructor {
   if (!value) return false;
 
   return isSubclassOfByName(value, "FunctionBuilder");
 }
 
-function isFunctionNode(value: any): value is FunctionExpression | FunctionDeclaration {
+function isFunctionNode(
+  value: any,
+): value is FunctionExpression | FunctionDeclaration {
   if (!value) return false;
 
-  return value instanceof FunctionExpression || value instanceof FunctionDeclaration;
+  return (
+    value instanceof FunctionExpression || value instanceof FunctionDeclaration
+  );
 }
 
 function formatFunctionName(
@@ -26,7 +32,9 @@ function formatFunctionName(
   return { [name]() {} }[name]!;
 }
 
-function formatStructName(struct: StructDeclaration | StructExpression): string {
+function formatStructName(
+  struct: StructDeclaration | StructExpression,
+): string {
   const fields = struct.fields.map(({ name }) => name);
   return `${struct.name || "<StructAnonymous>"} { ${JSON.stringify(fields.join(", "), null, fields.length > 8 ? 2 : 0)} }`;
 }
@@ -42,7 +50,8 @@ function processArray(arr: any[]): any[] {
     if (item instanceof BaseError) return item.toString();
     if (item?.[Environment.SpawnQueueSymbol]) return formatSpawn(item);
     if (item === null || item === undefined) return "nil";
-    if (isFunctionNode(item) || isBuildModuleFunction(item)) return formatFunctionName(item);
+    if (isFunctionNode(item) || isBuildModuleFunction(item))
+      return formatFunctionName(item);
     if (item instanceof StructDeclaration || item instanceof StructExpression)
       return formatStructName(item);
     if (typeof item === "object") return processObject(item);
@@ -66,7 +75,10 @@ function processObject(obj: Record<string, any>): any {
       result[key] = "nil";
     } else if (isFunctionNode(value) || isBuildModuleFunction(value)) {
       result[key] = formatFunctionName(value);
-    } else if (value instanceof StructDeclaration || value instanceof StructExpression) {
+    } else if (
+      value instanceof StructDeclaration ||
+      value instanceof StructExpression
+    ) {
       result[key] = formatStructName(value);
     } else if (typeof value === "object") {
       result[key] = processObject(value);
@@ -83,7 +95,11 @@ function formattersText(args: any[]): any {
 
   if (first instanceof BaseError) {
     return first.toString();
-  } else if (first && typeof first === "object" && Environment.SymbolFormatedText in first) {
+  } else if (
+    first &&
+    typeof first === "object" &&
+    Environment.SymbolFormatedText in first
+  ) {
     return first[Environment.SymbolFormatedText];
   }
 
@@ -93,7 +109,8 @@ function formattersText(args: any[]): any {
     if (value instanceof BaseError) return value.toString();
     if (value?.[Environment.SpawnQueueSymbol]) return formatSpawn(value);
     if (value === null || value === undefined) return "nil";
-    if (isFunctionNode(value) || isBuildModuleFunction(value)) return formatFunctionName(value);
+    if (isFunctionNode(value) || isBuildModuleFunction(value))
+      return formatFunctionName(value);
     if (value instanceof StructDeclaration || value instanceof StructExpression)
       return formatStructName(value);
     if (typeof value === "object") return processObject(value);

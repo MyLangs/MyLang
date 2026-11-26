@@ -14,18 +14,24 @@ class Chan extends FunctionBuilder {
     super(args, astArgs, environment);
 
     if (isNaN(Number(args[0]))) {
-      throw super.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsFirstTypeError, {
-        expectType: "number",
-        received: isTypeArgs(args[0]),
-      });
+      throw super.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsFirstTypeError,
+        {
+          expectType: "number",
+          received: isTypeArgs(args[0]),
+        },
+      );
     }
 
     if (args[1] && typeof args[1] !== "object") {
-      throw super.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: "options",
-        expectType: "object",
-        received: isTypeArgs(args[1]),
-      });
+      throw super.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "options",
+          expectType: "object",
+          received: isTypeArgs(args[1]),
+        },
+      );
     }
   }
 
@@ -36,7 +42,12 @@ class Chan extends FunctionBuilder {
     };
   }
 
-  *buildFunCall(fn: any, value: any, propsName: string, score: Environment): Gen<any> {
+  *buildFunCall(
+    fn: any,
+    value: any,
+    propsName: string,
+    score: Environment,
+  ): Gen<any> {
     if (fn instanceof FunctionDeclaration || fn instanceof FunctionExpression) {
       runtime.markFunctionCallPosition();
       const callEnv = new Environment(score);
@@ -60,11 +71,14 @@ class Chan extends FunctionBuilder {
       return yield lift(new fn([value], [], score).call());
     }
 
-    throw super.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-      propsName,
-      expectType: "func",
-      received: isTypeArgs(fn),
-    });
+    throw super.throwErrorFormatters(
+      FunctionBuilderCodeError.ArgumentsTypeError,
+      {
+        propsName,
+        expectType: "func",
+        received: isTypeArgs(fn),
+      },
+    );
   }
 
   call() {
@@ -73,17 +87,20 @@ class Chan extends FunctionBuilder {
     if (options?.onSend) {
       const onSend = options.onSend;
 
-      options.onSend = (value: any) => this.buildFunCall(onSend, value, "onSend", this.environment);
+      options.onSend = (value: any) =>
+        this.buildFunCall(onSend, value, "onSend", this.environment);
     }
     if (options?.onRecv) {
       const onRecv = options.onRecv;
 
-      options.onRecv = (value: any) => this.buildFunCall(onRecv, value, "onRecv", this.environment);
+      options.onRecv = (value: any) =>
+        this.buildFunCall(onRecv, value, "onRecv", this.environment);
     }
     if (options?.onClose) {
       const onClose = options.onClose;
 
-      options.onClose = () => this.buildFunCall(onClose, null, "onClose", this.environment);
+      options.onClose = () =>
+        this.buildFunCall(onClose, null, "onClose", this.environment);
     }
 
     const channel = new Channel(bufferSize, options);

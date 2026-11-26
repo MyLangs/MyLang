@@ -10,10 +10,10 @@ import "core:json";
 
 **Both methods return immediately.**
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `json.parse(text, reviver)` | — | text to a value |
-| `json.stringify(value, replacer, indent)` | — | a value to text |
+| Method                                    | Suspends | Description     |
+| ----------------------------------------- | -------- | --------------- |
+| `json.parse(text, reviver)`               | —        | text to a value |
+| `json.stringify(value, replacer, indent)` | —        | a value to text |
 
 ## Examples
 

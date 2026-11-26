@@ -14,55 +14,55 @@
 
 ### ✨ New in v2.3.0
 
-| Area | What changed |
-| --- | --- |
-| [**`mylang prettier`**](prettier/README.md) | A formatter for the language, settings in `mylang.json`, `--check` for CI, `--write` to fix. Streams every file, so a file larger than memory formats in a few megabytes. It only moves whitespace, and `--verify` proves it. |
-| [**`--no-colors`**](#turning-colour-off) | One switch turns colour off everywhere: the CLI, the test runner, warnings, errors, every library, and the program's own output. A colour function returns plain text and says so — once. |
-| [**`symbol.dispose` in a struct**](#symbol-members-of-a-struct) | `func [symbol.dispose]() { ... }` declared in the struct body, so `defer Report(file)` releases what the struct owns. `func [symbol.iterator]()` the same way. |
-| [**`obj.x++`**](#variables-and-constants) | `++` and `--` on a member, an index or a static: `this.count++`, `items[i]--`, `Counter.created++`. |
-| [**`iter`, finished**](library/iter/README.md) | `iter.map`, `filter`, `take`, `skip`, `toArray`, `forEach` — functions, like the rest of the library — and every `iter` function accepts a custom iterable: an object with `[symbol.iterator]`, or a struct. Callbacks may suspend. |
-| [**Quiet servers**](library/net/http/README.md#errors) | `http.Server({ onError })` receives every error as a value; by default only the server's own failures are printed, one line each, instead of a stack for every client that hung up. |
-| [**Fixes**](CHANGELOG.md#230) | `typeof o.n + "!"`, a struct's `this` captured in `init`, `"x" + bytes`, and `url.URL(url.format(...))`. |
+| Area                                                            | What changed                                                                                                                                                                                                                        |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [**`mylang prettier`**](prettier/README.md)                     | A formatter for the language, settings in `mylang.json`, `--check` for CI, `--write` to fix. Streams every file, so a file larger than memory formats in a few megabytes. It only moves whitespace, and `--verify` proves it.       |
+| [**`--no-colors`**](#turning-colour-off)                        | One switch turns colour off everywhere: the CLI, the test runner, warnings, errors, every library, and the program's own output. A colour function returns plain text and says so — once.                                           |
+| [**`symbol.dispose` in a struct**](#symbol-members-of-a-struct) | `func [symbol.dispose]() { ... }` declared in the struct body, so `defer Report(file)` releases what the struct owns. `func [symbol.iterator]()` the same way.                                                                      |
+| [**`obj.x++`**](#variables-and-constants)                       | `++` and `--` on a member, an index or a static: `this.count++`, `items[i]--`, `Counter.created++`.                                                                                                                                 |
+| [**`iter`, finished**](library/iter/README.md)                  | `iter.map`, `filter`, `take`, `skip`, `toArray`, `forEach` — functions, like the rest of the library — and every `iter` function accepts a custom iterable: an object with `[symbol.iterator]`, or a struct. Callbacks may suspend. |
+| [**Quiet servers**](library/net/http/README.md#errors)          | `http.Server({ onError })` receives every error as a value; by default only the server's own failures are printed, one line each, instead of a stack for every client that hung up.                                                 |
+| [**Fixes**](CHANGELOG.md#230)                                   | `typeof o.n + "!"`, a struct's `this` captured in `init`, `"x" + bytes`, and `url.URL(url.format(...))`.                                                                                                                            |
 
 ### ✨ New in v2.2.0
 
-| Area | What changed |
-| --- | --- |
-| [**Permissions**](#-permissions-and-resource-limits) | A program declares what it may touch: `--allow-read`, `--allow-net`, `--deny-process`, `--max-memory`, `--timeout`. Nothing is restricted until you ask for it. |
-| [**`core:` imports**](#the-core-namespace) | `import "core:fs"` names a built-in unambiguously; a project dependency can never shadow it. |
-| [**Struct members**](#private-and-static-members) | `private` and `static` fields and methods, without inheritance, and [`func [symbol.dispose]()`](#symbol-members-of-a-struct) to join a protocol of the language. |
-| [**`defer`**](#defer-and-symboldispose) | Runs in reverse order, runs *every* registration even when one fails, and releases native resources through `symbol.dispose`. |
-| [**No blocking**](#nothing-blocks) | `fs`, `crypto`, `os.system` and HTTP compression no longer freeze the program. `spawn fs.readFile(...)` really is concurrent. |
-| [**One ecosystem**](library/kernel/README.md) | Every library shares one binary type, one resource protocol, one set of permission checks and one validation vocabulary. |
-| [**Eleven new libraries**](#built-in-libraries) | `dns`, `tcp`, `tls`, `udp`, `ws`, `archive`, `compress`, `workers`, `binary`, `validation`, `process`. |
-| [**`test` is built in**](#-testing) | The framework moved out of `test/lib` into the `test` library, with a `mylang test` command — and `--jobs` to run files in parallel. |
-| [**TLS everywhere**](library/tls/README.md) | `tls` for encrypted sockets, and `wss://` in `ws`, both verified by default. |
-| [**Nothing is held whole**](library/compress/README.md) | `compress.file`, `compress.stream`, `archive.extractFile` and `process.pipeline` work on data larger than the memory limit. |
-| [**Real parallelism**](library/workers/README.md) | `workers.pool` reuses threads instead of creating one per job, and binary can be handed to a thread without copying it. |
-| [**A closed sandbox**](#what-the-sandbox-actually-covers) | Symlinks, `import`, worker policies, `os` and buffer memory are all covered; `mylang.lock` pins remote modules. |
-| [**Faster**](docs/PERFORMANCE.md) | 20-30% off tight loops, member reads and calls, by removing per-node work that was repeating for no reason. |
-| [**A real reference**](#library-reference) | every library documented with worked examples and the exact command line it needs, [with](#permissions-in-practice) and without permissions. |
+| Area                                                      | What changed                                                                                                                                                     |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [**Permissions**](#-permissions-and-resource-limits)      | A program declares what it may touch: `--allow-read`, `--allow-net`, `--deny-process`, `--max-memory`, `--timeout`. Nothing is restricted until you ask for it.  |
+| [**`core:` imports**](#the-core-namespace)                | `import "core:fs"` names a built-in unambiguously; a project dependency can never shadow it.                                                                     |
+| [**Struct members**](#private-and-static-members)         | `private` and `static` fields and methods, without inheritance, and [`func [symbol.dispose]()`](#symbol-members-of-a-struct) to join a protocol of the language. |
+| [**`defer`**](#defer-and-symboldispose)                   | Runs in reverse order, runs _every_ registration even when one fails, and releases native resources through `symbol.dispose`.                                    |
+| [**No blocking**](#nothing-blocks)                        | `fs`, `crypto`, `os.system` and HTTP compression no longer freeze the program. `spawn fs.readFile(...)` really is concurrent.                                    |
+| [**One ecosystem**](library/kernel/README.md)             | Every library shares one binary type, one resource protocol, one set of permission checks and one validation vocabulary.                                         |
+| [**Eleven new libraries**](#built-in-libraries)           | `dns`, `tcp`, `tls`, `udp`, `ws`, `archive`, `compress`, `workers`, `binary`, `validation`, `process`.                                                           |
+| [**`test` is built in**](#-testing)                       | The framework moved out of `test/lib` into the `test` library, with a `mylang test` command — and `--jobs` to run files in parallel.                             |
+| [**TLS everywhere**](library/tls/README.md)               | `tls` for encrypted sockets, and `wss://` in `ws`, both verified by default.                                                                                     |
+| [**Nothing is held whole**](library/compress/README.md)   | `compress.file`, `compress.stream`, `archive.extractFile` and `process.pipeline` work on data larger than the memory limit.                                      |
+| [**Real parallelism**](library/workers/README.md)         | `workers.pool` reuses threads instead of creating one per job, and binary can be handed to a thread without copying it.                                          |
+| [**A closed sandbox**](#what-the-sandbox-actually-covers) | Symlinks, `import`, worker policies, `os` and buffer memory are all covered; `mylang.lock` pins remote modules.                                                  |
+| [**Faster**](docs/PERFORMANCE.md)                         | 20-30% off tight loops, member reads and calls, by removing per-node work that was repeating for no reason.                                                      |
+| [**A real reference**](#library-reference)                | every library documented with worked examples and the exact command line it needs, [with](#permissions-in-practice) and without permissions.                     |
 
 ---
 
 ## Contents
 
-| | |
-| --- | --- |
-| [Overview](#-overview) and what is new in [2.3](#-new-in-v230) and [2.2](#-new-in-v220) | why this exists, and what changed |
-| [Core features](#core-features) | the shape of the language in one page |
-| [Built-in libraries](#built-in-libraries) | the index, by area |
-| [Installation and the command line](#installation--quick-start) | every flag `mylang` takes |
-| [Language syntax guide](#language-syntax-guide) | variables, types, control flow, functions, structs, enums, errors, concurrency, modules |
-| **[Library reference](#library-reference)** | every library, with examples and the permissions it needs |
-| [Permissions and resource limits](#-permissions-and-resource-limits) | the flags, the two modes, what the sandbox covers |
-| **[Permissions in practice](#permissions-in-practice)** | the same program three ways, what a refusal looks like, limits that end a program cleanly |
-| [Security features](#security-features) and [advanced features](#advanced-features) | the guarantees, and `defer`/`symbol.dispose` in depth |
-| [Practical examples](#practical-examples) | whole programs, from a todo list to a sandboxed log collector |
-| **[Cookbook](#cookbook)** | thirteen tasks done end to end, each runnable |
-| [Testing](#-testing) | the built-in framework and `mylang test` |
-| [Formatting](#-formatting) | `mylang prettier` and its settings in `mylang.json` |
-| [What changed](#-what-changed) · [Performance](#-performance) · [Keeping the docs honest](#keeping-the-docs-honest) | the changelog, the profiles, the checks |
+|                                                                                                                     |                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [Overview](#-overview) and what is new in [2.3](#-new-in-v230) and [2.2](#-new-in-v220)                             | why this exists, and what changed                                                         |
+| [Core features](#core-features)                                                                                     | the shape of the language in one page                                                     |
+| [Built-in libraries](#built-in-libraries)                                                                           | the index, by area                                                                        |
+| [Installation and the command line](#installation--quick-start)                                                     | every flag `mylang` takes                                                                 |
+| [Language syntax guide](#language-syntax-guide)                                                                     | variables, types, control flow, functions, structs, enums, errors, concurrency, modules   |
+| **[Library reference](#library-reference)**                                                                         | every library, with examples and the permissions it needs                                 |
+| [Permissions and resource limits](#-permissions-and-resource-limits)                                                | the flags, the two modes, what the sandbox covers                                         |
+| **[Permissions in practice](#permissions-in-practice)**                                                             | the same program three ways, what a refusal looks like, limits that end a program cleanly |
+| [Security features](#security-features) and [advanced features](#advanced-features)                                 | the guarantees, and `defer`/`symbol.dispose` in depth                                     |
+| [Practical examples](#practical-examples)                                                                           | whole programs, from a todo list to a sandboxed log collector                             |
+| **[Cookbook](#cookbook)**                                                                                           | thirteen tasks done end to end, each runnable                                             |
+| [Testing](#-testing)                                                                                                | the built-in framework and `mylang test`                                                  |
+| [Formatting](#-formatting)                                                                                          | `mylang prettier` and its settings in `mylang.json`                                       |
+| [What changed](#-what-changed) · [Performance](#-performance) · [Keeping the docs honest](#keeping-the-docs-honest) | the changelog, the profiles, the checks                                                   |
 
 Every example in this document is run by `npm run check:docs`, so what is written here is
 what the interpreter actually does.
@@ -141,62 +141,62 @@ their bare name (`import "fs"`).
 
 ### Data and text
 
-| Library | Purpose | Docs |
-| --- | --- | --- |
-| `strings` | Text: search, split, pad, case, trim | [README](library/strings/README.md) |
-| `arrays` | Map, filter, reduce, sort, slice | [README](library/arrays/README.md) |
-| `objects` | Pick, omit, merge, group, clone | [README](library/objects/README.md) |
-| `collections` | Set, Map, Counter, DefaultDict, OrderedDict | [README](library/collections/README.md) |
-| `iter` | Lazy sequences, ranges, zip, chain | [README](library/iter/README.md) |
-| `json` | Parse and stringify | [README](library/json/README.md) |
-| `bytes` | Binary data — the type every library shares | [README](library/bytes/README.md) |
-| **`binary`** | Typed reading and writing over `bytes` | [README](library/binary/README.md) |
-| **`validation`** | Check that a value has the shape you expect | [README](library/validation/README.md) |
-| `numbers` | Arithmetic, statistics, interpolation, calculus | [README](library/numbers/README.md) |
-| `numbers/bigint` | Integers of unlimited size | [README](library/numbers/bigint/README.md) |
-| `uuid` | v1, v3, v4, v5 identifiers | [README](library/uuid/README.md) |
-| `random` | Random numbers, sampling, distributions | [README](library/random/README.md) |
+| Library          | Purpose                                         | Docs                                       |
+| ---------------- | ----------------------------------------------- | ------------------------------------------ |
+| `strings`        | Text: search, split, pad, case, trim            | [README](library/strings/README.md)        |
+| `arrays`         | Map, filter, reduce, sort, slice                | [README](library/arrays/README.md)         |
+| `objects`        | Pick, omit, merge, group, clone                 | [README](library/objects/README.md)        |
+| `collections`    | Set, Map, Counter, DefaultDict, OrderedDict     | [README](library/collections/README.md)    |
+| `iter`           | Lazy sequences, ranges, zip, chain              | [README](library/iter/README.md)           |
+| `json`           | Parse and stringify                             | [README](library/json/README.md)           |
+| `bytes`          | Binary data — the type every library shares     | [README](library/bytes/README.md)          |
+| **`binary`**     | Typed reading and writing over `bytes`          | [README](library/binary/README.md)         |
+| **`validation`** | Check that a value has the shape you expect     | [README](library/validation/README.md)     |
+| `numbers`        | Arithmetic, statistics, interpolation, calculus | [README](library/numbers/README.md)        |
+| `numbers/bigint` | Integers of unlimited size                      | [README](library/numbers/bigint/README.md) |
+| `uuid`           | v1, v3, v4, v5 identifiers                      | [README](library/uuid/README.md)           |
+| `random`         | Random numbers, sampling, distributions         | [README](library/random/README.md)         |
 
 ### Files and the machine
 
-| Library | Purpose | Docs |
-| --- | --- | --- |
-| `fs` | The file system — every operation non-blocking | [README](library/fs/README.md) |
-| `fs/stream` | Files too large to hold in memory | [README](library/fs/stream/README.md) |
-| `path` | Paths as text | [README](library/path/README.md) |
-| `os` | Platform, memory, users, environment | [README](library/os/README.md) |
-| `os/system` | This process: versions, usage, identity | [README](library/os/system/README.md) |
-| **`process`** | Run external programs; ask what you may do | [README](library/process/README.md) |
-| **`workers`** | Run MyLang code on another thread | [README](library/workers/README.md) |
-| **`archive`** | tar and zip, in memory or on disk | [README](library/archive/README.md) |
-| **`compress`** | gzip, deflate, brotli | [README](library/compress/README.md) |
-| `crypto` | Hashing, HMAC, encryption, keys, signatures | [README](library/crypto/README.md) |
+| Library        | Purpose                                        | Docs                                  |
+| -------------- | ---------------------------------------------- | ------------------------------------- |
+| `fs`           | The file system — every operation non-blocking | [README](library/fs/README.md)        |
+| `fs/stream`    | Files too large to hold in memory              | [README](library/fs/stream/README.md) |
+| `path`         | Paths as text                                  | [README](library/path/README.md)      |
+| `os`           | Platform, memory, users, environment           | [README](library/os/README.md)        |
+| `os/system`    | This process: versions, usage, identity        | [README](library/os/system/README.md) |
+| **`process`**  | Run external programs; ask what you may do     | [README](library/process/README.md)   |
+| **`workers`**  | Run MyLang code on another thread              | [README](library/workers/README.md)   |
+| **`archive`**  | tar and zip, in memory or on disk              | [README](library/archive/README.md)   |
+| **`compress`** | gzip, deflate, brotli                          | [README](library/compress/README.md)  |
+| `crypto`       | Hashing, HMAC, encryption, keys, signatures    | [README](library/crypto/README.md)    |
 
 ### Network
 
-| Library | Purpose | Docs |
-| --- | --- | --- |
-| `net/http` | HTTP clients and servers | [README](library/net/http/README.md) |
-| `net/url` | Parse, build and resolve URLs | [README](library/net/url/README.md) |
-| **`tcp`** | TCP clients and servers, and unix sockets | [README](library/tcp/README.md) |
-| **`tls`** | Encrypted TCP, and the certificates behind `wss://` | [README](library/tls/README.md) |
-| **`udp`** | Datagram sockets | [README](library/udp/README.md) |
-| **`ws`** | WebSocket clients and servers | [README](library/ws/README.md) |
-| **`dns`** | Name resolution | [README](library/dns/README.md) |
+| Library      | Purpose                                              | Docs                                   |
+| ------------ | ---------------------------------------------------- | -------------------------------------- |
+| `net/http`   | HTTP clients and servers                             | [README](library/net/http/README.md)   |
+| `net/url`    | Parse, build and resolve URLs                        | [README](library/net/url/README.md)    |
+| **`tcp`**    | TCP clients and servers, and unix sockets            | [README](library/tcp/README.md)        |
+| **`tls`**    | Encrypted TCP, and the certificates behind `wss://`  | [README](library/tls/README.md)        |
+| **`udp`**    | Datagram sockets                                     | [README](library/udp/README.md)        |
+| **`ws`**     | WebSocket clients and servers                        | [README](library/ws/README.md)         |
+| **`dns`**    | Name resolution                                      | [README](library/dns/README.md)        |
 | `net/socket` | The socket all of these hand back (shared internals) | [README](library/net/socket/README.md) |
 
 ### Running things
 
-| Library | Purpose | Docs |
-| --- | --- | --- |
-| `coreio` | Printing and reading from the console | [README](library/coreio/README.md) |
-| `time` | Dates, durations, sleeping, timers | [README](library/time/README.md) |
-| `syncbox` | Channels between tasks | [README](library/syncbox/README.md) |
-| `events` | Emitters, buses, signals, observables | [README](library/events/README.md) |
-| `runtime` | The scheduler that runs tasks | [README](library/runtime/README.md) |
-| **`test`** | The built-in test framework | [README](library/test/README.md) |
-| `utils` | `typeOf` | [README](library/utils/README.md) |
-| `utils/colors` | Terminal colour | [README](library/utils/colors/README.md) |
+| Library        | Purpose                               | Docs                                     |
+| -------------- | ------------------------------------- | ---------------------------------------- |
+| `coreio`       | Printing and reading from the console | [README](library/coreio/README.md)       |
+| `time`         | Dates, durations, sleeping, timers    | [README](library/time/README.md)         |
+| `syncbox`      | Channels between tasks                | [README](library/syncbox/README.md)      |
+| `events`       | Emitters, buses, signals, observables | [README](library/events/README.md)       |
+| `runtime`      | The scheduler that runs tasks         | [README](library/runtime/README.md)      |
+| **`test`**     | The built-in test framework           | [README](library/test/README.md)         |
+| `utils`        | `typeOf`                              | [README](library/utils/README.md)        |
+| `utils/colors` | Terminal colour                       | [README](library/utils/colors/README.md) |
 
 Libraries in **bold** are new in 2.2. The shared internals every library is built on are
 described in [`library/kernel/README.md`](library/kernel/README.md).
@@ -274,12 +274,12 @@ mylang --version
 
 `mylang` and `mylang run` accept:
 
-| Flag | Effect |
-| --- | --- |
-| `--watch [path]` | re-run when files change |
-| `--delay <ms>` | how long to wait before re-running (default 1000) |
-| `--no-cache` | disable the execution cache |
-| `--verbose` | print full error stacks, and the security policy in use |
+| Flag             | Effect                                                  |
+| ---------------- | ------------------------------------------------------- |
+| `--watch [path]` | re-run when files change                                |
+| `--delay <ms>`   | how long to wait before re-running (default 1000)       |
+| `--no-cache`     | disable the execution cache                             |
+| `--verbose`      | print full error stacks, and the security policy in use |
 
 `mylang`, `mylang run` and `mylang test` all accept the
 [permission flags](#-permissions-and-resource-limits):
@@ -319,12 +319,12 @@ mylang prettier --check --no-color
 
 `--no-colors` turns colour off for the whole run, wherever it would have come from:
 
-| Where | What happens |
-| --- | --- |
-| the CLI, the test runner, warnings, errors | printed plain |
-| `utils/colors`, `coreio.colorize` | return the text unchanged; `colors.enabled()` is `false` |
-| the program's own output | colour codes are removed on the way out, even ones built by hand |
-| workers and child processes | inherit the switch through `MYLANG_NO_COLORS` and `NO_COLOR` |
+| Where                                      | What happens                                                     |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| the CLI, the test runner, warnings, errors | printed plain                                                    |
+| `utils/colors`, `coreio.colorize`          | return the text unchanged; `colors.enabled()` is `false`         |
+| the program's own output                   | colour codes are removed on the way out, even ones built by hand |
+| workers and child processes                | inherit the switch through `MYLANG_NO_COLORS` and `NO_COLOR`     |
 
 The first time a colour function is asked for colour, one warning explains why it returned
 plain text — once per run, so a loop that colours every line does not repeat it:
@@ -361,7 +361,6 @@ coreio.print($"Hello, {name}! Your status: {user.greet(42)}. Sum: {1 + 2}");
 ```
 
 ### **Text blocks**
-
 
 **Output:**
 
@@ -918,7 +917,7 @@ inheritance, so visibility is a flat question:
 - **`private`** — the member exists only for code running inside a method of the same
   struct. From outside it cannot be read, written, called, found with `in`, or seen when
   iterating.
-- **`static`** — the member belongs to the *type*, not to an instance. It is created once,
+- **`static`** — the member belongs to the _type_, not to an instance. It is created once,
   when the `struct` declaration is evaluated, and is reached through the type name.
 
 ```mylang2
@@ -970,7 +969,7 @@ var private = 1;                 // still perfectly valid
 var obj = { static: "fine" };
 ```
 
-A struct *expression* supports the same modifiers:
+A struct _expression_ supports the same modifiers:
 
 ```mylang2
 var Point = struct {
@@ -1348,7 +1347,9 @@ index.print("Hello from custom function!");
 ```
 
 ### **Create global functions**
+
 #### **mylang.json**
+
 ```json
 {
   "main": "index.ml",
@@ -1363,6 +1364,7 @@ index.print("Hello from custom function!");
 ```
 
 ### **initFunction.js**
+
 ```javascript
 const { FunctionBuilder } = require("mylang2");
 
@@ -1656,15 +1658,15 @@ import "core:bytes";
 This is the type every library shares. `fs.readFile`, `socket.read`, `compress.gzip`,
 `crypto.randomBytes` and the rest all hand back one of these, and all of them accept one.
 
-| Call | Description |
-| --- | --- |
-| `bytes.Bytes(value, encoding)` | from text or a list of numbers |
-| `bytes.alloc(size, fill)` | a block of a given size |
-| `bytes.byteLength(text, encoding)` | how many bytes some text would take |
-| `bytes.concat(list)` | join several |
-| `bytes.compare(a, b)` / `bytes.equal(a, b)` | order and equality |
-| `bytes.is(value)` | is this binary? |
-| `bytes.trim` / `trimLeft` / `trimRight` | strip padding |
+| Call                                        | Description                         |
+| ------------------------------------------- | ----------------------------------- |
+| `bytes.Bytes(value, encoding)`              | from text or a list of numbers      |
+| `bytes.alloc(size, fill)`                   | a block of a given size             |
+| `bytes.byteLength(text, encoding)`          | how many bytes some text would take |
+| `bytes.concat(list)`                        | join several                        |
+| `bytes.compare(a, b)` / `bytes.equal(a, b)` | order and equality                  |
+| `bytes.is(value)`                           | is this binary?                     |
+| `bytes.trim` / `trimLeft` / `trimRight`     | strip padding                       |
 
 A value has `.length`, `.get(i)`, `.toString(encoding)`, `.slice(a, b)` and the rest; its
 README has the full list.
@@ -1695,13 +1697,13 @@ import "core:binary";
 `bytes` holds the data; `binary` gives it structure. A reader walks forward through a
 buffer; a writer builds one. That is what a file header or a wire protocol needs.
 
-| Call | Description |
-| --- | --- |
-| `binary.reader(data, endian)` | read values in order; `"le"` or `"be"` |
-| `binary.writer(endian)` | build a buffer; every write returns it, so calls chain |
-| `binary.sizeOf(value)` | how many bytes a value takes |
-| `binary.concat(list)` | join buffers |
-| `binary.hex(data)` / `binary.fromHex(text)` | to and from hex text |
+| Call                                        | Description                                            |
+| ------------------------------------------- | ------------------------------------------------------ |
+| `binary.reader(data, endian)`               | read values in order; `"le"` or `"be"`                 |
+| `binary.writer(endian)`                     | build a buffer; every write returns it, so calls chain |
+| `binary.sizeOf(value)`                      | how many bytes a value takes                           |
+| `binary.concat(list)`                       | join buffers                                           |
+| `binary.hex(data)` / `binary.fromHex(text)` | to and from hex text                                   |
 
 ```mylang2
 import "core:coreio";
@@ -1868,19 +1870,19 @@ import "core:fs";
 Every call is non-blocking: the task parks and the rest of the program keeps running. There
 are no `*Sync` variants, because a synchronous read would stop every task at once.
 
-| Call | Needs | Description |
-| --- | --- | --- |
-| `fs.readFile(path, encoding)` | read | the whole file; `bytes` unless an encoding is given |
-| `fs.writeFile(path, data)` | write | replace a file |
-| `fs.appendFile(path, data)` | write | add to the end |
-| `fs.readdir(path)` | read | the names in a directory |
-| `fs.stat(path)` / `fs.lstat(path)` | read | size, times, kind |
-| `fs.exists(path)` | read | is it there? |
-| `fs.makedir(path, recursive)` / `fs.removedir(path)` | write | directories |
-| `fs.unlink(path)` / `fs.rename(a, b)` / `fs.copyFile(a, b)` | write | move things about |
-| `fs.file(path, mode)` | read/write | an open handle, for working in pieces |
-| `fs.Watcher(path, fn)` / `fs.WatchFile(path, fn)` | read | react to changes |
-| `fs.FSUtils()` | read/write | `ensureDir`, `removeDir`, `copyDir`, `emptyDir` and friends |
+| Call                                                        | Needs      | Description                                                 |
+| ----------------------------------------------------------- | ---------- | ----------------------------------------------------------- |
+| `fs.readFile(path, encoding)`                               | read       | the whole file; `bytes` unless an encoding is given         |
+| `fs.writeFile(path, data)`                                  | write      | replace a file                                              |
+| `fs.appendFile(path, data)`                                 | write      | add to the end                                              |
+| `fs.readdir(path)`                                          | read       | the names in a directory                                    |
+| `fs.stat(path)` / `fs.lstat(path)`                          | read       | size, times, kind                                           |
+| `fs.exists(path)`                                           | read       | is it there?                                                |
+| `fs.makedir(path, recursive)` / `fs.removedir(path)`        | write      | directories                                                 |
+| `fs.unlink(path)` / `fs.rename(a, b)` / `fs.copyFile(a, b)` | write      | move things about                                           |
+| `fs.file(path, mode)`                                       | read/write | an open handle, for working in pieces                       |
+| `fs.Watcher(path, fn)` / `fs.WatchFile(path, fn)`           | read       | react to changes                                            |
+| `fs.FSUtils()`                                              | read/write | `ensureDir`, `removeDir`, `copyDir`, `emptyDir` and friends |
 
 ```mylang2
 import "core:coreio";
@@ -2026,17 +2028,17 @@ coreio.print(path.relative("/home/ada/src", "/home/ada/docs/a.md"));
 import "core:os";
 ```
 
-| Call | Needs | Description |
-| --- | --- | --- |
-| `os.platform()` / `arch()` / `type()` / `release()` | — | which machine this is |
-| `os.hostname()` / `homedir()` / `tmpdir()` | — | names and locations |
-| `os.cpus()` / `totalmem()` / `freemem()` / `loadavg()` / `uptime()` | sys | what it has |
-| `os.userinfo()` / `networkInterfaces()` | sys | who and where |
-| `os.environ()` / `getenv(k)` / `setenv(k, v)` / `unsetenv(k)` | env | the environment |
-| `os.getcwd()` / `chdir(p)` | sys | the working directory |
-| `os.memoryUsage()` / `cpuUsage()` | sys | this process |
-| `os.args()` / `executable()` | — | how it was started |
-| `os.kill(pid, signal)` / `os.exit(code)` | sys | ending things |
+| Call                                                                | Needs | Description           |
+| ------------------------------------------------------------------- | ----- | --------------------- |
+| `os.platform()` / `arch()` / `type()` / `release()`                 | —     | which machine this is |
+| `os.hostname()` / `homedir()` / `tmpdir()`                          | —     | names and locations   |
+| `os.cpus()` / `totalmem()` / `freemem()` / `loadavg()` / `uptime()` | sys   | what it has           |
+| `os.userinfo()` / `networkInterfaces()`                             | sys   | who and where         |
+| `os.environ()` / `getenv(k)` / `setenv(k, v)` / `unsetenv(k)`       | env   | the environment       |
+| `os.getcwd()` / `chdir(p)`                                          | sys   | the working directory |
+| `os.memoryUsage()` / `cpuUsage()`                                   | sys   | this process          |
+| `os.args()` / `executable()`                                        | —     | how it was started    |
+| `os.kill(pid, signal)` / `os.exit(code)`                            | sys   | ending things         |
 
 ```mylang2
 import "core:coreio";
@@ -2105,14 +2107,14 @@ import "core:process";
 The import matters more here than elsewhere: `process` is also a predefined global, so
 without the import these calls reach that instead and report an unknown function.
 
-| Call | Suspends | Description |
-| --- | --- | --- |
-| `process.run(cmd, args, options)` | yes | run it, wait, get everything it printed |
-| `process.pipeline(stages, options)` | yes | several programs, each feeding the next |
-| `process.spawn(cmd, args, options)` | — | start one you talk to while it runs |
-| `process.can(what, target)` | — | would this be allowed? |
-| `process.permissions()` | — | the whole policy |
-| `process.pid()` / `process.exit(code)` | — | this process |
+| Call                                   | Suspends | Description                             |
+| -------------------------------------- | -------- | --------------------------------------- |
+| `process.run(cmd, args, options)`      | yes      | run it, wait, get everything it printed |
+| `process.pipeline(stages, options)`    | yes      | several programs, each feeding the next |
+| `process.spawn(cmd, args, options)`    | —        | start one you talk to while it runs     |
+| `process.can(what, target)`            | —        | would this be allowed?                  |
+| `process.permissions()`                | —        | the whole policy                        |
+| `process.pid()` / `process.exit(code)` | —        | this process                            |
 
 ```mylang2
 import "core:coreio";
@@ -2189,12 +2191,12 @@ import "core:workers";
 `spawn` gives concurrency on one thread, which is what you want when tasks wait on files or
 sockets. `workers` gives genuine parallelism, which is what you want when they compute.
 
-| Call | Suspends | Description |
-| --- | --- | --- |
-| `workers.start(file, options)` | — | run a file on its own thread |
-| `workers.pool(file, size)` | — | a fixed set of threads sharing a queue |
-| `workers.cpus()` | — | how many cores there are |
-| `workers.isWorker()` | — | is this code on a worker thread? |
+| Call                           | Suspends | Description                            |
+| ------------------------------ | -------- | -------------------------------------- |
+| `workers.start(file, options)` | —        | run a file on its own thread           |
+| `workers.pool(file, size)`     | —        | a fixed set of threads sharing a queue |
+| `workers.cpus()`               | —        | how many cores there are               |
+| `workers.isWorker()`           | —        | is this code on a worker thread?       |
 
 A worker file talks through `worker.receive()` and `worker.post(value)`:
 
@@ -2280,16 +2282,16 @@ coreio.print("prepared", length(frame), "bytes");
 import "core:archive";
 ```
 
-| Call | Suspends | Needs | Description |
-| --- | --- | --- | --- |
-| `archive.tar(entries)` / `untar(data)` | — | — | tar, in memory |
-| `archive.zip(entries, o)` / `unzip(data)` | yes | — | zip, in memory |
-| `archive.read(data)` | yes | — | either, detected |
-| `archive.create(dir, format)` | yes | read | pack a directory into a value |
-| `archive.extract(data, dest)` | yes | write | unpack a value onto disk |
-| `archive.createFile(dir, archive, format)` | yes | read + write | pack **onto disk**, streaming |
-| `archive.extractFile(archive, dest)` | yes | read + write | unpack **from disk**, one entry at a time |
-| `archive.format(data)` | — | — | `"zip"`, `"tar"`, `"gzip"` or `"unknown"` |
+| Call                                       | Suspends | Needs        | Description                               |
+| ------------------------------------------ | -------- | ------------ | ----------------------------------------- |
+| `archive.tar(entries)` / `untar(data)`     | —        | —            | tar, in memory                            |
+| `archive.zip(entries, o)` / `unzip(data)`  | yes      | —            | zip, in memory                            |
+| `archive.read(data)`                       | yes      | —            | either, detected                          |
+| `archive.create(dir, format)`              | yes      | read         | pack a directory into a value             |
+| `archive.extract(data, dest)`              | yes      | write        | unpack a value onto disk                  |
+| `archive.createFile(dir, archive, format)` | yes      | read + write | pack **onto disk**, streaming             |
+| `archive.extractFile(archive, dest)`       | yes      | read + write | unpack **from disk**, one entry at a time |
+| `archive.format(data)`                     | —        | —            | `"zip"`, `"tar"`, `"gzip"` or `"unknown"` |
 
 In memory, for something small:
 
@@ -2359,16 +2361,16 @@ readable by anything. The system `tar` and `unzip` read what comes out, byte for
 import "core:compress";
 ```
 
-| Call | Suspends | Needs | Description |
-| --- | --- | --- | --- |
-| `compress.gzip(data, o)` / `gunzip(data)` | yes | — | the whole value |
-| `compress.deflate` / `inflate` / `deflateRaw` / `inflateRaw` | yes | — | the same, raw |
-| `compress.brotli(data, o)` / `unbrotli(data)` | yes | — | usually smaller, slower |
-| `compress.decompress(data)` | yes | — | unpack whatever it is |
-| `compress.detect(data)` / `ratio(a, b)` | — | — | what it is, how well it packed |
-| `compress.file(kind, src, dest)` | yes | read + write | a file, in pieces |
-| `compress.stream(kind)` | — | — | data that arrives in pieces |
-| `compress.transforms` | — | — | the names `kind` accepts |
+| Call                                                         | Suspends | Needs        | Description                    |
+| ------------------------------------------------------------ | -------- | ------------ | ------------------------------ |
+| `compress.gzip(data, o)` / `gunzip(data)`                    | yes      | —            | the whole value                |
+| `compress.deflate` / `inflate` / `deflateRaw` / `inflateRaw` | yes      | —            | the same, raw                  |
+| `compress.brotli(data, o)` / `unbrotli(data)`                | yes      | —            | usually smaller, slower        |
+| `compress.decompress(data)`                                  | yes      | —            | unpack whatever it is          |
+| `compress.detect(data)` / `ratio(a, b)`                      | —        | —            | what it is, how well it packed |
+| `compress.file(kind, src, dest)`                             | yes      | read + write | a file, in pieces              |
+| `compress.stream(kind)`                                      | —        | —            | data that arrives in pieces    |
+| `compress.transforms`                                        | —        | —            | the names `kind` accepts       |
 
 ```mylang2
 import "core:coreio";
@@ -2448,21 +2450,21 @@ coreio.print("first row back:", compress.gunzip(packed).toString("utf8", 0, 6));
 import "core:crypto";
 ```
 
-| Call | Suspends | Needs | Description |
-| --- | --- | --- | --- |
-| `crypto.hash(algorithm, data, encoding)` | — | — | one of `getHashes()` |
-| `crypto.md5` / `sha1` / `sha256` / `sha384` / `sha512` | — | — | named shortcuts |
-| `crypto.hashFile(path, algorithm)` | yes | read | a file, read in pieces |
-| `crypto.hmac(algorithm, key, data)` | — | — | keyed hashing |
-| `crypto.randomBytes(n)` / `randomInt(a, b)` / `randomUUID()` | — | — | unguessable values |
-| `crypto.randomString(n)` / `randomPassword(n)` | — | — | tokens and passwords |
-| `crypto.hashPassword(p)` / `verifyPassword(p, h)` | yes | — | for storing a password |
-| `crypto.pbkdf2` / `scrypt` / `hkdf` / `deriveKey` | yes | — | a key from a password |
-| `crypto.encrypt(data, key)` / `decrypt(data, key)` | yes | — | symmetric encryption |
-| `crypto.sign` / `verify` / `generateKeyPair` | yes | — | signatures |
-| `crypto.timingSafeEqual(a, b)` | — | — | comparison that leaks no timing |
-| `crypto.base64Encode` / `hexEncode` / `urlEncode` and their decoders | — | — | encodings |
-| `crypto.crc32(data)` | — | — | a checksum, not a hash |
+| Call                                                                 | Suspends | Needs | Description                     |
+| -------------------------------------------------------------------- | -------- | ----- | ------------------------------- |
+| `crypto.hash(algorithm, data, encoding)`                             | —        | —     | one of `getHashes()`            |
+| `crypto.md5` / `sha1` / `sha256` / `sha384` / `sha512`               | —        | —     | named shortcuts                 |
+| `crypto.hashFile(path, algorithm)`                                   | yes      | read  | a file, read in pieces          |
+| `crypto.hmac(algorithm, key, data)`                                  | —        | —     | keyed hashing                   |
+| `crypto.randomBytes(n)` / `randomInt(a, b)` / `randomUUID()`         | —        | —     | unguessable values              |
+| `crypto.randomString(n)` / `randomPassword(n)`                       | —        | —     | tokens and passwords            |
+| `crypto.hashPassword(p)` / `verifyPassword(p, h)`                    | yes      | —     | for storing a password          |
+| `crypto.pbkdf2` / `scrypt` / `hkdf` / `deriveKey`                    | yes      | —     | a key from a password           |
+| `crypto.encrypt(data, key)` / `decrypt(data, key)`                   | yes      | —     | symmetric encryption            |
+| `crypto.sign` / `verify` / `generateKeyPair`                         | yes      | —     | signatures                      |
+| `crypto.timingSafeEqual(a, b)`                                       | —        | —     | comparison that leaks no timing |
+| `crypto.base64Encode` / `hexEncode` / `urlEncode` and their decoders | —        | —     | encodings                       |
+| `crypto.crc32(data)`                                                 | —        | —     | a checksum, not a hash          |
 
 ```mylang2
 import "core:coreio";
@@ -2667,13 +2669,13 @@ coreio.print("encoded:", url.encodeURIComponent("a b&c"));
 import "core:tcp";
 ```
 
-| Call | Suspends | Needs | Description |
-| --- | --- | --- | --- |
-| `tcp.connect(host, port, options)` | yes | net | connect |
-| `tcp.listen(port, host, options)` | yes | net | serve; port `0` picks a free one |
-| `tcp.connectUnix(path, options)` | yes | read | connect to a unix socket |
-| `tcp.listenUnix(path, options)` | yes | write | serve on one; `{force: true}` clears a stale path |
-| `tcp.isPortFree(port, host)` | yes | net | could something bind there? |
+| Call                               | Suspends | Needs | Description                                       |
+| ---------------------------------- | -------- | ----- | ------------------------------------------------- |
+| `tcp.connect(host, port, options)` | yes      | net   | connect                                           |
+| `tcp.listen(port, host, options)`  | yes      | net   | serve; port `0` picks a free one                  |
+| `tcp.connectUnix(path, options)`   | yes      | read  | connect to a unix socket                          |
+| `tcp.listenUnix(path, options)`    | yes      | write | serve on one; `{force: true}` clears a stale path |
+| `tcp.isPortFree(port, host)`       | yes      | net   | could something bind there?                       |
 
 A socket has `read(n)`, `readExactly(n)`, `readAll()`, `write(data)`, `end()`, `close()`,
 `buffered()`, `ended()`, `setTimeout(ms)`, `setNoDelay(on)`, `setKeepAlive(on, delay)` and
@@ -2832,14 +2834,14 @@ import "core:udp";
 picks a free one. There is no connection, so nothing guarantees a datagram arrives or
 arrives once, which is the trade for its being cheap.
 
-| Call | Suspends | Description |
-| --- | --- | --- |
-| `udp.open(port, options)` | yes | bind; `0` picks a free port |
-| `socket.send(data, host, port)` | yes | send one datagram; returns the byte count |
-| `socket.receive()` / `receive(ms)` | yes | the next datagram, or `nil` on a timeout |
-| `socket.pending()` | — | datagrams that arrived and are not taken yet |
-| `socket.setBroadcast(on)` / `joinGroup(a)` / `leaveGroup(a)` | — | the rest |
-| `socket.port` / `address` / `family` / `closed` | — | fields |
+| Call                                                         | Suspends | Description                                  |
+| ------------------------------------------------------------ | -------- | -------------------------------------------- |
+| `udp.open(port, options)`                                    | yes      | bind; `0` picks a free port                  |
+| `socket.send(data, host, port)`                              | yes      | send one datagram; returns the byte count    |
+| `socket.receive()` / `receive(ms)`                           | yes      | the next datagram, or `nil` on a timeout     |
+| `socket.pending()`                                           | —        | datagrams that arrived and are not taken yet |
+| `socket.setBroadcast(on)` / `joinGroup(a)` / `leaveGroup(a)` | —        | the rest                                     |
+| `socket.port` / `address` / `family` / `closed`              | —        | fields                                       |
 
 ```mylang2
 import "core:coreio";
@@ -3021,16 +3023,16 @@ wait ticking;
 import "core:time";
 ```
 
-| Call | Suspends | Description |
-| --- | --- | --- |
-| `time.now()` | — | the moment now |
-| `time.DateTime(...)` | — | a point in time, with arithmetic and formatting |
-| `time.Duration(...)` | — | a length of time |
-| `time.Stopwatch()` | — | `start`, `stop`, `elapsed` |
-| `time.Sleep(ms)` | yes | park this task; everything else keeps running |
-| `time.Delay` / `Interval` / `Timeout` | — | run something later or repeatedly |
-| `time.Debounce` / `Throttle` | — | rate-limit a function |
-| `time.TimeZone` / `TimeZones` / `TimeUtils` | — | zones and helpers |
+| Call                                        | Suspends | Description                                     |
+| ------------------------------------------- | -------- | ----------------------------------------------- |
+| `time.now()`                                | —        | the moment now                                  |
+| `time.DateTime(...)`                        | —        | a point in time, with arithmetic and formatting |
+| `time.Duration(...)`                        | —        | a length of time                                |
+| `time.Stopwatch()`                          | —        | `start`, `stop`, `elapsed`                      |
+| `time.Sleep(ms)`                            | yes      | park this task; everything else keeps running   |
+| `time.Delay` / `Interval` / `Timeout`       | —        | run something later or repeatedly               |
+| `time.Debounce` / `Throttle`                | —        | rate-limit a function                           |
+| `time.TimeZone` / `TimeZones` / `TimeUtils` | —        | zones and helpers                               |
 
 ```mylang2
 import "core:coreio";
@@ -3080,14 +3082,14 @@ import "core:syncbox";
 A channel hands values from one task to another. `syncbox.Chan(capacity)` — `0` is
 unbuffered, so a sender waits until a receiver takes the value.
 
-| Call | Suspends | Description |
-| --- | --- | --- |
-| `chan.send(value)` | yes | hand over, parking while full |
-| `chan.recv()` | yes | take one, parking while empty |
-| `chan.tryRecv()` | — | take one or `nil`, never parking |
-| `chan.trySend(value)` | — | send if there is room; `false` if not |
-| `chan.close()` | — | no more values will be sent |
-| `chan.len()` / `cap()` / `isClosed()` | — | current state |
+| Call                                  | Suspends | Description                           |
+| ------------------------------------- | -------- | ------------------------------------- |
+| `chan.send(value)`                    | yes      | hand over, parking while full         |
+| `chan.recv()`                         | yes      | take one, parking while empty         |
+| `chan.tryRecv()`                      | —        | take one or `nil`, never parking      |
+| `chan.trySend(value)`                 | —        | send if there is room; `false` if not |
+| `chan.close()`                        | —        | no more values will be sent           |
+| `chan.len()` / `cap()` / `isClosed()` | —        | current state                         |
 
 ```mylang2
 import "core:coreio";
@@ -3157,7 +3159,7 @@ import "core:runtime";
 
 `go`, `schedule`, `scheduleFirst`, `scheduleDelayed`, `scheduleRepeating`, `waitForIdle`,
 `Spawn`, `Scheduler`. Most programs never need this: `spawn` and `wait` are the way to
-start work, and this is for the cases where you want to say *when*.
+start work, and this is for the cases where you want to say _when_.
 
 ```mylang2
 import "core:coreio";
@@ -3274,25 +3276,25 @@ mylang run app.ml \
 
 ### How the two modes work
 
-| Flags given | What happens |
-| --- | --- |
-| none | **unrestricted** — everything is permitted |
-| only `--deny-*` | permissive, minus the kinds you denied |
+| Flags given     | What happens                                              |
+| --------------- | --------------------------------------------------------- |
+| none            | **unrestricted** — everything is permitted                |
+| only `--deny-*` | permissive, minus the kinds you denied                    |
 | any `--allow-*` | **sandbox** — every kind not explicitly allowed is denied |
 
 `--deny-*` always beats `--allow-*`. `--allow-all` (or `-A`) grants everything.
 
 ### The kinds
 
-| Kind | Covers | Flags |
-| --- | --- | --- |
-| `read` | reading files and directories | `--allow-read[=paths]`, `--deny-read` |
-| `write` | creating, changing and deleting files | `--allow-write[=paths]`, `--deny-write` |
-| `net` | `tcp`, `udp`, `ws`, `dns`, `net/http`, listening and connecting | `--allow-net[=hosts]`, `--deny-net` |
-| `env` | reading and writing environment variables | `--allow-env[=names]`, `--deny-env` |
-| `process` | starting external programs | `--allow-process[=commands]`, `--deny-process` |
-| `sys` | cpus, memory, users, `exit`, `chdir`, DNS servers | `--allow-sys`, `--deny-sys` |
-| `worker` | starting worker threads | `--allow-worker`, `--deny-worker` |
+| Kind      | Covers                                                          | Flags                                          |
+| --------- | --------------------------------------------------------------- | ---------------------------------------------- |
+| `read`    | reading files and directories                                   | `--allow-read[=paths]`, `--deny-read`          |
+| `write`   | creating, changing and deleting files                           | `--allow-write[=paths]`, `--deny-write`        |
+| `net`     | `tcp`, `udp`, `ws`, `dns`, `net/http`, listening and connecting | `--allow-net[=hosts]`, `--deny-net`            |
+| `env`     | reading and writing environment variables                       | `--allow-env[=names]`, `--deny-env`            |
+| `process` | starting external programs                                      | `--allow-process[=commands]`, `--deny-process` |
+| `sys`     | cpus, memory, users, `exit`, `chdir`, DNS servers               | `--allow-sys`, `--deny-sys`                    |
+| `worker`  | starting worker threads                                         | `--allow-worker`, `--deny-worker`              |
 
 A grant may be a whole kind or a list:
 
@@ -3311,14 +3313,14 @@ Permission denied: read access to "/etc/passwd". Run with --allow-read=/etc/pass
 
 ### Resource limits
 
-| Flag | Effect |
-| --- | --- |
-| `--max-memory=<size>` | end the program above this memory usage (`256MB`, `1g`, `512kb`) |
-| `--timeout=<duration>` | end the program after this long (`30s`, `500ms`, `2m`) |
-| `--max-open-files=<n>` | how many files may be open at once |
-| `--max-connections=<n>` | how many sockets and servers may be open at once |
-| `--max-tasks=<n>` | how many tasks may be alive at once |
-| `--max-workers=<n>` | how many worker threads may run at once |
+| Flag                    | Effect                                                           |
+| ----------------------- | ---------------------------------------------------------------- |
+| `--max-memory=<size>`   | end the program above this memory usage (`256MB`, `1g`, `512kb`) |
+| `--timeout=<duration>`  | end the program after this long (`30s`, `500ms`, `2m`)           |
+| `--max-open-files=<n>`  | how many files may be open at once                               |
+| `--max-connections=<n>` | how many sockets and servers may be open at once                 |
+| `--max-tasks=<n>`       | how many tasks may be alive at once                              |
+| `--max-workers=<n>`     | how many worker threads may run at once                          |
 
 `--max-memory` counts the memory a program actually holds, including binary buffers, which
 live outside the heap — a program holding 400 MB of `bytes` is over a 256 MB limit, as it
@@ -3328,14 +3330,14 @@ rather than after the memory is already taken.
 The four counting limits are about exhaustion rather than size: a program can open ten
 thousand files, or ten thousand sockets, while using almost no memory, and each of those
 runs the machine out of something. A slot is taken when a resource is opened and given back
-when it is closed, so the limit counts what the program is *holding*, and a refusal names
+when it is closed, so the limit counts what the program is _holding_, and a refusal names
 the flag that would allow more:
 
 ```
 Resource limit exceeded: too many open connections (5); raise --max-connections
 ```
 
-Both are enforced from outside the program, at every scheduling point *and* on a timer, so
+Both are enforced from outside the program, at every scheduling point _and_ on a timer, so
 they work whether the program is spinning in a loop or blocked on the network — and a
 `try/catch` inside the program cannot swallow them:
 
@@ -3363,7 +3365,7 @@ A sandbox that can be stepped around is worse than none, so these paths are clos
 - **`import`.** Importing a file or a `.json` reads it and then runs it, so it is checked
   against `--allow-read` like any other read. A remote `import` is checked against
   `--allow-net`.
-- **Workers.** A thread inherits the policy *with its scoping intact*: a program under
+- **Workers.** A thread inherits the policy _with its scoping intact_: a program under
   `--allow-read=./data` starts a thread that can read inside `./data` and nowhere else.
 - **`os` and `os/system`.** Every environment variable read and every machine query is
   checked as it happens, against `--allow-env` and `--allow-sys`.
@@ -3412,15 +3414,15 @@ The reference above gives the flags; this is how they behave when you actually u
 
 ### Which library needs what
 
-| Flag | Libraries that ask for it |
-| --- | --- |
-| `--allow-read` | `fs`, `fs/stream`, `archive` (reading), `compress.file` (source), `crypto.hashFile`, `tcp.connectUnix`, a `tls` certificate given as a file, `import` of a file or `.json`, a `workers` file |
-| `--allow-write` | `fs`, `fs/stream`, `archive` (extracting), `compress.file` (destination), `tcp.listenUnix` |
-| `--allow-net` | `net/http`, `tcp`, `tls`, `udp`, `ws`, `dns`, a remote `import` |
-| `--allow-env` | `os.environ`, `os.getenv`, `os.setenv`, `os.unsetenv` |
-| `--allow-sys` | the machine queries in `os`, everything in `os/system` |
-| `--allow-process` | `process.run`, `process.pipeline`, `process.spawn` |
-| `--allow-worker` | `workers.start`, `workers.pool` |
+| Flag              | Libraries that ask for it                                                                                                                                                                    |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--allow-read`    | `fs`, `fs/stream`, `archive` (reading), `compress.file` (source), `crypto.hashFile`, `tcp.connectUnix`, a `tls` certificate given as a file, `import` of a file or `.json`, a `workers` file |
+| `--allow-write`   | `fs`, `fs/stream`, `archive` (extracting), `compress.file` (destination), `tcp.listenUnix`                                                                                                   |
+| `--allow-net`     | `net/http`, `tcp`, `tls`, `udp`, `ws`, `dns`, a remote `import`                                                                                                                              |
+| `--allow-env`     | `os.environ`, `os.getenv`, `os.setenv`, `os.unsetenv`                                                                                                                                        |
+| `--allow-sys`     | the machine queries in `os`, everything in `os/system`                                                                                                                                       |
+| `--allow-process` | `process.run`, `process.pipeline`, `process.spawn`                                                                                                                                           |
+| `--allow-worker`  | `workers.start`, `workers.pool`                                                                                                                                                              |
 
 Nothing else asks for anything: `strings`, `arrays`, `objects`, `collections`, `iter`,
 `json`, `bytes`, `binary`, `validation`, `numbers`, `uuid`, `random`, `path`, `syncbox`,
@@ -3461,7 +3463,7 @@ mylang run pack.ml
 ```
 
 This is the mode for your own machine and your own code. It is not a hole: it is the
-default *until the first grant*, and the moment you give one, everything else closes.
+default _until the first grant_, and the moment you give one, everything else closes.
 
 **Scoped** — the first `--allow-*` turns on deny-by-default, so these two flags are the
 whole of what the program may do:
@@ -3527,21 +3529,21 @@ That is how a program adapts: skip the optional feature rather than stopping.
 
 ### Limits, not just permissions
 
-A permission says *whether*; a limit says *how much*.
+A permission says _whether_; a limit says _how much_.
 
-| Flag | What it bounds |
-| --- | --- |
-| `--max-memory=<size>` | memory held, buffers included (`256MB`, `1g`, `512kb`) |
-| `--timeout=<duration>` | how long the program may run (`30s`, `500ms`, `2m`) |
-| `--max-open-files=<n>` | files open at once |
-| `--max-connections=<n>` | sockets and servers open at once |
-| `--max-tasks=<n>` | tasks alive at once |
-| `--max-workers=<n>` | worker threads running at once |
+| Flag                    | What it bounds                                         |
+| ----------------------- | ------------------------------------------------------ |
+| `--max-memory=<size>`   | memory held, buffers included (`256MB`, `1g`, `512kb`) |
+| `--timeout=<duration>`  | how long the program may run (`30s`, `500ms`, `2m`)    |
+| `--max-open-files=<n>`  | files open at once                                     |
+| `--max-connections=<n>` | sockets and servers open at once                       |
+| `--max-tasks=<n>`       | tasks alive at once                                    |
+| `--max-workers=<n>`     | worker threads running at once                         |
 
 The four counting limits are about exhaustion rather than size: a program can open ten
 thousand sockets while using almost no memory, and that runs the machine out of something
 real. A slot is taken when a resource opens and given back when it closes, so the limit
-counts what the program is *holding*:
+counts what the program is _holding_:
 
 ```mylang2
 import "core:coreio";
@@ -3635,7 +3637,7 @@ MyLang2 incorporates multiple security mechanisms to protect applications:
 - **Property Protection**: Properties prefixed with `__` are automatically protected from external access
 - **Native Member Access**: interpreted code can never see or call JavaScript. Every member read,
   write and `in` check goes through `src/runtime/members.ts`, which resolves members by hand:
-  language values (objects, arrays, strings, errors) expose only their *own* properties - the JS
+  language values (objects, arrays, strings, errors) expose only their _own_ properties - the JS
   prototype chain is never consulted, so `"x".toUpperCase`, `[].push`, `{}.toString`,
   `.constructor`, `.__proto__` simply do not exist. Functions and struct types reveal only `name`;
   host objects (environment, AST nodes, buffers, servers...) are opaque; built-in host types the
@@ -3754,7 +3756,7 @@ func f() {
 }
 ```
 
-If the *body* failed, the body's error wins — a failure in cleanup never hides what
+If the _body_ failed, the body's error wins — a failure in cleanup never hides what
 actually went wrong.
 
 #### Releasing native resources
@@ -3762,14 +3764,14 @@ actually went wrong.
 `defer <expression>` requires the value to carry `symbol.dispose`. Every built-in library
 that owns something releasable sets it, so `defer` works the same way across all of them:
 
-| Library | What `defer` releases |
-| --- | --- |
-| `fs` | `fs.file(...)` handles, `fs.Watcher(...)` |
-| `fs/stream` | readable and writable streams (writable streams are flushed first) |
-| `tcp` / `udp` / `ws` | sockets and servers |
-| `net/http` | a listening server |
-| `process` | a running child (it is killed) |
-| `workers` | a worker thread (it is terminated) |
+| Library              | What `defer` releases                                              |
+| -------------------- | ------------------------------------------------------------------ |
+| `fs`                 | `fs.file(...)` handles, `fs.Watcher(...)`                          |
+| `fs/stream`          | readable and writable streams (writable streams are flushed first) |
+| `tcp` / `udp` / `ws` | sockets and servers                                                |
+| `net/http`           | a listening server                                                 |
+| `process`            | a running child (it is killed)                                     |
+| `workers`            | a worker thread (it is terminated)                                 |
 
 ```mylang2
 func fetch(host, port, request) {
@@ -3850,10 +3852,10 @@ The caller only has to `defer` the struct; what the struct opened is its own bus
 The brackets hold an expression, evaluated once per instance, and it must come out as one
 of the language's two protocol symbols:
 
-| Member | What it does |
-| --- | --- |
-| `func [symbol.dispose]()` | `defer Instance(...)` releases the instance through it |
-| `func [symbol.iterator]()` | `for (x in instance)` walks the instance through it |
+| Member                     | What it does                                           |
+| -------------------------- | ------------------------------------------------------ |
+| `func [symbol.dispose]()`  | `defer Instance(...)` releases the instance through it |
+| `func [symbol.iterator]()` | `for (x in instance)` walks the instance through it    |
 
 ```mylang2
 struct Countdown {
@@ -4298,7 +4300,7 @@ main();
 
 ### **Everything together: a backup service**
 
-Where the collector above shows the shape of 2.2, this one shows its *limits*. Every step
+Where the collector above shows the shape of 2.2, this one shows its _limits_. Every step
 works on data larger than the memory the program is allowed — nothing here is ever held
 whole — and the CPU work runs on a pool of threads created once rather than one per job:
 
@@ -4424,7 +4426,7 @@ On an 82 MB tree of 20 MB files, this finishes under `--max-memory=96MB`. Swap
 `crypto.hashFile` for `crypto.hash(fs.readFile(...))`, and the same program needs 256 MB —
 the tree, the archive and its compressed form all held at once.
 
-The floor is set by the largest single *entry*, not by the archive: `extractFile` holds one
+The floor is set by the largest single _entry_, not by the archive: `extractFile` holds one
 entry at a time, so unpacking a 20 GB archive of 1 MB files needs very little, while one
 20 MB file inside it needs 20 MB. Archives written this way are ordinary archives — the
 system `tar` and `unzip` read them, and a round trip comes back byte for byte.
@@ -4987,13 +4989,13 @@ Either way the process exits with code `1` when any test fails.
 
 ### Layout
 
-| Path | Content |
-| --- | --- |
-| `test/index.ml` | entry point: imports every test file and prints the summary |
-| `test/language/*.test.ml` | the language: literals, operators, control flow, structs, defer, permissions, … |
-| `test/library/*.test.ml` | one file per built-in library |
-| `test/fixtures/` | files used by the module, `fs`, `http`, permission and worker tests |
-| [`library/test/README.md`](library/test/README.md) | the framework's own documentation |
+| Path                                               | Content                                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `test/index.ml`                                    | entry point: imports every test file and prints the summary                     |
+| `test/language/*.test.ml`                          | the language: literals, operators, control flow, structs, defer, permissions, … |
+| `test/library/*.test.ml`                           | one file per built-in library                                                   |
+| `test/fixtures/`                                   | files used by the module, `fs`, `http`, permission and worker tests             |
+| [`library/test/README.md`](library/test/README.md) | the framework's own documentation                                               |
 
 ### Writing a test
 
@@ -5073,7 +5075,14 @@ out — and a flag on the command line beats the file:
     "endOfLine": "lf",
     "finalNewline": true,
     "include": ["**/*.ml"],
-    "ignore": ["node_modules/**", "mylang_modules/**", ".module/**", ".mylang/**", "dist/**", ".git/**"]
+    "ignore": [
+      "node_modules/**",
+      "mylang_modules/**",
+      ".module/**",
+      ".mylang/**",
+      "dist/**",
+      ".git/**"
+    ]
   }
 }
 ```

@@ -12,13 +12,13 @@ import "core:collections";
 
 ## Types
 
-| Type | Description |
-| --- | --- |
-| `collections.Set(items)` | unique values, with set algebra |
-| `collections.Map(entries)` | keys of any type, in insertion order |
-| `collections.Counter(items)` | counts how often each value appears |
-| `collections.DefaultDict(factory)` | a map that fills in a missing key |
-| `collections.OrderedDict(entries)` | a map with explicit ordering |
+| Type                               | Description                          |
+| ---------------------------------- | ------------------------------------ |
+| `collections.Set(items)`           | unique values, with set algebra      |
+| `collections.Map(entries)`         | keys of any type, in insertion order |
+| `collections.Counter(items)`       | counts how often each value appears  |
+| `collections.DefaultDict(factory)` | a map that fills in a missing key    |
+| `collections.OrderedDict(entries)` | a map with explicit ordering         |
 
 ### `Set`
 

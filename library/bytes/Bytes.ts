@@ -25,7 +25,9 @@ class Bytes extends BytesMethodBuilder {
     } else if (Buffer.isBuffer(source?.[Environment.SymbolBuffer])) {
       buffer = new Uint8Array(source[Environment.SymbolBuffer]);
     } else {
-      throw this.throwErrorFormatters(new Error("Invalid source type for Bytes"));
+      throw this.throwErrorFormatters(
+        new Error("Invalid source type for Bytes"),
+      );
     }
 
     // the size as created, which still answers for a value whose memory was handed over
@@ -40,7 +42,9 @@ class Bytes extends BytesMethodBuilder {
           this.validateNumber(index, "index");
           if (index < 0 || index >= buffer.length) {
             throw this.throwErrorFormatters(
-              new Error(`Index ${index} out of bounds for buffer of length ${buffer.length}`),
+              new Error(
+                `Index ${index} out of bounds for buffer of length ${buffer.length}`,
+              ),
             );
           }
           return buffer[index];
@@ -54,7 +58,9 @@ class Bytes extends BytesMethodBuilder {
           this.validateNumber(value, "value");
           if (index < 0 || index >= buffer.length) {
             throw this.throwErrorFormatters(
-              new Error(`Index ${index} out of bounds for buffer of length ${buffer.length}`),
+              new Error(
+                `Index ${index} out of bounds for buffer of length ${buffer.length}`,
+              ),
             );
           }
           if (value < 0 || value > 255) {
@@ -70,14 +76,22 @@ class Bytes extends BytesMethodBuilder {
       slice: class extends BytesMethodBuilder {
         override call() {
           const [start = 0, end = buffer.length] = this.args;
-          return new Bytes([buffer.slice(start, end)], [], this.environment).call();
+          return new Bytes(
+            [buffer.slice(start, end)],
+            [],
+            this.environment,
+          ).call();
         }
       },
 
       subarray: class extends BytesMethodBuilder {
         override call() {
           const [start = 0, end = buffer.length] = this.args;
-          return new Bytes([buffer.subarray(start, end)], [], this.environment).call();
+          return new Bytes(
+            [buffer.subarray(start, end)],
+            [],
+            this.environment,
+          ).call();
         }
       },
 
@@ -112,7 +126,11 @@ class Bytes extends BytesMethodBuilder {
             );
           }
 
-          for (let i = fromIndex; i <= buffer.length - searchBytes.length; i++) {
+          for (
+            let i = fromIndex;
+            i <= buffer.length - searchBytes.length;
+            i++
+          ) {
             let found = true;
             for (let j = 0; j < searchBytes.length; j++) {
               if (buffer[i + j] !== searchBytes[j]) {
@@ -143,7 +161,11 @@ class Bytes extends BytesMethodBuilder {
             );
           }
 
-          for (let i = Math.min(fromIndex, buffer.length - searchBytes.length); i >= 0; i--) {
+          for (
+            let i = Math.min(fromIndex, buffer.length - searchBytes.length);
+            i >= 0;
+            i--
+          ) {
             let found = true;
             for (let j = 0; j < searchBytes.length; j++) {
               if (buffer[i + j] !== searchBytes[j]) {
@@ -160,8 +182,15 @@ class Bytes extends BytesMethodBuilder {
       includes: class extends BytesMethodBuilder {
         override call() {
           const [searchValue, fromIndex = 0] = this.args;
-          const indexOf = new Bytes([buffer], [], this.environment).call().indexOf;
-          return new indexOf([searchValue, fromIndex], [], this.environment).call() !== -1;
+          const indexOf = new Bytes([buffer], [], this.environment).call()
+            .indexOf;
+          return (
+            new indexOf(
+              [searchValue, fromIndex],
+              [],
+              this.environment,
+            ).call() !== -1
+          );
         }
       },
 
@@ -175,7 +204,9 @@ class Bytes extends BytesMethodBuilder {
           } else if (prefix instanceof Uint8Array) {
             prefixBytes = prefix;
           } else {
-            throw this.throwErrorFormatters(new Error("Prefix must be string or Uint8Array"));
+            throw this.throwErrorFormatters(
+              new Error("Prefix must be string or Uint8Array"),
+            );
           }
 
           if (start + prefixBytes.length > buffer.length) return false;
@@ -197,7 +228,9 @@ class Bytes extends BytesMethodBuilder {
           } else if (suffix instanceof Uint8Array) {
             suffixBytes = suffix;
           } else {
-            throw this.throwErrorFormatters(new Error("Suffix must be string or Uint8Array"));
+            throw this.throwErrorFormatters(
+              new Error("Suffix must be string or Uint8Array"),
+            );
           }
 
           const start = buffer.length - suffixBytes.length;
@@ -239,7 +272,9 @@ class Bytes extends BytesMethodBuilder {
           const [count] = this.args;
           this.validateNumber(count, "count");
           if (count < 0) {
-            throw this.throwErrorFormatters(new Error("Count cannot be negative"));
+            throw this.throwErrorFormatters(
+              new Error("Count cannot be negative"),
+            );
           }
 
           const result = new Uint8Array(buffer.length * count);
@@ -279,7 +314,10 @@ class Bytes extends BytesMethodBuilder {
           let start = 0;
           let splits = 0;
 
-          while (start < buffer.length && (maxSplit === -1 || splits < maxSplit)) {
+          while (
+            start < buffer.length &&
+            (maxSplit === -1 || splits < maxSplit)
+          ) {
             let index = -1;
             for (let i = start; i < buffer.length; i++) {
               if (buffer[i] === sepBytes[0]) {
@@ -291,14 +329,23 @@ class Bytes extends BytesMethodBuilder {
 
             let matches = true;
             for (let i = 1; i < sepBytes.length; i++) {
-              if (index + i >= buffer.length || buffer[index + i] !== sepBytes[i]) {
+              if (
+                index + i >= buffer.length ||
+                buffer[index + i] !== sepBytes[i]
+              ) {
                 matches = false;
                 break;
               }
             }
 
             if (matches) {
-              results.push(new Bytes([buffer.slice(start, index)], [], this.environment).call());
+              results.push(
+                new Bytes(
+                  [buffer.slice(start, index)],
+                  [],
+                  this.environment,
+                ).call(),
+              );
               start = index + sepBytes.length;
               splits++;
             } else {
@@ -307,7 +354,9 @@ class Bytes extends BytesMethodBuilder {
           }
 
           if (start < buffer.length) {
-            results.push(new Bytes([buffer.slice(start)], [], this.environment).call());
+            results.push(
+              new Bytes([buffer.slice(start)], [], this.environment).call(),
+            );
           }
 
           return results;
@@ -355,7 +404,11 @@ class Bytes extends BytesMethodBuilder {
 
       copy: class extends BytesMethodBuilder {
         override call() {
-          return new Bytes([new Uint8Array(buffer)], [], this.environment).call();
+          return new Bytes(
+            [new Uint8Array(buffer)],
+            [],
+            this.environment,
+          ).call();
         }
       },
 
@@ -370,12 +423,16 @@ class Bytes extends BytesMethodBuilder {
             fillValue = value.charCodeAt(0);
           } else {
             throw this.throwErrorFormatters(
-              new Error("Fill value must be a number or single character string"),
+              new Error(
+                "Fill value must be a number or single character string",
+              ),
             );
           }
 
           if (fillValue < 0 || fillValue > 255) {
-            throw this.throwErrorFormatters(new Error("Fill value must be between 0 and 255"));
+            throw this.throwErrorFormatters(
+              new Error("Fill value must be between 0 and 255"),
+            );
           }
 
           const result = new Uint8Array(buffer);
@@ -392,7 +449,10 @@ class Bytes extends BytesMethodBuilder {
 
       toArrayBuffer: class extends BytesMethodBuilder {
         override call() {
-          return buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+          return buffer.buffer.slice(
+            buffer.byteOffset,
+            buffer.byteOffset + buffer.byteLength,
+          );
         }
       },
 

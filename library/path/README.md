@@ -11,21 +11,21 @@ import "core:path";
 **Every method returns immediately.** Nothing here touches the disk — these are string
 operations, which is why they need no permission either.
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `path.join(…parts)` | — | join segments, normalising as it goes |
-| `path.resolve(…parts)` | — | an absolute path |
-| `path.normalize(p)` | — | collapse `.` and `..` |
-| `path.relative(from, to)` | — | how to get from one to the other |
-| `path.dirname(p)` | — | the directory part |
-| `path.basename(p, extension)` | — | the last segment |
-| `path.extname(p)` | — | the extension |
-| `path.parse(p)` | — | `{ root, dir, base, name, ext }` |
-| `path.format(parts)` | — | the inverse of `parse` |
-| `path.isAbsolute(p)` | — | does it start at the root? |
-| `path.toNamespacedPath(p)` | — | the Windows namespaced form |
-| `path.sep` / `path.delimiter` | — | separators for this platform (fields) |
-| `path.posix` / `path.win32` | — | the same API, forced to one platform |
+| Method                        | Suspends | Description                           |
+| ----------------------------- | -------- | ------------------------------------- |
+| `path.join(…parts)`           | —        | join segments, normalising as it goes |
+| `path.resolve(…parts)`        | —        | an absolute path                      |
+| `path.normalize(p)`           | —        | collapse `.` and `..`                 |
+| `path.relative(from, to)`     | —        | how to get from one to the other      |
+| `path.dirname(p)`             | —        | the directory part                    |
+| `path.basename(p, extension)` | —        | the last segment                      |
+| `path.extname(p)`             | —        | the extension                         |
+| `path.parse(p)`               | —        | `{ root, dir, base, name, ext }`      |
+| `path.format(parts)`          | —        | the inverse of `parse`                |
+| `path.isAbsolute(p)`          | —        | does it start at the root?            |
+| `path.toNamespacedPath(p)`    | —        | the Windows namespaced form           |
+| `path.sep` / `path.delimiter` | —        | separators for this platform (fields) |
+| `path.posix` / `path.win32`   | —        | the same API, forced to one platform  |
 
 ## Examples
 

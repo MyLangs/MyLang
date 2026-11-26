@@ -16,7 +16,9 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const root = path.resolve(__dirname, "..");
-const { formatText, createFormatStream } = require(path.join(root, "dist/prettier/index"));
+const { formatText, createFormatStream } = require(
+  path.join(root, "dist/prettier/index"),
+);
 const { verifyEquivalent } = require(path.join(root, "dist/prettier/cli"));
 const { DEFAULT_OPTIONS } = require(path.join(root, "dist/prettier/options"));
 const { Lexer } = require(path.join(root, "dist/src/lexer/Lexer"));
@@ -54,7 +56,9 @@ function sources() {
       const text = fs.readFileSync(file, "utf8");
       let index = 0;
 
-      for (const match of text.matchAll(/```(ml|mylang2|mylang)\n([\s\S]*?)```/g)) {
+      for (const match of text.matchAll(
+        /```(ml|mylang2|mylang)\n([\s\S]*?)```/g,
+      )) {
         out.push([`${name} (example ${++index})`, match[2]]);
       }
     }
@@ -74,7 +78,8 @@ function streamed(text, size, options) {
 
     const bytes = Buffer.from(text);
 
-    for (let i = 0; i < bytes.length; i += size) stream.write(bytes.subarray(i, i + size));
+    for (let i = 0; i < bytes.length; i += size)
+      stream.write(bytes.subarray(i, i + size));
 
     stream.end();
   });
@@ -95,7 +100,10 @@ async function main() {
 
     checked++;
 
-    for (const [label, options] of [["default", DEFAULT_OPTIONS], ["unusual", UNUSUAL]]) {
+    for (const [label, options] of [
+      ["default", DEFAULT_OPTIONS],
+      ["unusual", UNUSUAL],
+    ]) {
       let formatted;
 
       try {
@@ -110,19 +118,25 @@ async function main() {
       if (problem) failures.push(`${name} [${label}]: ${problem}`);
 
       if (formatText(formatted, options) !== formatted) {
-        failures.push(`${name} [${label}]: formatting twice is not the same as once`);
+        failures.push(
+          `${name} [${label}]: formatting twice is not the same as once`,
+        );
       }
 
       for (const size of [1, 7]) {
         if ((await streamed(source, size, options)) !== formatted) {
-          failures.push(`${name} [${label}]: streamed in ${size}-byte pieces differs`);
+          failures.push(
+            `${name} [${label}]: streamed in ${size}-byte pieces differs`,
+          );
           break;
         }
       }
     }
   }
 
-  console.log(`${checked} sources checked twice each, ${skipped} skipped (refused by the lexer), ${failures.length} problems\n`);
+  console.log(
+    `${checked} sources checked twice each, ${skipped} skipped (refused by the lexer), ${failures.length} problems\n`,
+  );
 
   for (const failure of failures) console.log(failure);
 
@@ -135,24 +149,45 @@ async function main() {
 function runSuite() {
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), "mylang-prettier-suite-"));
 
-  console.log(`formatting a copy of the test suite in ${copy} and running it...`);
+  console.log(
+    `formatting a copy of the test suite in ${copy} and running it...`,
+  );
 
   fs.cpSync(root, copy, {
     recursive: true,
-    filter: (source) => !source.includes(`${path.sep}node_modules`) && !source.includes(`${path.sep}.git`),
+    filter: (source) =>
+      !source.includes(`${path.sep}node_modules`) &&
+      !source.includes(`${path.sep}.git`),
   });
-  fs.symlinkSync(path.join(root, "node_modules"), path.join(copy, "node_modules"));
+  fs.symlinkSync(
+    path.join(root, "node_modules"),
+    path.join(copy, "node_modules"),
+  );
 
   const cli = path.join(copy, "dist/bin/index.js");
-  const targets = ["test/language", "test/library", "test/integration", "test/tools", "test/index.ml"];
+  const targets = [
+    "test/language",
+    "test/library",
+    "test/integration",
+    "test/tools",
+    "test/index.ml",
+  ];
 
   // the formatter's own fixtures are meant to be unformatted, so they are left as they are
-  execFileSync("node", [cli, "prettier", ...targets, "--write", "--no-config", "--no-colors"], {
+  execFileSync(
+    "node",
+    [cli, "prettier", ...targets, "--write", "--no-config", "--no-colors"],
+    {
+      cwd: copy,
+      stdio: "inherit",
+    },
+  );
+
+  execFileSync("node", ["index.js"], {
     cwd: copy,
     stdio: "inherit",
+    env: { ...process.env, NO_COLOR: "1" },
   });
-
-  execFileSync("node", ["index.js"], { cwd: copy, stdio: "inherit", env: { ...process.env, NO_COLOR: "1" } });
 
   fs.rmSync(copy, { recursive: true, force: true });
 }

@@ -66,7 +66,9 @@ class ModPow extends BigIntMethodBuilder {
     }
 
     if (bigExp < 0n) {
-      throw this.throwErrorFormatters(new Error("exponent must be non-negative"));
+      throw this.throwErrorFormatters(
+        new Error("exponent must be non-negative"),
+      );
     }
 
     if (bigExp === 0n) {
@@ -112,7 +114,9 @@ class ModInverse extends BigIntMethodBuilder {
     const [gcd, x] = this.extendedGCD(bigA % bigM, bigM);
 
     if (gcd !== 1n) {
-      throw this.throwErrorFormatters(new Error("modular inverse does not exist"));
+      throw this.throwErrorFormatters(
+        new Error("modular inverse does not exist"),
+      );
     }
 
     return ((x % bigM) + bigM) % bigM;

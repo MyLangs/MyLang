@@ -11,19 +11,19 @@ import "core:net/url";
 Everything here is pure string work: **every method returns immediately**. There is nothing
 to wait for.
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `url.URL(href, base)` | — | parse a URL into its parts |
-| `url.URLSearchParams(init)` | — | a query string as a collection |
-| `url.URLPattern(pattern)` | — | match URLs against a pattern |
-| `url.parse` via `URL` | — | see below |
-| `url.format(parts)` | — | build a URL from parts |
-| `url.resolve(base, relative)` | — | resolve a relative reference |
-| `url.join(base, …parts)` | — | join path segments onto a URL |
-| `url.isAbsolute(text)` | — | does it have a scheme? |
-| `url.encodeURI` / `decodeURI` | — | encode a whole URL |
-| `url.encodeURIComponent` / `decodeURIComponent` | — | encode one component |
-| `url.fileURLToPath(href)` | — | `file://` to a filesystem path |
+| Method                                          | Suspends | Description                    |
+| ----------------------------------------------- | -------- | ------------------------------ |
+| `url.URL(href, base)`                           | —        | parse a URL into its parts     |
+| `url.URLSearchParams(init)`                     | —        | a query string as a collection |
+| `url.URLPattern(pattern)`                       | —        | match URLs against a pattern   |
+| `url.parse` via `URL`                           | —        | see below                      |
+| `url.format(parts)`                             | —        | build a URL from parts         |
+| `url.resolve(base, relative)`                   | —        | resolve a relative reference   |
+| `url.join(base, …parts)`                        | —        | join path segments onto a URL  |
+| `url.isAbsolute(text)`                          | —        | does it have a scheme?         |
+| `url.encodeURI` / `decodeURI`                   | —        | encode a whole URL             |
+| `url.encodeURIComponent` / `decodeURIComponent` | —        | encode one component           |
+| `url.fileURLToPath(href)`                       | —        | `file://` to a filesystem path |
 
 A parsed URL answers through **calls**, not fields: `protocol()`, `host()`, `hostname()`,
 `port()`, `pathname()`, `search()`, `searchParams()`, `hash()`, `username()`,

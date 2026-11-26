@@ -18,50 +18,68 @@ abstract class ObjectMethodBuilder extends FunctionBuilder {
 
   protected validateObject(obj: any, argName: string = "object"): void {
     if (argName && isTypeArgs(obj) !== "object") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "object",
-        received: isTypeArgs(obj),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "object",
+          received: isTypeArgs(obj),
+        },
+      );
     } else if (isTypeArgs(obj) !== "object") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsFirstTypeError, {
-        expectType: "object",
-        received: isTypeArgs(obj),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsFirstTypeError,
+        {
+          expectType: "object",
+          received: isTypeArgs(obj),
+        },
+      );
     }
   }
 
   protected validateFunction(func: any, argName: string = "callback"): void {
     if (isTypeArgs(func) !== "function") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "func",
-        received: isTypeArgs(func),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "func",
+          received: isTypeArgs(func),
+        },
+      );
     }
   }
 
   protected validateString(str: any, argName: string = "string"): void {
     if (isTypeArgs(str) !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     }
   }
 
   protected validateArray(arr: any, argName: string = "array"): void {
     if (isTypeArgs(arr) !== "array") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "array",
-        received: isTypeArgs(arr),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "array",
+          received: isTypeArgs(arr),
+        },
+      );
     }
   }
 
-  protected override *executeCallback(callbackFunc: any, args: any[]): Gen<any> {
+  protected override *executeCallback(
+    callbackFunc: any,
+    args: any[],
+  ): Gen<any> {
     if (this.isBuildModuleFunction(callbackFunc)) {
       return yield lift(new callbackFunc(args, [], this.environment).call());
     }
@@ -329,7 +347,11 @@ class MapValues extends ObjectMethodBuilder {
     const keys = Object.keys(obj);
 
     for (const key of keys) {
-      result[key] = yield this.executeCallback(callbackFunc, [obj[key], key, obj]);
+      result[key] = yield this.executeCallback(callbackFunc, [
+        obj[key],
+        key,
+        obj,
+      ]);
     }
 
     return result;
@@ -346,7 +368,11 @@ class MapKeys extends ObjectMethodBuilder {
     const keys = Object.keys(obj);
 
     for (const key of keys) {
-      const newKey = yield this.executeCallback(callbackFunc, [key, obj[key], obj]);
+      const newKey = yield this.executeCallback(callbackFunc, [
+        key,
+        obj[key],
+        obj,
+      ]);
       result[newKey] = obj[key];
     }
 
@@ -364,7 +390,11 @@ class Filter extends ObjectMethodBuilder {
     const keys = Object.keys(obj);
 
     for (const key of keys) {
-      const shouldInclude = yield this.executeCallback(callbackFunc, [obj[key], key, obj]);
+      const shouldInclude = yield this.executeCallback(callbackFunc, [
+        obj[key],
+        key,
+        obj,
+      ]);
       if (shouldInclude) {
         result[key] = obj[key];
       }
@@ -384,7 +414,9 @@ class Reduce extends ObjectMethodBuilder {
     const hasInitialValue = this.args.length > 2;
 
     if (keys.length === 0 && !hasInitialValue) {
-      throw this.throwErrorFormatters(new Error("Reduce of empty object with no initial value"));
+      throw this.throwErrorFormatters(
+        new Error("Reduce of empty object with no initial value"),
+      );
     }
 
     let accumulator = hasInitialValue ? initialValue : obj[keys[0]!];
@@ -392,7 +424,12 @@ class Reduce extends ObjectMethodBuilder {
 
     for (let i = startIndex; i < keys.length; i++) {
       const key = keys[i]!;
-      accumulator = yield this.executeCallback(callbackFunc, [accumulator, obj[key], key, obj]);
+      accumulator = yield this.executeCallback(callbackFunc, [
+        accumulator,
+        obj[key],
+        key,
+        obj,
+      ]);
     }
 
     return yield lift(accumulator);
@@ -408,7 +445,11 @@ class Every extends ObjectMethodBuilder {
     const keys = Object.keys(obj);
 
     for (const key of keys) {
-      const result = yield this.executeCallback(callbackFunc, [obj[key], key, obj]);
+      const result = yield this.executeCallback(callbackFunc, [
+        obj[key],
+        key,
+        obj,
+      ]);
       if (!result) {
         return false;
       }
@@ -427,7 +468,11 @@ class Some extends ObjectMethodBuilder {
     const keys = Object.keys(obj);
 
     for (const key of keys) {
-      const result = yield this.executeCallback(callbackFunc, [obj[key], key, obj]);
+      const result = yield this.executeCallback(callbackFunc, [
+        obj[key],
+        key,
+        obj,
+      ]);
       if (result) {
         return true;
       }
@@ -446,7 +491,11 @@ class Find extends ObjectMethodBuilder {
     const keys = Object.keys(obj);
 
     for (const key of keys) {
-      const found = yield this.executeCallback(callbackFunc, [obj[key], key, obj]);
+      const found = yield this.executeCallback(callbackFunc, [
+        obj[key],
+        key,
+        obj,
+      ]);
       if (found) {
         return [key, obj[key]];
       }
@@ -465,7 +514,11 @@ class FindKey extends ObjectMethodBuilder {
     const keys = Object.keys(obj);
 
     for (const key of keys) {
-      const found = yield this.executeCallback(callbackFunc, [obj[key], key, obj]);
+      const found = yield this.executeCallback(callbackFunc, [
+        obj[key],
+        key,
+        obj,
+      ]);
       if (found) {
         return key;
       }
@@ -500,7 +553,11 @@ class Transform extends ObjectMethodBuilder {
     const keys = Object.keys(obj);
 
     for (const key of keys) {
-      const transformed = yield this.executeCallback(callbackFunc, [obj[key], key, obj]);
+      const transformed = yield this.executeCallback(callbackFunc, [
+        obj[key],
+        key,
+        obj,
+      ]);
       if (
         transformed &&
         typeof transformed === "object" &&
@@ -525,7 +582,11 @@ class GroupBy extends ObjectMethodBuilder {
     const keys = Object.keys(obj);
 
     for (const key of keys) {
-      const groupKey = yield this.executeCallback(callbackFunc, [obj[key], key, obj]);
+      const groupKey = yield this.executeCallback(callbackFunc, [
+        obj[key],
+        key,
+        obj,
+      ]);
       if (!result[groupKey]) {
         result[groupKey] = {};
       }

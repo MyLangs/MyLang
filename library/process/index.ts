@@ -113,7 +113,8 @@ function ignoreBrokenPipe(stream: any): void {
   if (!stream) return;
 
   stream.on("error", (error: any) => {
-    if (error?.code === "EPIPE" || error?.code === "ERR_STREAM_DESTROYED") return;
+    if (error?.code === "EPIPE" || error?.code === "ERR_STREAM_DESTROYED")
+      return;
 
     throw error;
   });

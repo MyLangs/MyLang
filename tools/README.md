@@ -28,7 +28,7 @@ in a README until this check found that the language has never accepted it.
 
 ## `check-suspends.js`
 
-Every library README marks each method **yes** or **—** in a *Suspends* column, which tells
+Every library README marks each method **yes** or **—** in a _Suspends_ column, which tells
 the reader whether a call can park their task. That claim is checkable: a method parks if
 its compiled `call` reaches one of the coroutine helpers (`hostAwait`, `park`, `sleep`), one
 of the kernel's host bridges (`fromCallback`, `fromEvent`, …), or hands back a promise.
@@ -48,7 +48,7 @@ It checks two kinds of row: `lib.method(...)` against the library's exports, and
 as several rows — `accept()` parks, `accept(handler)` does not — is right if any of its rows
 matches.
 
-It found three wrong columns on its first run, all on methods that only *look* like they
+It found three wrong columns on its first run, all on methods that only _look_ like they
 wait: `workers.start`, `process.spawn` and `compress.stream` create something and hand it
 back; the waiting is in what you then do with it.
 

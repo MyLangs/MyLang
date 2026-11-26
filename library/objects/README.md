@@ -11,41 +11,41 @@ import "core:objects";
 Every method returns immediately **unless you pass a callback that suspends** — the
 callback runs as part of the call, so a function that waits makes the call wait with it.
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `objects.filter(o, fn)` | with the callback | keep matching entries |
-| `objects.reduce(o, fn, start)` | with the callback | fold to one value |
-| `objects.every(o, fn)` / `some(o, fn)` | with the callback | test |
-| `objects.find(o, fn)` / `findKey(o, fn)` | with the callback | search |
-| `objects.mapValues(o, fn)` / `mapKeys(o, fn)` | with the callback | transform |
-| `objects.transform(o, fn, start)` | with the callback | build something else |
-| `objects.groupBy(o, fn)` | with the callback | group an object's values by what the callback returns |
-| everything else | — | immediate |
+| Method                                        | Suspends          | Description                                           |
+| --------------------------------------------- | ----------------- | ----------------------------------------------------- |
+| `objects.filter(o, fn)`                       | with the callback | keep matching entries                                 |
+| `objects.reduce(o, fn, start)`                | with the callback | fold to one value                                     |
+| `objects.every(o, fn)` / `some(o, fn)`        | with the callback | test                                                  |
+| `objects.find(o, fn)` / `findKey(o, fn)`      | with the callback | search                                                |
+| `objects.mapValues(o, fn)` / `mapKeys(o, fn)` | with the callback | transform                                             |
+| `objects.transform(o, fn, start)`             | with the callback | build something else                                  |
+| `objects.groupBy(o, fn)`                      | with the callback | group an object's values by what the callback returns |
+| everything else                               | —                 | immediate                                             |
 
 ### Reading
 
-| Method | Description |
-| --- | --- |
-| `objects.keys(o)` / `values(o)` / `entries(o)` | the parts |
-| `objects.fromEntries(pairs)` | the inverse |
-| `objects.hasOwnProperty(o, key)` | is it there? |
-| `objects.propertyIsEnumerable(o, key)` | will iteration see it? |
-| `objects.getOwnPropertyDescriptor(o, key)` / `getOwnPropertyDescriptors(o)` | details |
-| `objects.is(a, b)` | same value? |
+| Method                                                                      | Description            |
+| --------------------------------------------------------------------------- | ---------------------- |
+| `objects.keys(o)` / `values(o)` / `entries(o)`                              | the parts              |
+| `objects.fromEntries(pairs)`                                                | the inverse            |
+| `objects.hasOwnProperty(o, key)`                                            | is it there?           |
+| `objects.propertyIsEnumerable(o, key)`                                      | will iteration see it? |
+| `objects.getOwnPropertyDescriptor(o, key)` / `getOwnPropertyDescriptors(o)` | details                |
+| `objects.is(a, b)`                                                          | same value?            |
 
 ### Building
 
-| Method | Description |
-| --- | --- |
-| `objects.assign(target, …)` | copy members in |
-| `objects.create(proto, descriptors)` | a new object |
-| `objects.defineProperty(o, key, descriptor)` / `defineProperties` | precise definition |
-| `objects.merge(a, b, …)` | deep merge |
-| `objects.defaults(o, fallbacks)` | fill in what is missing |
-| `objects.pick(o, ...keys)` / `omit(o, ...keys)` | a subset; the keys are separate arguments, not a list |
-| `objects.invert(o)` | swap keys and values |
-| `objects.compact(o)` | drop `nil` members |
-| `objects.deepClone(o)` / `shallowClone(o)` | copy |
+| Method                                                            | Description                                           |
+| ----------------------------------------------------------------- | ----------------------------------------------------- |
+| `objects.assign(target, …)`                                       | copy members in                                       |
+| `objects.create(proto, descriptors)`                              | a new object                                          |
+| `objects.defineProperty(o, key, descriptor)` / `defineProperties` | precise definition                                    |
+| `objects.merge(a, b, …)`                                          | deep merge                                            |
+| `objects.defaults(o, fallbacks)`                                  | fill in what is missing                               |
+| `objects.pick(o, ...keys)` / `omit(o, ...keys)`                   | a subset; the keys are separate arguments, not a list |
+| `objects.invert(o)`                                               | swap keys and values                                  |
+| `objects.compact(o)`                                              | drop `nil` members                                    |
+| `objects.deepClone(o)` / `shallowClone(o)`                        | copy                                                  |
 
 ## Examples
 

@@ -21,23 +21,23 @@ The process exits with code 1 when anything failed, so it drops straight into CI
 
 ## Suspension
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `describe(name, body)` | yes | group related tests; `body` may suspend |
-| `test(name, body)` | yes | one test; `body` may suspend |
-| `it(name, body)` | yes | the same thing, under the other common name |
-| `skip(name, reason)` | — | record a test as skipped |
-| `beforeEach(fn)` / `afterEach(fn)` | — | register a hook; the hook itself may suspend |
-| `beforeAll(fn)` / `afterAll(fn)` | — | once per `describe` block |
-| `assert.throws(fn, text)` | yes | `fn` may suspend |
-| `assert.doesNotThrow(fn)` | yes | the same |
-| every other `assert.*` | — | immediate |
-| `finish(title)` | — | report this file's result |
-| `summary()` | — | report the whole run |
-| `stats()` | — | `{ passed, failed, skipped, total }` |
-| `configure(options)` | — | `verbose`, `color`, `bail`, `filter`, `runner` |
-| `reset()` | — | clear the counters |
-| `show(value)` / `deepEq(a, b)` | — | the formatter and comparison the assertions use |
+| Method                             | Suspends | Description                                     |
+| ---------------------------------- | -------- | ----------------------------------------------- |
+| `describe(name, body)`             | yes      | group related tests; `body` may suspend         |
+| `test(name, body)`                 | yes      | one test; `body` may suspend                    |
+| `it(name, body)`                   | yes      | the same thing, under the other common name     |
+| `skip(name, reason)`               | —        | record a test as skipped                        |
+| `beforeEach(fn)` / `afterEach(fn)` | —        | register a hook; the hook itself may suspend    |
+| `beforeAll(fn)` / `afterAll(fn)`   | —        | once per `describe` block                       |
+| `assert.throws(fn, text)`          | yes      | `fn` may suspend                                |
+| `assert.doesNotThrow(fn)`          | yes      | the same                                        |
+| every other `assert.*`             | —        | immediate                                       |
+| `finish(title)`                    | —        | report this file's result                       |
+| `summary()`                        | —        | report the whole run                            |
+| `stats()`                          | —        | `{ passed, failed, skipped, total }`            |
+| `configure(options)`               | —        | `verbose`, `color`, `bail`, `filter`, `runner`  |
+| `reset()`                          | —        | clear the counters                              |
+| `show(value)` / `deepEq(a, b)`     | —        | the formatter and comparison the assertions use |
 
 A test body is an ordinary function, so it may `wait`, `spawn` or sleep — which is what
 makes it possible to test the network and file libraries honestly:
@@ -56,20 +56,20 @@ test("the server answers", func() {
 
 ## Assertions
 
-| Assertion | Checks |
-| --- | --- |
-| `assert.ok(v)` / `assert.notOk(v)` | truthiness |
-| `assert.isTrue(v)` / `assert.isFalse(v)` | exactly `true` / `false` |
-| `assert.isNil(v)` / `assert.notNil(v)` | `nil` |
-| `assert.equal(a, b)` / `assert.notEqual(a, b)` | strict deep equality |
-| `assert.typeOf(v, "string")` | the language's own type name |
-| `assert.closeTo(a, b, epsilon)` | floating point, within a tolerance |
-| `assert.greater` / `greaterOrEqual` / `less` / `lessOrEqual` | ordering |
-| `assert.lengthOf(v, n)` | length of a string, array or object |
-| `assert.includes(c, x)` / `assert.notIncludes(c, x)` | substring, element or key |
-| `assert.throws(fn, text)` | `fn` throws, optionally containing `text`; returns the error |
-| `assert.doesNotThrow(fn)` | `fn` does not throw |
-| `assert.fail(message)` | fail on the spot |
+| Assertion                                                    | Checks                                                       |
+| ------------------------------------------------------------ | ------------------------------------------------------------ |
+| `assert.ok(v)` / `assert.notOk(v)`                           | truthiness                                                   |
+| `assert.isTrue(v)` / `assert.isFalse(v)`                     | exactly `true` / `false`                                     |
+| `assert.isNil(v)` / `assert.notNil(v)`                       | `nil`                                                        |
+| `assert.equal(a, b)` / `assert.notEqual(a, b)`               | strict deep equality                                         |
+| `assert.typeOf(v, "string")`                                 | the language's own type name                                 |
+| `assert.closeTo(a, b, epsilon)`                              | floating point, within a tolerance                           |
+| `assert.greater` / `greaterOrEqual` / `less` / `lessOrEqual` | ordering                                                     |
+| `assert.lengthOf(v, n)`                                      | length of a string, array or object                          |
+| `assert.includes(c, x)` / `assert.notIncludes(c, x)`         | substring, element or key                                    |
+| `assert.throws(fn, text)`                                    | `fn` throws, optionally containing `text`; returns the error |
+| `assert.doesNotThrow(fn)`                                    | `fn` does not throw                                          |
+| `assert.fail(message)`                                       | fail on the spot                                             |
 
 Every assertion takes a trailing message that is prefixed to the generated one.
 

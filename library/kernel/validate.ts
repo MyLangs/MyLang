@@ -131,11 +131,7 @@ function assertPort(builder: Thrower, value: any, name = "port"): number {
  * `f(x, cb)` / `f(x, options, cb)` / `f(x, options)`: decide which of the two trailing
  * arguments is the callback and which is the options object.
  */
-function splitOptional(
-  option: any,
-  callback: any,
-  fallback: any,
-): [any, any] {
+function splitOptional(option: any, callback: any, fallback: any): [any, any] {
   if (isTypeArgs(option) === "function") return [fallback, option];
 
   return [

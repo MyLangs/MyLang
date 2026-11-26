@@ -18,16 +18,22 @@ abstract class PathMethodBuilder extends FunctionBuilder {
 
   protected validateString(str: any, argName?: string): void {
     if (argName && isTypeArgs(str) !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     } else if (isTypeArgs(str) !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsFirstTypeError, {
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsFirstTypeError,
+        {
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     }
   }
 
@@ -102,11 +108,14 @@ class Format extends PathMethodBuilder {
     const [pathObject] = this.args;
 
     if (!pathObject || typeof pathObject !== "object") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: "pathObject",
-        expectType: "object",
-        received: isTypeArgs(pathObject),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "pathObject",
+          expectType: "object",
+          received: isTypeArgs(pathObject),
+        },
+      );
     }
 
     return path.format(pathObject);
@@ -149,8 +158,6 @@ class ToNamespacedPath extends PathMethodBuilder {
     return path.toNamespacedPath(pathStr);
   }
 }
-
-
 
 class Win32Join extends PathMethodBuilder {
   override call() {
@@ -209,11 +216,14 @@ class Win32Format extends PathMethodBuilder {
   override call() {
     const [pathObject] = this.args;
     if (!pathObject || typeof pathObject !== "object") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: "pathObject",
-        expectType: "object",
-        received: isTypeArgs(pathObject),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "pathObject",
+          expectType: "object",
+          received: isTypeArgs(pathObject),
+        },
+      );
     }
     return path.win32.format(pathObject);
   }
@@ -309,11 +319,14 @@ class PosixFormat extends PathMethodBuilder {
   override call() {
     const [pathObject] = this.args;
     if (!pathObject || typeof pathObject !== "object") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: "pathObject",
-        expectType: "object",
-        received: isTypeArgs(pathObject),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "pathObject",
+          expectType: "object",
+          received: isTypeArgs(pathObject),
+        },
+      );
     }
     return path.posix.format(pathObject);
   }

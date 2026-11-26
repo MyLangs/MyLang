@@ -186,7 +186,9 @@ class EventBus extends EventMethodBuilder {
           if (pattern === "*") return true;
 
           if (pattern.includes("*")) {
-            const regexPattern = pattern.replace(/\./g, "\\.").replace(/\*/g, ".*");
+            const regexPattern = pattern
+              .replace(/\./g, "\\.")
+              .replace(/\*/g, ".*");
             return new RegExp(`^${regexPattern}$`).test(eventName);
           }
 
@@ -273,7 +275,9 @@ class EventBus extends EventMethodBuilder {
             filtered = history.filter((event) => {
               if (eventPattern === "*") return true;
               if (eventPattern.includes("*")) {
-                const regexPattern = eventPattern.replace(/\./g, "\\.").replace(/\*/g, ".*");
+                const regexPattern = eventPattern
+                  .replace(/\./g, "\\.")
+                  .replace(/\*/g, ".*");
                 return new RegExp(`^${regexPattern}$`).test(event.name);
               }
               return event.name === eventPattern;

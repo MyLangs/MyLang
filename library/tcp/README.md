@@ -35,35 +35,35 @@ mylang run app.ml --allow-net=api.example.com:443,127.0.0.1:8080
 
 `tcp.connect(host, port, options)` — `options.timeout` defaults to 30000 ms.
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `socket.read(n)` | yes | the next chunk, at most `n` bytes; empty once the peer closes |
-| `socket.readExactly(n)` | yes | exactly `n` bytes, or an error if the peer closes first |
-| `socket.readAll()` | yes | everything until the peer closes its side |
-| `socket.write(data)` | yes | send bytes or text; returns how many bytes |
-| `socket.end()` | yes | stop sending, keep reading |
-| `socket.close()` | yes | release the socket (idempotent) |
-| `socket.buffered()` | — | bytes that arrived and are not read yet |
-| `socket.ended()` | — | has the peer closed its side? |
-| `socket.closed` | — | has this socket been closed? (a field) |
-| `socket.setTimeout(ms)` | — | idle timeout |
-| `socket.setNoDelay(on)` | — | disable Nagle's algorithm |
-| `socket.setKeepAlive(on, delay)` | — | probe an idle peer after `delay` ms |
-| `socket.address()` | — | `{host, port}`, or `{path}` for a unix socket |
-| `socket.remoteAddress` / `remotePort` / `localPort` | — | fields |
+| Method                                              | Suspends | Description                                                   |
+| --------------------------------------------------- | -------- | ------------------------------------------------------------- |
+| `socket.read(n)`                                    | yes      | the next chunk, at most `n` bytes; empty once the peer closes |
+| `socket.readExactly(n)`                             | yes      | exactly `n` bytes, or an error if the peer closes first       |
+| `socket.readAll()`                                  | yes      | everything until the peer closes its side                     |
+| `socket.write(data)`                                | yes      | send bytes or text; returns how many bytes                    |
+| `socket.end()`                                      | yes      | stop sending, keep reading                                    |
+| `socket.close()`                                    | yes      | release the socket (idempotent)                               |
+| `socket.buffered()`                                 | —        | bytes that arrived and are not read yet                       |
+| `socket.ended()`                                    | —        | has the peer closed its side?                                 |
+| `socket.closed`                                     | —        | has this socket been closed? (a field)                        |
+| `socket.setTimeout(ms)`                             | —        | idle timeout                                                  |
+| `socket.setNoDelay(on)`                             | —        | disable Nagle's algorithm                                     |
+| `socket.setKeepAlive(on, delay)`                    | —        | probe an idle peer after `delay` ms                           |
+| `socket.address()`                                  | —        | `{host, port}`, or `{path}` for a unix socket                 |
+| `socket.remoteAddress` / `remotePort` / `localPort` | —        | fields                                                        |
 
 ## Listening
 
 `tcp.listen(port, host, options)` — port `0` picks a free one, which `server.port` reports.
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `server.accept()` | yes | the next connection |
-| `server.accept(handler)` | — | run `handler(socket)` for every connection, each on its own task |
-| `server.close()` | yes | stop listening and drop queued connections (idempotent) |
-| `server.pending()` | — | connections waiting to be accepted |
-| `server.port` / `server.host` | — | fields |
-| `server.closed` | — | field |
+| Method                        | Suspends | Description                                                      |
+| ----------------------------- | -------- | ---------------------------------------------------------------- |
+| `server.accept()`             | yes      | the next connection                                              |
+| `server.accept(handler)`      | —        | run `handler(socket)` for every connection, each on its own task |
+| `server.close()`              | yes      | stop listening and drop queued connections (idempotent)          |
+| `server.pending()`            | —        | connections waiting to be accepted                               |
+| `server.port` / `server.host` | —        | fields                                                           |
+| `server.closed`               | —        | field                                                            |
 
 `tcp.isPortFree(port, host)` **suspends** and answers whether something can bind there.
 
@@ -73,11 +73,11 @@ A unix socket is a file rather than a host and port: nothing is routed, and two 
 on the same machine talk through the filesystem. Most database servers and service
 managers offer one locally, and it is faster than a loopback connection.
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `tcp.connectUnix(path, options)` | yes | connect; returns the same socket as `connect` |
-| `tcp.listenUnix(path, options)` | yes | serve on `path`; `options.force` removes a stale path first |
-| `server.path` | — | field: the path it is listening on |
+| Method                           | Suspends | Description                                                 |
+| -------------------------------- | -------- | ----------------------------------------------------------- |
+| `tcp.connectUnix(path, options)` | yes      | connect; returns the same socket as `connect`               |
+| `tcp.listenUnix(path, options)`  | yes      | serve on `path`; `options.force` removes a stale path first |
+| `server.path`                    | —        | field: the path it is listening on                          |
 
 Because the socket is a file, the permissions are file permissions and not `--allow-net`:
 `connectUnix` needs `--allow-read` for the path, and `listenUnix` needs `--allow-write`,

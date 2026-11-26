@@ -30,11 +30,14 @@ class HttpClient extends HttpMethodBuilder {
     const [baseConfig = {}] = this.args;
 
     if (typeof baseConfig !== "object") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: "baseConfig",
-        expectType: "object",
-        received: isTypeArgs(baseConfig),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "baseConfig",
+          expectType: "object",
+          received: isTypeArgs(baseConfig),
+        },
+      );
     }
 
     const client = {
@@ -61,22 +64,32 @@ class HttpClient extends HttpMethodBuilder {
         // removed interceptors leave holes (ids stay stable): skip them
         for (const interceptor of client.interceptors.request) {
           if (interceptor?.onFulfilled) {
-            finalConfig = yield lift(this.executeCallback(interceptor.onFulfilled, [finalConfig]));
+            finalConfig = yield lift(
+              this.executeCallback(interceptor.onFulfilled, [finalConfig]),
+            );
           }
         }
 
         const fullUrl = client.baseURL
           ? new URL(finalConfig.url, client.baseURL).toString()
           : finalConfig.url;
-        const request = new HttpRequest([fullUrl, finalConfig], [], this.environment).call();
+        const request = new HttpRequest(
+          [fullUrl, finalConfig],
+          [],
+          this.environment,
+        ).call();
 
         try {
           const sendMethod = request.send as any;
-          let response = yield lift(new sendMethod([finalConfig.data], [], this.environment).call());
+          let response = yield lift(
+            new sendMethod([finalConfig.data], [], this.environment).call(),
+          );
 
           for (const interceptor of client.interceptors.response) {
             if (interceptor?.onFulfilled) {
-              response = yield lift(this.executeCallback(interceptor.onFulfilled, [response]));
+              response = yield lift(
+                this.executeCallback(interceptor.onFulfilled, [response]),
+              );
             }
           }
 
@@ -84,7 +97,9 @@ class HttpClient extends HttpMethodBuilder {
         } catch (error) {
           for (const interceptor of client.interceptors.response) {
             if (interceptor?.onRejected) {
-              return yield lift(this.executeCallback(interceptor.onRejected, [error]));
+              return yield lift(
+                this.executeCallback(interceptor.onRejected, [error]),
+              );
             }
           }
           throw error;
@@ -98,7 +113,11 @@ class HttpClient extends HttpMethodBuilder {
       get: class extends HttpMethodBuilder {
         override call() {
           const [url, config = {}] = this.args;
-          return new requestMethod([{ ...config, method: "GET", url }], [], this.environment).call();
+          return new requestMethod(
+            [{ ...config, method: "GET", url }],
+            [],
+            this.environment,
+          ).call();
         }
       },
 

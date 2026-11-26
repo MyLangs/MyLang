@@ -47,7 +47,9 @@ const PKG = { name: "ws", path: __dirname };
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
 function acceptKey(key: string): string {
-  return createHash("sha1").update(key + GUID).digest("base64");
+  return createHash("sha1")
+    .update(key + GUID)
+    .digest("base64");
 }
 
 interface Message {
@@ -172,7 +174,8 @@ class Connection {
 
   /** Feed incoming bytes through the frame decoder. */
   private feed(chunk: Buffer): void {
-    this.buffer = this.buffer.length === 0 ? chunk : Buffer.concat([this.buffer, chunk]);
+    this.buffer =
+      this.buffer.length === 0 ? chunk : Buffer.concat([this.buffer, chunk]);
 
     try {
       for (;;) {
@@ -444,18 +447,18 @@ class Connect extends WSMethodBuilder {
       : {};
 
     const sniHost =
-    typeof tlsConfig["servername"] === "string"
-      ? tlsConfig["servername"]
-      : parsed.host;
+      typeof tlsConfig["servername"] === "string"
+        ? tlsConfig["servername"]
+        : parsed.host;
 
     const socket: net.Socket = parsed.secure
       ? tls.connect({
-        ...tlsConfig,
-        host: parsed.host,
-        port: parsed.port,
-        servername: net.isIP(sniHost) ? "" : sniHost,
-      })
-    : new net.Socket();
+          ...tlsConfig,
+          host: parsed.host,
+          port: parsed.port,
+          servername: net.isIP(sniHost) ? "" : sniHost,
+        })
+      : new net.Socket();
 
     const established = parsed.secure ? "secureConnect" : "connect";
 
@@ -469,7 +472,9 @@ class Connect extends WSMethodBuilder {
         const onTimeout = () => {
           cleanup();
           socket.destroy();
-          fail(new Error(`handshake with ${parsed.host}:${parsed.port} timed out`));
+          fail(
+            new Error(`handshake with ${parsed.host}:${parsed.port} timed out`),
+          );
         };
 
         const onReady = () => {
@@ -518,7 +523,9 @@ class Connect extends WSMethodBuilder {
       socket.destroy();
 
       throw this.throwErrorFormatters(
-        new Error(`${parsed.host}:${parsed.port} presented a certificate that was not accepted: ${reason}`),
+        new Error(
+          `${parsed.host}:${parsed.port} presented a certificate that was not accepted: ${reason}`,
+        ),
       );
     }
 
@@ -559,7 +566,9 @@ class Connect extends WSMethodBuilder {
 
         const onClose = () => {
           cleanup();
-          fail(new Error("the server closed the connection during the handshake"));
+          fail(
+            new Error("the server closed the connection during the handshake"),
+          );
         };
 
         const cleanup = () => {
@@ -602,7 +611,9 @@ class Connect extends WSMethodBuilder {
       socket.destroy();
 
       throw this.throwErrorFormatters(
-        new Error("WebSocket handshake failed: the server's accept key is wrong"),
+        new Error(
+          "WebSocket handshake failed: the server's accept key is wrong",
+        ),
       );
     }
 
@@ -621,11 +632,15 @@ class Connect extends WSMethodBuilder {
     path: string;
     secure: boolean;
   } {
-    const match = /^(ws|wss):\/\/([^/:?#]+)(?::(\d+))?([^?#]*)(\?[^#]*)?/.exec(url);
+    const match = /^(ws|wss):\/\/([^/:?#]+)(?::(\d+))?([^?#]*)(\?[^#]*)?/.exec(
+      url,
+    );
 
     if (!match) {
       throw this.throwErrorFormatters(
-        new Error(`not a WebSocket URL: "${url}" (expected ws://host[:port][/path])`),
+        new Error(
+          `not a WebSocket URL: "${url}" (expected ws://host[:port][/path])`,
+        ),
       );
     }
 
@@ -762,7 +777,9 @@ class Listen extends WSMethodBuilder {
       });
     } catch (error: any) {
       throw this.throwErrorFormatters(
-        new Error(`cannot listen on ${host}:${port}: ${error?.message ?? error}`),
+        new Error(
+          `cannot listen on ${host}:${port}: ${error?.message ?? error}`,
+        ),
       );
     }
 
@@ -807,7 +824,10 @@ class Listen extends WSMethodBuilder {
             if (handler !== undefined && handler !== null) {
               this.assertFunction(handler, "handler");
 
-              const serve = (entry: { connection: Connection; path: string }) => {
+              const serve = (entry: {
+                connection: Connection;
+                path: string;
+              }) => {
                 this.fireCallback(
                   handler,
                   [makeConnection(entry.connection, `path ${entry.path}`)],
@@ -821,7 +841,8 @@ class Listen extends WSMethodBuilder {
                 server.on("upgrade", () => {
                   // the queue is filled by the upgrade handler above; drain it next tick
                   setImmediate(() => {
-                    while (state.pending.length > 0) serve(state.pending.shift()!);
+                    while (state.pending.length > 0)
+                      serve(state.pending.shift()!);
                   });
                 });
               }

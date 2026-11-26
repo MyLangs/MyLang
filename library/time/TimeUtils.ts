@@ -34,14 +34,18 @@ class TimeUtils extends TimeMethodBuilder {
             } else {
               const date = new Date(input);
               if (isNaN(date.getTime())) {
-                throw this.throwErrorFormatters(new Error(`Invalid date string: ${input}`));
+                throw this.throwErrorFormatters(
+                  new Error(`Invalid date string: ${input}`),
+                );
               }
               return this.wrapDate(date);
             }
           } else if (typeof input === "number") {
             return this.wrapDate(new Date(input > 1e10 ? input : input * 1000));
           } else {
-            throw this.throwErrorFormatters(new Error("Input must be string or number"));
+            throw this.throwErrorFormatters(
+              new Error("Input must be string or number"),
+            );
           }
         }
 
@@ -59,7 +63,8 @@ class TimeUtils extends TimeMethodBuilder {
           // Scan the format left to right: capture groups must follow the order in
           // which the tokens appear in the text, and everything between tokens
           // is literal text.
-          const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const escapeRegExp = (text: string) =>
+            text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
           const tokenPattern = /YYYY|YY|MM|DD|HH|mm|ss/g;
           const groups: string[] = [];
           let source = "";
@@ -67,7 +72,9 @@ class TimeUtils extends TimeMethodBuilder {
           let token: RegExpExecArray | null;
 
           while ((token = tokenPattern.exec(format)) !== null) {
-            source += escapeRegExp(format.slice(last, token.index)) + formatMap[token[0]];
+            source +=
+              escapeRegExp(format.slice(last, token.index)) +
+              formatMap[token[0]];
             groups.push(token[0]);
             last = token.index + token[0].length;
           }
@@ -76,7 +83,9 @@ class TimeUtils extends TimeMethodBuilder {
 
           const match = dateStr.match(new RegExp(`^${source}$`));
           if (!match) {
-            throw this.throwErrorFormatters(new Error(`Date string doesn't match format`));
+            throw this.throwErrorFormatters(
+              new Error(`Date string doesn't match format`),
+            );
           }
 
           const values: { [key: string]: number } = {};
@@ -86,7 +95,8 @@ class TimeUtils extends TimeMethodBuilder {
           });
 
           const year =
-            values["YYYY"] || (values["YY"] ? 2000 + values["YY"] : new Date().getFullYear());
+            values["YYYY"] ||
+            (values["YY"] ? 2000 + values["YY"] : new Date().getFullYear());
           const month = (values["MM"] || 1) - 1;
           const day = values["DD"] || 1;
           const hour = values["HH"] || 0;
@@ -103,11 +113,15 @@ class TimeUtils extends TimeMethodBuilder {
           this.validateDate(date, "date");
           this.validateString(template, "template");
 
-          const pad = (num: number, length = 2) => num.toString().padStart(length, "0");
+          const pad = (num: number, length = 2) =>
+            num.toString().padStart(length, "0");
 
           return template
             .replace(/YYYY/g, date.getFullYear().toString())
-            .replace(/YY/g, (date.getFullYear() % 100).toString().padStart(2, "0"))
+            .replace(
+              /YY/g,
+              (date.getFullYear() % 100).toString().padStart(2, "0"),
+            )
             .replace(/MM/g, pad(date.getMonth() + 1))
             .replace(/M/g, (date.getMonth() + 1).toString())
             .replace(/DD/g, pad(date.getDate()))
@@ -228,7 +242,9 @@ class TimeUtils extends TimeMethodBuilder {
             case "y":
               return date1.getFullYear() - date2.getFullYear();
             default:
-              throw this.throwErrorFormatters(new Error(`Invalid unit: ${unit}`));
+              throw this.throwErrorFormatters(
+                new Error(`Invalid unit: ${unit}`),
+              );
           }
         }
       },
@@ -251,7 +267,8 @@ class TimeUtils extends TimeMethodBuilder {
               return date1.getFullYear() === date2.getFullYear();
             case "month":
               return (
-                date1.getFullYear() === date2.getFullYear() && date1.getMonth() === date2.getMonth()
+                date1.getFullYear() === date2.getFullYear() &&
+                date1.getMonth() === date2.getMonth()
               );
             case "day":
               return date1.toDateString() === date2.toDateString();
@@ -266,7 +283,10 @@ class TimeUtils extends TimeMethodBuilder {
                 Math.floor(date2.getTime() / (1000 * 60))
               );
             case "second":
-              return Math.floor(date1.getTime() / 1000) === Math.floor(date2.getTime() / 1000);
+              return (
+                Math.floor(date1.getTime() / 1000) ===
+                Math.floor(date2.getTime() / 1000)
+              );
             case "millisecond":
             default:
               return date1.getTime() === date2.getTime();
@@ -310,7 +330,9 @@ class TimeUtils extends TimeMethodBuilder {
               result.setMilliseconds(0);
               break;
             default:
-              throw this.throwErrorFormatters(new Error(`Invalid unit: ${unit}`));
+              throw this.throwErrorFormatters(
+                new Error(`Invalid unit: ${unit}`),
+              );
           }
 
           return this.wrapDate(result);
@@ -353,7 +375,9 @@ class TimeUtils extends TimeMethodBuilder {
               result.setMilliseconds(999);
               break;
             default:
-              throw this.throwErrorFormatters(new Error(`Invalid unit: ${unit}`));
+              throw this.throwErrorFormatters(
+                new Error(`Invalid unit: ${unit}`),
+              );
           }
 
           return this.wrapDate(result);
@@ -420,10 +444,14 @@ class TimeUtils extends TimeMethodBuilder {
           const toMs = msConversions[toUnit.toLowerCase()];
 
           if (fromMs === undefined) {
-            throw this.throwErrorFormatters(new Error(`Invalid from unit: ${fromUnit}`));
+            throw this.throwErrorFormatters(
+              new Error(`Invalid from unit: ${fromUnit}`),
+            );
           }
           if (toMs === undefined) {
-            throw this.throwErrorFormatters(new Error(`Invalid to unit: ${toUnit}`));
+            throw this.throwErrorFormatters(
+              new Error(`Invalid to unit: ${toUnit}`),
+            );
           }
 
           return (value * fromMs) / toMs;

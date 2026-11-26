@@ -18,45 +18,63 @@ abstract class JsonMethodBuilder extends FunctionBuilder {
 
   protected validateString(str: any, argName: string = "string"): void {
     if (isTypeArgs(str) !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     }
   }
 
   protected validateObject(obj: any, argName: string = "object"): void {
-    if (obj === null || (isTypeArgs(obj) !== "object" && isTypeArgs(obj) !== "array")) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "object",
-        received: isTypeArgs(obj),
-      });
+    if (
+      obj === null ||
+      (isTypeArgs(obj) !== "object" && isTypeArgs(obj) !== "array")
+    ) {
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "object",
+          received: isTypeArgs(obj),
+        },
+      );
     }
   }
 
   protected validateNumber(num: any, argName: string = "number"): void {
     if (isTypeArgs(num) !== "int") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "int",
-        received: isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "int",
+          received: isTypeArgs(num),
+        },
+      );
     }
   }
 
   protected validateFunction(func: any, argName: string = "function"): void {
     if (isTypeArgs(func) !== "function") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "func",
-        received: isTypeArgs(func),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "func",
+          received: isTypeArgs(func),
+        },
+      );
     }
   }
 
-  protected override *executeCallback(callbackFunc: any, args: any[]): Gen<any> {
+  protected override *executeCallback(
+    callbackFunc: any,
+    args: any[],
+  ): Gen<any> {
     if (this.isBuildModuleFunction(callbackFunc)) {
       return yield lift(new callbackFunc(args, [], this.environment).call());
     }
@@ -86,7 +104,9 @@ class Parse extends JsonMethodBuilder {
     try {
       parsed = JSON.parse(jsonString);
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`JSON Parse Error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`JSON Parse Error: ${error.message}`),
+      );
     }
 
     if (reviver === undefined) {
@@ -126,11 +146,15 @@ class Stringify extends JsonMethodBuilder {
     const [value, replacer, space] = this.args;
 
     const replacerFn =
-      replacer !== undefined && replacer !== null && isTypeArgs(replacer) === "function"
+      replacer !== undefined &&
+      replacer !== null &&
+      isTypeArgs(replacer) === "function"
         ? replacer
         : undefined;
     const replacerList =
-      replacer !== undefined && replacer !== null && isTypeArgs(replacer) === "array"
+      replacer !== undefined &&
+      replacer !== null &&
+      isTypeArgs(replacer) === "array"
         ? replacer
         : undefined;
 
@@ -143,7 +167,11 @@ class Stringify extends JsonMethodBuilder {
       let current = holder[key];
 
       if (replacerFn !== undefined) {
-        current = yield self.executeCallback(replacerFn, [key, current, holder]);
+        current = yield self.executeCallback(replacerFn, [
+          key,
+          current,
+          holder,
+        ]);
       }
 
       if (isTypeArgs(current) === "function") {
@@ -196,7 +224,9 @@ class Stringify extends JsonMethodBuilder {
         space !== undefined && space !== null ? space : undefined,
       );
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`JSON Stringify Error: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`JSON Stringify Error: ${error.message}`),
+      );
     }
   }
 }

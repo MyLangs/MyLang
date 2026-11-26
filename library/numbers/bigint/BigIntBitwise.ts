@@ -65,7 +65,9 @@ class PopCount extends BigIntMethodBuilder {
     const bigValue = this.validateBigInt(value, "value");
 
     if (bigValue < 0n) {
-      throw this.throwErrorFormatters(new Error("popcount requires non-negative value"));
+      throw this.throwErrorFormatters(
+        new Error("popcount requires non-negative value"),
+      );
     }
 
     let count = 0n;
@@ -107,7 +109,9 @@ class TestBit extends BigIntMethodBuilder {
     const pos = this.validateNumber(position, "position");
 
     if (pos < 0) {
-      throw this.throwErrorFormatters(new Error("bit position must be non-negative"));
+      throw this.throwErrorFormatters(
+        new Error("bit position must be non-negative"),
+      );
     }
 
     return (bigValue >> BigInt(pos)) & 1n;
@@ -121,7 +125,9 @@ class SetBit extends BigIntMethodBuilder {
     const pos = this.validateNumber(position, "position");
 
     if (pos < 0) {
-      throw this.throwErrorFormatters(new Error("bit position must be non-negative"));
+      throw this.throwErrorFormatters(
+        new Error("bit position must be non-negative"),
+      );
     }
 
     return bigValue | (1n << BigInt(pos));
@@ -135,7 +141,9 @@ class ClearBit extends BigIntMethodBuilder {
     const pos = this.validateNumber(position, "position");
 
     if (pos < 0) {
-      throw this.throwErrorFormatters(new Error("bit position must be non-negative"));
+      throw this.throwErrorFormatters(
+        new Error("bit position must be non-negative"),
+      );
     }
 
     return bigValue & ~(1n << BigInt(pos));
@@ -149,7 +157,9 @@ class FlipBit extends BigIntMethodBuilder {
     const pos = this.validateNumber(position, "position");
 
     if (pos < 0) {
-      throw this.throwErrorFormatters(new Error("bit position must be non-negative"));
+      throw this.throwErrorFormatters(
+        new Error("bit position must be non-negative"),
+      );
     }
 
     return bigValue ^ (1n << BigInt(pos));
@@ -193,7 +203,9 @@ class TrailingZeros extends BigIntMethodBuilder {
     const bigValue = this.validateBigInt(value, "value");
 
     if (bigValue === 0n) {
-      throw this.throwErrorFormatters(new Error("trailing zeros undefined for zero"));
+      throw this.throwErrorFormatters(
+        new Error("trailing zeros undefined for zero"),
+      );
     }
 
     let count = 0;
@@ -219,10 +231,16 @@ class LeadingZeros extends BigIntMethodBuilder {
     }
 
     if (bigValue < 0n) {
-      throw this.throwErrorFormatters(new Error("leading zeros requires non-negative value"));
+      throw this.throwErrorFormatters(
+        new Error("leading zeros requires non-negative value"),
+      );
     }
 
-    const actualBitLength = new BitLength([bigValue], [], this.environment).call();
+    const actualBitLength = new BitLength(
+      [bigValue],
+      [],
+      this.environment,
+    ).call();
 
     if (actualBitLength > bitWidth) {
       return 0;

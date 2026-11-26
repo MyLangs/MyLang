@@ -31,7 +31,11 @@ class Alloc extends BytesMethodBuilder {
 
     this.checkAllocation(size);
 
-    return new Bytes([Buffer.alloc(size, fill, encoding)], [], this.environment).call();
+    return new Bytes(
+      [Buffer.alloc(size, fill, encoding)],
+      [],
+      this.environment,
+    ).call();
   }
 }
 
@@ -53,7 +57,11 @@ class AllocUnsafeSlow extends BytesMethodBuilder {
 
     this.checkAllocation(size);
 
-    return new Bytes([Buffer.allocUnsafeSlow(size)], [], this.environment).call();
+    return new Bytes(
+      [Buffer.allocUnsafeSlow(size)],
+      [],
+      this.environment,
+    ).call();
   }
 }
 
@@ -97,10 +105,13 @@ class Concat extends BytesMethodBuilder {
     const [bytes, totalLength] = this.args;
 
     if (!Array.isArray(bytes)) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsFirstTypeError, {
-        expectType: "array",
-        received: isTypeArgs(bytes),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsFirstTypeError,
+        {
+          expectType: "array",
+          received: isTypeArgs(bytes),
+        },
+      );
     }
 
     if (totalLength) {

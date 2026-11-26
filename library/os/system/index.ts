@@ -1,6 +1,9 @@
 import nodeProcess from "node:process";
 import packageMyLang from "../../../package.json";
-import { FunctionBuilder, FunctionBuilderCodeError } from "../../FunctionBuilder";
+import {
+  FunctionBuilder,
+  FunctionBuilderCodeError,
+} from "../../FunctionBuilder";
 import { Environment } from "../../../src/Environment";
 import { type StmtType } from "../../../src/ast/StmtType";
 import { isTypeArgs } from "../../utils/utils";
@@ -19,41 +22,53 @@ abstract class ProcessMethodBuilder extends FunctionBuilder {
 
   protected validateString(str: any, argName: string = "string"): void {
     if (typeof str !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string",
-        received: typeof str,
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string",
+          received: typeof str,
+        },
+      );
     }
   }
 
   protected validateNumber(num: any, argName: string = "number"): void {
     if (isTypeArgs(num) !== "int" && isTypeArgs(num) !== "float") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "number",
-        received: isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "number",
+          received: isTypeArgs(num),
+        },
+      );
     }
   }
 
   protected validateArray(arr: any, argName: string = "array"): void {
     if (isTypeArgs(arr) !== "array") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "array",
-        received: isTypeArgs(arr),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "array",
+          received: isTypeArgs(arr),
+        },
+      );
     }
   }
 
   protected validateObject(obj: any, argName: string = "object"): void {
     if (isTypeArgs(obj) !== "object") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "object",
-        received: isTypeArgs(obj),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "object",
+          received: isTypeArgs(obj),
+        },
+      );
     }
   }
 
@@ -102,7 +117,9 @@ class ChangeCwd extends ProcessMethodBuilder {
       nodeProcess.chdir(directory);
       return true;
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Failed to change directory: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Failed to change directory: ${error.message}`),
+      );
     }
   }
 }
@@ -120,7 +137,9 @@ class KillProcess extends ProcessMethodBuilder {
       nodeProcess.kill(pid, killSignal);
       return true;
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Failed to kill process: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Failed to kill process: ${error.message}`),
+      );
     }
   }
 }
@@ -186,14 +205,18 @@ class SetUid extends ProcessMethodBuilder {
     this.validateNumber(id, "id");
 
     if (!nodeProcess.setuid) {
-      throw this.throwErrorFormatters(new Error("setuid is not supported on this platform"));
+      throw this.throwErrorFormatters(
+        new Error("setuid is not supported on this platform"),
+      );
     }
 
     try {
       nodeProcess.setuid(id);
       return true;
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Failed to set uid: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Failed to set uid: ${error.message}`),
+      );
     }
   }
 }
@@ -205,14 +228,18 @@ class SetGid extends ProcessMethodBuilder {
     this.validateNumber(id, "id");
 
     if (!nodeProcess.setgid) {
-      throw this.throwErrorFormatters(new Error("setgid is not supported on this platform"));
+      throw this.throwErrorFormatters(
+        new Error("setgid is not supported on this platform"),
+      );
     }
 
     try {
       nodeProcess.setgid(id);
       return true;
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Failed to set gid: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Failed to set gid: ${error.message}`),
+      );
     }
   }
 }
@@ -234,14 +261,18 @@ class SetGroups extends ProcessMethodBuilder {
     this.validateArray(groups, "groups");
 
     if (!nodeProcess.setgroups) {
-      throw this.throwErrorFormatters(new Error("setgroups is not supported on this platform"));
+      throw this.throwErrorFormatters(
+        new Error("setgroups is not supported on this platform"),
+      );
     }
 
     try {
       nodeProcess.setgroups(groups);
       return true;
     } catch (error: any) {
-      throw this.throwErrorFormatters(new Error(`Failed to set groups: ${error.message}`));
+      throw this.throwErrorFormatters(
+        new Error(`Failed to set groups: ${error.message}`),
+      );
     }
   }
 }

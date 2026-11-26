@@ -7,7 +7,9 @@ class ToString extends BigIntMethodBuilder {
     const radix = base !== undefined ? this.validateNumber(base, "base") : 10;
 
     if (radix < 2 || radix > 36) {
-      throw this.throwErrorFormatters(new Error("base must be between 2 and 36"));
+      throw this.throwErrorFormatters(
+        new Error("base must be between 2 and 36"),
+      );
     }
 
     return bigValue.toString(radix);
@@ -19,13 +21,17 @@ class FromString extends BigIntMethodBuilder {
     const [str, base] = this.args;
 
     if (typeof str !== "string") {
-      throw this.throwErrorFormatters(new Error("first argument must be a string"));
+      throw this.throwErrorFormatters(
+        new Error("first argument must be a string"),
+      );
     }
 
     const radix = base !== undefined ? this.validateNumber(base, "base") : 10;
 
     if (radix < 2 || radix > 36) {
-      throw this.throwErrorFormatters(new Error("base must be between 2 and 36"));
+      throw this.throwErrorFormatters(
+        new Error("base must be between 2 and 36"),
+      );
     }
 
     try {
@@ -104,15 +110,21 @@ class ToBytes extends BigIntMethodBuilder {
     const bigValue = this.validateBigInt(value, "value");
 
     if (bigValue < 0n) {
-      throw this.throwErrorFormatters(new Error("toBytes requires non-negative value"));
+      throw this.throwErrorFormatters(
+        new Error("toBytes requires non-negative value"),
+      );
     }
 
     const length =
-      byteLength !== undefined ? this.validateNumber(byteLength, "byteLength") : undefined;
+      byteLength !== undefined
+        ? this.validateNumber(byteLength, "byteLength")
+        : undefined;
     const order = byteOrder || "big";
 
     if (order !== "big" && order !== "little") {
-      throw this.throwErrorFormatters(new Error("byteOrder must be 'big' or 'little'"));
+      throw this.throwErrorFormatters(
+        new Error("byteOrder must be 'big' or 'little'"),
+      );
     }
 
     let temp = bigValue;
@@ -130,7 +142,9 @@ class ToBytes extends BigIntMethodBuilder {
     const actualLength = length !== undefined ? length : minBytes;
 
     if (length !== undefined && actualLength < minBytes) {
-      throw this.throwErrorFormatters(new Error("value too large for specified byte length"));
+      throw this.throwErrorFormatters(
+        new Error("value too large for specified byte length"),
+      );
     }
 
     const bytes = new Array(actualLength).fill(0);
@@ -159,7 +173,9 @@ class FromBytes extends BigIntMethodBuilder {
     const order = byteOrder || "big";
 
     if (order !== "big" && order !== "little") {
-      throw this.throwErrorFormatters(new Error("byteOrder must be 'big' or 'little'"));
+      throw this.throwErrorFormatters(
+        new Error("byteOrder must be 'big' or 'little'"),
+      );
     }
 
     let result = 0n;
@@ -168,7 +184,9 @@ class FromBytes extends BigIntMethodBuilder {
       for (const byte of byteArray) {
         const b = this.validateNumber(byte, "byte");
         if (b < 0 || b > 255) {
-          throw this.throwErrorFormatters(new Error("byte values must be 0-255"));
+          throw this.throwErrorFormatters(
+            new Error("byte values must be 0-255"),
+          );
         }
         result = (result << 8n) | BigInt(b);
       }
@@ -176,7 +194,9 @@ class FromBytes extends BigIntMethodBuilder {
       for (let i = byteArray.length - 1; i >= 0; i--) {
         const b = this.validateNumber(byteArray[i], "byte");
         if (b < 0 || b > 255) {
-          throw this.throwErrorFormatters(new Error("byte values must be 0-255"));
+          throw this.throwErrorFormatters(
+            new Error("byte values must be 0-255"),
+          );
         }
         result = (result << 8n) | BigInt(b);
       }
@@ -336,7 +356,9 @@ class Clamp extends BigIntMethodBuilder {
     const bigMax = this.validateBigInt(max, "max");
 
     if (bigMin > bigMax) {
-      throw this.throwErrorFormatters(new Error("min cannot be greater than max"));
+      throw this.throwErrorFormatters(
+        new Error("min cannot be greater than max"),
+      );
     }
 
     if (bigValue < bigMin) return bigMin;
@@ -351,7 +373,12 @@ class Format extends BigIntMethodBuilder {
     const bigValue = this.validateBigInt(value, "value");
     const opts = options || {};
 
-    const { groupSeparator = ",", groupSize = 3, prefix = "", suffix = "" } = opts;
+    const {
+      groupSeparator = ",",
+      groupSize = 3,
+      prefix = "",
+      suffix = "",
+    } = opts;
 
     let str = bigValue.toString();
     let isNegative = false;

@@ -145,7 +145,11 @@ class ReadFile extends FSMethodBuilder {
 
     this.readPath(filePath);
 
-    const [actualOptions, actualCallback] = splitOptional(options, callback, {});
+    const [actualOptions, actualCallback] = splitOptional(
+      options,
+      callback,
+      {},
+    );
 
     if (this.isCallback(actualCallback)) {
       fs.readFile(filePath, actualOptions, (err, data) => {
@@ -159,7 +163,9 @@ class ReadFile extends FSMethodBuilder {
     }
 
     try {
-      return this.toBytes(yield hostAwait(fsp.readFile(filePath, actualOptions)));
+      return this.toBytes(
+        yield hostAwait(fsp.readFile(filePath, actualOptions)),
+      );
     } catch (error: any) {
       throw this.throwErrorFormatters(error);
     }
@@ -174,7 +180,11 @@ class WriteFile extends FSMethodBuilder {
     this.validateBuffer(data);
 
     const payload = this.processBuffer(data);
-    const [actualOptions, actualCallback] = splitOptional(options, callback, {});
+    const [actualOptions, actualCallback] = splitOptional(
+      options,
+      callback,
+      {},
+    );
 
     if (this.isCallback(actualCallback)) {
       fs.writeFile(filePath, payload, actualOptions, (err) => {
@@ -202,7 +212,11 @@ class AppendFile extends FSMethodBuilder {
     this.validateBuffer(data);
 
     const payload = this.processBuffer(data);
-    const [actualOptions, actualCallback] = splitOptional(options, callback, {});
+    const [actualOptions, actualCallback] = splitOptional(
+      options,
+      callback,
+      {},
+    );
 
     if (this.isCallback(actualCallback)) {
       fs.appendFile(filePath, payload, actualOptions, (err) => {
@@ -230,7 +244,11 @@ class ReadDir extends FSMethodBuilder {
 
     this.readPath(dirPath);
 
-    const [actualOptions, actualCallback] = splitOptional(options, callback, {});
+    const [actualOptions, actualCallback] = splitOptional(
+      options,
+      callback,
+      {},
+    );
 
     if (this.isCallback(actualCallback)) {
       fs.readdir(dirPath, actualOptions, (err, files) => {
@@ -254,11 +272,18 @@ class MakeDir extends FSMethodBuilder {
 
     this.writePath(dirPath);
 
-    const [actualOptions, actualCallback] = splitOptional(options, callback, {});
+    const [actualOptions, actualCallback] = splitOptional(
+      options,
+      callback,
+      {},
+    );
 
     if (this.isCallback(actualCallback)) {
       fs.mkdir(dirPath, actualOptions, (err, created) => {
-        this.fireCallback(actualCallback, err ? [err] : [null, created ?? null]);
+        this.fireCallback(
+          actualCallback,
+          err ? [err] : [null, created ?? null],
+        );
       });
 
       return null;
@@ -280,7 +305,11 @@ class RemoveDir extends FSMethodBuilder {
 
     this.writePath(dirPath);
 
-    const [actualOptions, actualCallback] = splitOptional(options, callback, {});
+    const [actualOptions, actualCallback] = splitOptional(
+      options,
+      callback,
+      {},
+    );
 
     if (this.isCallback(actualCallback)) {
       fs.rm(dirPath, actualOptions, (err) => {
@@ -308,7 +337,11 @@ class Stat extends FSMethodBuilder {
 
     this.readPath(filePath);
 
-    const [actualOptions, actualCallback] = splitOptional(options, callback, {});
+    const [actualOptions, actualCallback] = splitOptional(
+      options,
+      callback,
+      {},
+    );
 
     if (this.isCallback(actualCallback)) {
       fs.stat(filePath, actualOptions, (err, stats) => {
@@ -342,7 +375,11 @@ class LStat extends FSMethodBuilder {
 
     this.readPath(filePath);
 
-    const [actualOptions, actualCallback] = splitOptional(options, callback, {});
+    const [actualOptions, actualCallback] = splitOptional(
+      options,
+      callback,
+      {},
+    );
 
     if (this.isCallback(actualCallback)) {
       fs.lstat(filePath, actualOptions, (err, stats) => {
@@ -558,7 +595,11 @@ class ReadLink extends FSMethodBuilder {
 
     this.readPath(linkPath);
 
-    const [actualOptions, actualCallback] = splitOptional(options, callback, {});
+    const [actualOptions, actualCallback] = splitOptional(
+      options,
+      callback,
+      {},
+    );
 
     if (this.isCallback(actualCallback)) {
       fs.readlink(linkPath, actualOptions, (err, target) => {
@@ -582,7 +623,11 @@ class RealPath extends FSMethodBuilder {
 
     this.readPath(filePath);
 
-    const [actualOptions, actualCallback] = splitOptional(options, callback, {});
+    const [actualOptions, actualCallback] = splitOptional(
+      options,
+      callback,
+      {},
+    );
 
     if (this.isCallback(actualCallback)) {
       fs.realpath(filePath, actualOptions, (err, resolved) => {
@@ -658,7 +703,11 @@ class FSWatcher extends FSMethodBuilder {
 
     this.readPath(filename, "filename");
 
-    const [actualOptions, actualListener] = splitOptional(options, listener, {});
+    const [actualOptions, actualListener] = splitOptional(
+      options,
+      listener,
+      {},
+    );
 
     let watcher: fs.FSWatcher;
 
@@ -910,7 +959,11 @@ class FStat extends FSMethodBuilder {
 
     this.assertNumber(fd, "fd");
 
-    const [actualOptions, actualCallback] = splitOptional(options, callback, {});
+    const [actualOptions, actualCallback] = splitOptional(
+      options,
+      callback,
+      {},
+    );
 
     if (this.isCallback(actualCallback)) {
       fs.fstat(fd, actualOptions, (err, stats) => {
@@ -1073,9 +1126,7 @@ class FSUtils extends FSMethodBuilder {
           this.writePath(dest, "dest");
 
           try {
-            yield hostAwait(
-              fsp.cp(src, dest, { recursive: true, ...options }),
-            );
+            yield hostAwait(fsp.cp(src, dest, { recursive: true, ...options }));
 
             return null;
           } catch (error: any) {

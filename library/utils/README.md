@@ -10,9 +10,9 @@ import "core:utils";
 
 **Every method returns immediately.**
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `utils.typeOf(value)` | — | the language's own type name for a value |
+| Method                | Suspends | Description                              |
+| --------------------- | -------- | ---------------------------------------- |
+| `utils.typeOf(value)` | —        | the language's own type name for a value |
 
 ## `typeOf`
 

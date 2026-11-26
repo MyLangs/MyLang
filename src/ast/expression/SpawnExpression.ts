@@ -28,13 +28,15 @@ class SpawnExpression extends StmtType {
   }
 
   *evaluate(score: Environment): Gen<any> {
-    if (!(
-      this.expression instanceof FunctionCall ||
-      this.expression instanceof CallExpression ||
-      this.expression instanceof BlockStatement ||
-      super.isNodeFunction(this.expression) ||
-      super.isBuildModuleFunction(this.expression)
-    )) {
+    if (
+      !(
+        this.expression instanceof FunctionCall ||
+        this.expression instanceof CallExpression ||
+        this.expression instanceof BlockStatement ||
+        super.isNodeFunction(this.expression) ||
+        super.isBuildModuleFunction(this.expression)
+      )
+    ) {
       throw new SpawnQueueError(SpawnQueueCodeError.NotCalledSpawn, {
         files: score.get("import").paths,
       });

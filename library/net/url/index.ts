@@ -1,4 +1,7 @@
-import { FunctionBuilder, FunctionBuilderCodeError } from "../../FunctionBuilder";
+import {
+  FunctionBuilder,
+  FunctionBuilderCodeError,
+} from "../../FunctionBuilder";
 import { Environment } from "../../../src/Environment";
 import { type StmtType } from "../../../src/ast/StmtType";
 import { isTypeArgs } from "../../utils/utils";
@@ -18,41 +21,53 @@ abstract class UrlMethodBuilder extends FunctionBuilder {
 
   protected validateUrl(url: any, argName: string = "url"): void {
     if (typeof url !== "string" && !(url instanceof globalThis.URL)) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string or URL",
-        received: isTypeArgs(url),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string or URL",
+          received: isTypeArgs(url),
+        },
+      );
     }
   }
 
   protected validateString(str: any, argName: string): void {
     if (typeof str !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     }
   }
 
   protected validateFunction(func: any, argName: string = "callback"): void {
     if (isTypeArgs(func) !== "function") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "function",
-        received: isTypeArgs(func),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "function",
+          received: isTypeArgs(func),
+        },
+      );
     }
   }
 
   protected validateObject(obj: any, argName: string): void {
     if (typeof obj !== "object" || obj === null) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "object",
-        received: isTypeArgs(obj),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "object",
+          received: isTypeArgs(obj),
+        },
+      );
     }
   }
 
@@ -93,8 +108,11 @@ class URL extends UrlMethodBuilder {
         url = new globalThis.URL(input);
       }
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      throw this.throwErrorFormatters(new Error(`Invalid URL: ${errorMessage}`));
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      throw this.throwErrorFormatters(
+        new Error(`Invalid URL: ${errorMessage}`),
+      );
     }
 
     return {
@@ -202,7 +220,11 @@ class URL extends UrlMethodBuilder {
 
       searchParams: class extends UrlMethodBuilder {
         override call() {
-          return new URLSearchParams([url.searchParams], [], this.environment).call();
+          return new URLSearchParams(
+            [url.searchParams],
+            [],
+            this.environment,
+          ).call();
         }
       },
 
@@ -233,8 +255,11 @@ class URL extends UrlMethodBuilder {
             const resolved = new globalThis.URL(relative, url.href);
             return new URL([resolved.href], [], this.environment).call();
           } catch (error: unknown) {
-            const errorMessage = error instanceof Error ? error.message : String(error);
-            throw this.throwErrorFormatters(new Error(`Cannot resolve URL: ${errorMessage}`));
+            const errorMessage =
+              error instanceof Error ? error.message : String(error);
+            throw this.throwErrorFormatters(
+              new Error(`Cannot resolve URL: ${errorMessage}`),
+            );
           }
         }
       },
@@ -269,8 +294,11 @@ class URLSearchParams extends UrlMethodBuilder {
         params = new globalThis.URLSearchParams(init);
       }
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      throw this.throwErrorFormatters(new Error(`Invalid URLSearchParams: ${errorMessage}`));
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      throw this.throwErrorFormatters(
+        new Error(`Invalid URLSearchParams: ${errorMessage}`),
+      );
     }
 
     const self: any = {
@@ -450,10 +478,16 @@ class URLPattern extends UrlMethodBuilder {
       });
 
     try {
-      regex = new RegExp(`^${regexPattern}$`, (options as any).ignoreCase ? "i" : "");
+      regex = new RegExp(
+        `^${regexPattern}$`,
+        (options as any).ignoreCase ? "i" : "",
+      );
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      throw this.throwErrorFormatters(new Error(`Invalid pattern: ${errorMessage}`));
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      throw this.throwErrorFormatters(
+        new Error(`Invalid pattern: ${errorMessage}`),
+      );
     }
 
     return {
@@ -555,8 +589,11 @@ class Resolve extends UrlMethodBuilder {
       const resolved = new globalThis.URL(to, from);
       return resolved.href;
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      throw this.throwErrorFormatters(new Error(`Cannot resolve URLs: ${errorMessage}`));
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      throw this.throwErrorFormatters(
+        new Error(`Cannot resolve URLs: ${errorMessage}`),
+      );
     }
   }
 }
@@ -609,7 +646,9 @@ class FileURLToPath extends UrlMethodBuilder {
     } else if (url instanceof globalThis.URL) {
       urlObj = url;
     } else {
-      throw this.throwErrorFormatters(new Error("URL must be a string or URL object"));
+      throw this.throwErrorFormatters(
+        new Error("URL must be a string or URL object"),
+      );
     }
 
     if (urlObj.protocol !== "file:") {
@@ -637,8 +676,11 @@ class DecodeURIComponent extends UrlMethodBuilder {
     try {
       return decodeURIComponent(str);
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      throw this.throwErrorFormatters(new Error(`Cannot decode URI component: ${errorMessage}`));
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      throw this.throwErrorFormatters(
+        new Error(`Cannot decode URI component: ${errorMessage}`),
+      );
     }
   }
 }
@@ -660,8 +702,11 @@ class DecodeURI extends UrlMethodBuilder {
     try {
       return decodeURI(str);
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      throw this.throwErrorFormatters(new Error(`Cannot decode URI: ${errorMessage}`));
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
+      throw this.throwErrorFormatters(
+        new Error(`Cannot decode URI: ${errorMessage}`),
+      );
     }
   }
 }

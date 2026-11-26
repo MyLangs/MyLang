@@ -71,7 +71,12 @@ abstract class ArchiveMethodBuilder extends FunctionBuilder {
       return {
         name: normalized,
         data,
-        mode: typeof raw["mode"] === "number" ? raw["mode"] : directory ? 0o755 : 0o644,
+        mode:
+          typeof raw["mode"] === "number"
+            ? raw["mode"]
+            : directory
+              ? 0o755
+              : 0o644,
         mtime: raw["mtime"] instanceof Date ? raw["mtime"] : new Date(),
         directory,
       };
@@ -134,7 +139,11 @@ function tarChecksum(header: Buffer): number {
 }
 
 /** One ustar header block. `typeFlag` overrides the entry's own kind (for PAX records). */
-function tarHeader(entry: Entry, typeFlag?: string, nameOverride?: string): Buffer {
+function tarHeader(
+  entry: Entry,
+  typeFlag?: string,
+  nameOverride?: string,
+): Buffer {
   const header = Buffer.alloc(TAR_BLOCK);
   const name =
     nameOverride ??
@@ -148,7 +157,12 @@ function tarHeader(entry: Entry, typeFlag?: string, nameOverride?: string): Buff
   header.write(octal(0, 8), 108, 8, "utf8");
   header.write(octal(0, 8), 116, 8, "utf8");
   header.write(octal(entry.data.length, 12), 124, 12, "utf8");
-  header.write(octal(Math.floor(entry.mtime.getTime() / 1000), 12), 136, 12, "utf8");
+  header.write(
+    octal(Math.floor(entry.mtime.getTime() / 1000), 12),
+    136,
+    12,
+    "utf8",
+  );
   header.write("        ", 148, 8, "utf8");
   header.write(typeFlag ?? (entry.directory ? "5" : "0"), 156, 1, "utf8");
   header.write("ustar\0", 257, 6, "utf8");
@@ -176,7 +190,10 @@ function paxRecord(entry: Entry, name: string): Buffer[] {
   let length = Buffer.byteLength(suffix) + 1;
 
   // adding a digit to the length can change the length
-  while (Buffer.byteLength(String(length)) + Buffer.byteLength(suffix) !== length) {
+  while (
+    Buffer.byteLength(String(length)) + Buffer.byteLength(suffix) !==
+    length
+  ) {
     length = Buffer.byteLength(String(length)) + Buffer.byteLength(suffix);
   }
 
@@ -204,7 +221,12 @@ function truncateName(name: string): string {
   if (bytes.length <= 100) return name;
 
   // cut on a character boundary
-  return bytes.subarray(bytes.length - 99).toString("utf8").replace(/^[^/]*\//, "") || "long-name";
+  return (
+    bytes
+      .subarray(bytes.length - 99)
+      .toString("utf8")
+      .replace(/^[^/]*\//, "") || "long-name"
+  );
 }
 
 /** The last segment of a path, without importing `path` into the format code. */
@@ -227,9 +249,7 @@ function buildTar(entries: Entry[]): Buffer {
     if (Buffer.byteLength(fullName) > 100) {
       chunks.push(...paxRecord(entry, fullName));
 
-      chunks.push(
-        tarHeader(entry, undefined, truncateName(fullName)),
-      );
+      chunks.push(tarHeader(entry, undefined, truncateName(fullName)));
     } else {
       chunks.push(tarHeader(entry));
     }
@@ -250,7 +270,10 @@ function buildTar(entries: Entry[]): Buffer {
 }
 
 function readOctal(buffer: Buffer, offset: number, size: number): number {
-  const text = buffer.toString("utf8", offset, offset + size).replace(/\0.*$/, "").trim();
+  const text = buffer
+    .toString("utf8", offset, offset + size)
+    .replace(/\0.*$/, "")
+    .trim();
 
   if (text === "") return 0;
 
@@ -745,7 +768,10 @@ class Unzip extends ArchiveMethodBuilder {
     const entries: any[] = [];
 
     for (let i = 0; i < count; i++) {
-      if (offset + 46 > buffer.length || buffer.readUInt32LE(offset) !== ZIP_CENTRAL) {
+      if (
+        offset + 46 > buffer.length ||
+        buffer.readUInt32LE(offset) !== ZIP_CENTRAL
+      ) {
         throw this.throwErrorFormatters(
           new Error(`zip directory is damaged at entry ${i}`),
         );
@@ -762,7 +788,11 @@ class Unzip extends ArchiveMethodBuilder {
       const external = buffer.readUInt32LE(offset + 38);
       let localOffset = buffer.readUInt32LE(offset + 42);
 
-      const name = buffer.toString("utf8", offset + 46, offset + 46 + nameLength);
+      const name = buffer.toString(
+        "utf8",
+        offset + 46,
+        offset + 46 + nameLength,
+      );
 
       // a marker in any of these means the real value is in the zip64 extra field
       if (
@@ -840,12 +870,10 @@ class Unzip extends ArchiveMethodBuilder {
 /** `archive.format(data)` - "zip", "tar", "gzip" or "unknown". */
 function detectFormat(buffer: Buffer): string {
   if (buffer.length >= 4 && buffer.readUInt32LE(0) === ZIP_LOCAL) return "zip";
-  if (buffer.length >= 2 && buffer[0] === 0x1f && buffer[1] === 0x8b) return "gzip";
+  if (buffer.length >= 2 && buffer[0] === 0x1f && buffer[1] === 0x8b)
+    return "gzip";
 
-  if (
-    buffer.length >= 263 &&
-    buffer.toString("utf8", 257, 262) === "ustar"
-  ) {
+  if (buffer.length >= 263 && buffer.toString("utf8", 257, 262) === "ustar") {
     return "tar";
   }
 
@@ -883,11 +911,16 @@ class ReadArchive extends ArchiveMethodBuilder {
       format = detectFormat(buffer);
 
       // a .tar.gz whose inner tar has no ustar magic is still a tar
-      if (format === "unknown" && buffer.length % TAR_BLOCK === 0) format = "tar";
+      if (format === "unknown" && buffer.length % TAR_BLOCK === 0)
+        format = "tar";
     }
 
     if (format === "zip") {
-      return yield new Unzip([this.toBytes(buffer)], [], this.environment).call();
+      return yield new Unzip(
+        [this.toBytes(buffer)],
+        [],
+        this.environment,
+      ).call();
     }
 
     if (format === "tar") {
@@ -914,11 +947,7 @@ class Extract extends ArchiveMethodBuilder {
     this.assertString(destination, "destination");
     this.checkPermission("write", destination);
 
-    const entries = yield new ReadArchive(
-      [data],
-      [],
-      this.environment,
-    ).call();
+    const entries = yield new ReadArchive([data], [], this.environment).call();
 
     const root = path.resolve(destination);
     const written: string[] = [];
@@ -981,11 +1010,7 @@ class Create extends ArchiveMethodBuilder {
       return new Tar([collected], [], this.environment).call();
     }
 
-    return yield new Zip(
-      [collected, options],
-      [],
-      this.environment,
-    ).call();
+    return yield new Zip([collected, options], [], this.environment).call();
   }
 
   private *collect(root: string, dir: string, out: any[]): Gen<void> {
@@ -1011,7 +1036,6 @@ class Create extends ArchiveMethodBuilder {
     }
   }
 }
-
 
 // ------------------------------------------------- reading and writing on disk
 
@@ -1188,24 +1212,30 @@ class ExtractFile extends ArchiveMethodBuilder {
     const endInTail = findEndRecord(tail);
 
     if (endInTail === -1) {
-      throw new Error("not a zip archive: the end-of-directory record is missing");
+      throw new Error(
+        "not a zip archive: the end-of-directory record is missing",
+      );
     }
 
-    const { count, offset: directoryStart } = readDirectoryInfo(tail, endInTail);
+    const { count, offset: directoryStart } = readDirectoryInfo(
+      tail,
+      endInTail,
+    );
     const directoryLength = Math.max(0, size - directoryStart);
 
     this.checkAllocation(directoryLength);
 
     const directory = Buffer.alloc(directoryLength);
 
-    yield hostAwait(
-      handle.read(directory, 0, directoryLength, directoryStart),
-    );
+    yield hostAwait(handle.read(directory, 0, directoryLength, directoryStart));
 
     let at = 0;
 
     for (let i = 0; i < count; i++) {
-      if (at + 46 > directory.length || directory.readUInt32LE(at) !== ZIP_CENTRAL) {
+      if (
+        at + 46 > directory.length ||
+        directory.readUInt32LE(at) !== ZIP_CENTRAL
+      ) {
         throw new Error(`zip directory is damaged at entry ${i}`);
       }
 
@@ -1277,7 +1307,9 @@ class ExtractFile extends ArchiveMethodBuilder {
           zlib.inflateRaw(stored, done as any);
         });
       } else {
-        throw new Error(`zip entry "${name}" uses unsupported method ${method}`);
+        throw new Error(
+          `zip entry "${name}" uses unsupported method ${method}`,
+        );
       }
 
       yield this.writeEntry(root, name, content, false, written);
@@ -1311,7 +1343,8 @@ class CreateFile extends ArchiveMethodBuilder {
     }
 
     const root = path.resolve(source);
-    const listed: Array<{ name: string; full: string; directory: boolean }> = [];
+    const listed: Array<{ name: string; full: string; directory: boolean }> =
+      [];
 
     yield this.list(root, root, listed);
 
@@ -1447,7 +1480,10 @@ class CreateFile extends ArchiveMethodBuilder {
           yield this.put(out, block);
         }
 
-        yield this.put(out, tarHeader(entry, undefined, truncateName(item.name)));
+        yield this.put(
+          out,
+          tarHeader(entry, undefined, truncateName(item.name)),
+        );
       } else {
         yield this.put(out, tarHeader(entry));
       }

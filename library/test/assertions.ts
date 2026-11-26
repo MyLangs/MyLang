@@ -46,7 +46,11 @@ class Fail extends AssertBuilder {
   override call() {
     const [message] = this.args;
 
-    return fail(message === undefined || message === null ? "explicit failure" : String(message));
+    return fail(
+      message === undefined || message === null
+        ? "explicit failure"
+        : String(message),
+    );
   }
 }
 
@@ -55,7 +59,12 @@ class Ok extends AssertBuilder {
     const [value, message] = this.args;
 
     if (!value) {
-      fail(withMessage(`expected a truthy value, received ${show(value)}`, message));
+      fail(
+        withMessage(
+          `expected a truthy value, received ${show(value)}`,
+          message,
+        ),
+      );
     }
 
     return null;
@@ -67,7 +76,9 @@ class NotOk extends AssertBuilder {
     const [value, message] = this.args;
 
     if (value) {
-      fail(withMessage(`expected a falsy value, received ${show(value)}`, message));
+      fail(
+        withMessage(`expected a falsy value, received ${show(value)}`, message),
+      );
     }
 
     return null;
@@ -144,7 +155,9 @@ class NotEqual extends AssertBuilder {
     const [actual, expected, message] = this.args;
 
     if (deepEq(actual, expected)) {
-      fail(withMessage(`expected value to differ from ${show(expected)}`, message));
+      fail(
+        withMessage(`expected value to differ from ${show(expected)}`, message),
+      );
     }
 
     return null;
@@ -202,7 +215,12 @@ class Greater extends AssertBuilder {
     const [actual, bound, message] = this.args;
 
     if (!(actual > bound)) {
-      fail(withMessage(`${show(actual)} is not greater than ${show(bound)}`, message));
+      fail(
+        withMessage(
+          `${show(actual)} is not greater than ${show(bound)}`,
+          message,
+        ),
+      );
     }
 
     return null;
@@ -226,7 +244,9 @@ class Less extends AssertBuilder {
     const [actual, bound, message] = this.args;
 
     if (!(actual < bound)) {
-      fail(withMessage(`${show(actual)} is not less than ${show(bound)}`, message));
+      fail(
+        withMessage(`${show(actual)} is not less than ${show(bound)}`, message),
+      );
     }
 
     return null;
@@ -249,7 +269,8 @@ class LessOrEqual extends AssertBuilder {
 function lengthOf(value: any): number {
   if (typeof value === "string" || Array.isArray(value)) return value.length;
 
-  if (value !== null && typeof value === "object") return Object.keys(value).length;
+  if (value !== null && typeof value === "object")
+    return Object.keys(value).length;
 
   return 0;
 }
@@ -278,11 +299,18 @@ class Includes extends AssertBuilder {
     const result = contains(container, item);
 
     if (result === null) {
-      fail(`includes: unsupported container type ${show(isTypeArgs(container))}`);
+      fail(
+        `includes: unsupported container type ${show(isTypeArgs(container))}`,
+      );
     }
 
     if (!result) {
-      fail(withMessage(`${show(container)} does not include ${show(item)}`, message));
+      fail(
+        withMessage(
+          `${show(container)} does not include ${show(item)}`,
+          message,
+        ),
+      );
     }
 
     return null;
@@ -295,12 +323,17 @@ class NotIncludes extends AssertBuilder {
     const result = contains(container, item);
 
     if (result === null) {
-      fail(`notIncludes: unsupported container type ${show(isTypeArgs(container))}`);
+      fail(
+        `notIncludes: unsupported container type ${show(isTypeArgs(container))}`,
+      );
     }
 
     if (result) {
       fail(
-        withMessage(`${show(container)} unexpectedly includes ${show(item)}`, message),
+        withMessage(
+          `${show(container)} unexpectedly includes ${show(item)}`,
+          message,
+        ),
       );
     }
 
@@ -352,7 +385,12 @@ class DoesNotThrow extends AssertBuilder {
     try {
       yield this.executeCallback(fn, []);
     } catch (error) {
-      fail(withMessage(`expected no error, but threw: ${errorText(error)}`, message));
+      fail(
+        withMessage(
+          `expected no error, but threw: ${errorText(error)}`,
+          message,
+        ),
+      );
     }
 
     return null;

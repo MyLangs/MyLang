@@ -1,4 +1,7 @@
-import { FunctionBuilder, FunctionBuilderCodeError } from "../../FunctionBuilder";
+import {
+  FunctionBuilder,
+  FunctionBuilderCodeError,
+} from "../../FunctionBuilder";
 import { Environment } from "../../../src/Environment";
 import { type StmtType } from "../../../src/ast/StmtType";
 import { isTypeArgs } from "../../utils/utils";
@@ -28,19 +31,25 @@ abstract class BigIntMethodBuilder extends FunctionBuilder {
       try {
         return BigInt(value);
       } catch {
-        throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-          propsName: argName,
-          expectType: "bigint/number/string",
-          received: isTypeArgs(value),
-        });
+        throw this.throwErrorFormatters(
+          FunctionBuilderCodeError.ArgumentsTypeError,
+          {
+            propsName: argName,
+            expectType: "bigint/number/string",
+            received: isTypeArgs(value),
+          },
+        );
       }
     }
 
-    throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-      propsName: argName,
-      expectType: "bigint/number/string",
-      received: isTypeArgs(value),
-    });
+    throw this.throwErrorFormatters(
+      FunctionBuilderCodeError.ArgumentsTypeError,
+      {
+        propsName: argName,
+        expectType: "bigint/number/string",
+        received: isTypeArgs(value),
+      },
+    );
   }
 
   protected validateNumber(value: any, argName: string = "value"): number {
@@ -58,20 +67,26 @@ abstract class BigIntMethodBuilder extends FunctionBuilder {
       );
     }
 
-    throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-      propsName: argName,
-      expectType: "number",
-      received: isTypeArgs(value),
-    });
+    throw this.throwErrorFormatters(
+      FunctionBuilderCodeError.ArgumentsTypeError,
+      {
+        propsName: argName,
+        expectType: "number",
+        received: isTypeArgs(value),
+      },
+    );
   }
 
   protected validateArray(arr: any, argName: string = "array"): any[] {
     if (isTypeArgs(arr) !== "array") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "array",
-        received: isTypeArgs(arr),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "array",
+          received: isTypeArgs(arr),
+        },
+      );
     }
     return arr;
   }
@@ -83,9 +98,14 @@ abstract class BigIntMethodBuilder extends FunctionBuilder {
     return value;
   }
 
-  protected validateNonNegative(value: bigint, argName: string = "value"): bigint {
+  protected validateNonNegative(
+    value: bigint,
+    argName: string = "value",
+  ): bigint {
     if (value < 0n) {
-      throw this.throwErrorFormatters(new Error(`${argName} must be non-negative`));
+      throw this.throwErrorFormatters(
+        new Error(`${argName} must be non-negative`),
+      );
     }
     return value;
   }
@@ -184,7 +204,9 @@ class Sign extends BigIntMethodBuilder {
 class Max extends BigIntMethodBuilder {
   override call() {
     if (this.args.length === 0) {
-      throw this.throwErrorFormatters(new Error("max() expected at least 1 argument"));
+      throw this.throwErrorFormatters(
+        new Error("max() expected at least 1 argument"),
+      );
     }
 
     let max = this.validateBigInt(this.args[0], "args[0]");
@@ -203,7 +225,9 @@ class Max extends BigIntMethodBuilder {
 class Min extends BigIntMethodBuilder {
   override call() {
     if (this.args.length === 0) {
-      throw this.throwErrorFormatters(new Error("min() expected at least 1 argument"));
+      throw this.throwErrorFormatters(
+        new Error("min() expected at least 1 argument"),
+      );
     }
 
     let min = this.validateBigInt(this.args[0], "args[0]");

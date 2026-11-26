@@ -26,12 +26,12 @@ a `BinaryExpression` to add, and asks the `Environment` to store the result. Eac
 is a method call through a generator, with the arguments passed as objects.
 
 A bytecode VM turns that statement into a handful of array reads and an addition. The
-tree-walker does the same work, but it rediscovers the *shape* of the statement every time
+tree-walker does the same work, but it rediscovers the _shape_ of the statement every time
 it runs it. In a loop that runs a million times, it rediscovers it a million times.
 
 This is why the interpreter is in the range of tens of millions of simple operations per
 second rather than hundreds of millions, and no amount of tuning inside this design
-changes that. What tuning *can* do is remove work that is not the shape — and there was a
+changes that. What tuning _can_ do is remove work that is not the shape — and there was a
 surprising amount of it.
 
 ### Generators
@@ -59,18 +59,18 @@ makes the three properties above work. Removing it would mean giving them up.
 
 A million-iteration loop (`total += i`), profiled:
 
-| | Before | After |
-| --- | --- | --- |
-| `Trampoline.resume` | 27.9% | 34.2% |
-| garbage collector | **14.0%** | 9.4% |
-| `Environment.update` | **7.7%** | — |
-| `Scheduler.step` | 7.6% | 10.5% |
-| `BlockStatement.evaluate` | 7.2% | 8.1% |
-| `AssignmentExpression.evaluate` | 5.3% | 7.0% |
-| `Environment.getEnvironmentWithKey` | 4.5% | 5.0% |
-| `IntLiteral.evaluate` | 3.7% | — |
-| `RegExp: [eE]` | **1.0%** | — |
-| total | 1407 ms | 1031 ms |
+|                                     | Before    | After   |
+| ----------------------------------- | --------- | ------- |
+| `Trampoline.resume`                 | 27.9%     | 34.2%   |
+| garbage collector                   | **14.0%** | 9.4%    |
+| `Environment.update`                | **7.7%**  | —       |
+| `Scheduler.step`                    | 7.6%      | 10.5%   |
+| `BlockStatement.evaluate`           | 7.2%      | 8.1%    |
+| `AssignmentExpression.evaluate`     | 5.3%      | 7.0%    |
+| `Environment.getEnvironmentWithKey` | 4.5%      | 5.0%    |
+| `IntLiteral.evaluate`               | 3.7%      | —       |
+| `RegExp: [eE]`                      | **1.0%**  | —       |
+| total                               | 1407 ms   | 1031 ms |
 
 The percentages rise for functions that were not touched; what matters is the total. Three
 things in that first column should not have been there at all.
@@ -128,14 +128,14 @@ only when something is actually deferred.
 
 Best of three runs, same machine:
 
-| Program | Before | After | |
-| --- | --- | --- | --- |
-| 1,000,000 loop iterations with an addition | 1145 ms | **901 ms** | −21% |
-| 300,000 three-deep member reads (`o.a.b.c`) | 536 ms | **431 ms** | −20% |
-| 300,000 calls to a two-argument function | 850 ms | **673 ms** | −21% |
-| 300,000 constant expressions (`2 * 3 + 4 * 5 - 6 / 2`) | 665 ms | **463 ms** | −30% |
-| 300,000 writes to a variable five scopes up | 462 ms | 386 ms | −16% |
-| 300,000 writes to a local | 374 ms | 313 ms | −16% |
+| Program                                                | Before  | After      |      |
+| ------------------------------------------------------ | ------- | ---------- | ---- |
+| 1,000,000 loop iterations with an addition             | 1145 ms | **901 ms** | −21% |
+| 300,000 three-deep member reads (`o.a.b.c`)            | 536 ms  | **431 ms** | −20% |
+| 300,000 calls to a two-argument function               | 850 ms  | **673 ms** | −21% |
+| 300,000 constant expressions (`2 * 3 + 4 * 5 - 6 / 2`) | 665 ms  | **463 ms** | −30% |
+| 300,000 writes to a variable five scopes up            | 462 ms  | 386 ms     | −16% |
+| 300,000 writes to a local                              | 374 ms  | 313 ms     | −16% |
 
 All 1826 tests pass unchanged. None of these touched the architecture: they removed work
 that was being repeated for no reason.
@@ -171,7 +171,7 @@ the same work on every pass unless the object changed shape. A per-node cache ke
 value's shape would skip it.
 
 The care needed: this interpreter deliberately resolves members by hand so that interpreted
-code can never reach a JavaScript prototype (see *Native Member Access* in the main
+code can never reach a JavaScript prototype (see _Native Member Access_ in the main
 README). A cache sits exactly on that boundary, so it must be invalidated by anything that
 changes a value's members — and it must never turn a miss into a hit. Getting it wrong is a
 security bug, not a performance bug.

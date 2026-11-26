@@ -1,6 +1,9 @@
 import fs from "node:fs";
 import stream from "node:stream";
-import { FunctionBuilder, FunctionBuilderCodeError } from "../../FunctionBuilder";
+import {
+  FunctionBuilder,
+  FunctionBuilderCodeError,
+} from "../../FunctionBuilder";
 import { Environment } from "../../../src/Environment";
 import { type Gen, park } from "../../../src/runtime/coroutine";
 import { type StmtType } from "../../../src/ast/StmtType";
@@ -22,21 +25,27 @@ abstract class StreamMethodBuilder extends FunctionBuilder {
 
   protected validatePath(filePath: any, argName: string = "path"): void {
     if (typeof filePath !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string",
-        received: isTypeArgs(filePath),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string",
+          received: isTypeArgs(filePath),
+        },
+      );
     }
   }
 
   protected validateFunction(func: any, argName: string = "callback"): void {
     if (isTypeArgs(func) !== "function") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "function",
-        received: isTypeArgs(func),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "function",
+          received: isTypeArgs(func),
+        },
+      );
     }
   }
 
@@ -46,11 +55,14 @@ abstract class StreamMethodBuilder extends FunctionBuilder {
       typeof buffer !== "string" &&
       !isBinaryLike(buffer)
     ) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "buffer, bytes or string",
-        received: isTypeArgs(buffer),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "buffer, bytes or string",
+          received: isTypeArgs(buffer),
+        },
+      );
     }
   }
 
@@ -197,7 +209,9 @@ class ReadableStream extends StreamMethodBuilder {
 
           if (!stream || !target) {
             throw this.throwErrorFormatters(
-              new Error("pipe destination must be a writable or transform stream"),
+              new Error(
+                "pipe destination must be a writable or transform stream",
+              ),
             );
           }
 
@@ -461,7 +475,9 @@ class TransformStream extends StreamMethodBuilder {
 
           if (!target) {
             throw this.throwErrorFormatters(
-              new Error("pipe destination must be a writable or transform stream"),
+              new Error(
+                "pipe destination must be a writable or transform stream",
+              ),
             );
           }
 

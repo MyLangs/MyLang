@@ -23,7 +23,14 @@ describe("os: system information", func() {
 
   test("cpus lists at least one processor", func() {
     var cpus = os.cpus();
+
     assert.typeOf(cpus, "array");
+
+    if (os.platform() == "android" && length(cpus) == 0) {
+      skip("CPU information is unavailable on Android");
+      return;
+    }
+
     assert.greater(length(cpus), 0);
     assert.typeOf(cpus[0], "object");
   });
@@ -101,6 +108,7 @@ describe("os: process", func() {
 
     if (os.platform() == "win32") {
       skip("getuid and getgid are not supported on Windows");
+      return;
     } else {
       assert.typeOf(os.getuid(), "int");
       assert.typeOf(os.getgid(), "int");

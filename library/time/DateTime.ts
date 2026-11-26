@@ -3,7 +3,15 @@ import { Environment } from "../../src/Environment";
 
 class DateTime extends TimeMethodBuilder {
   override call() {
-    const [year, month, day, hour = 0, minute = 0, second = 0, millisecond = 0] = this.args;
+    const [
+      year,
+      month,
+      day,
+      hour = 0,
+      minute = 0,
+      second = 0,
+      millisecond = 0,
+    ] = this.args;
 
     let date: Date;
 
@@ -16,7 +24,15 @@ class DateTime extends TimeMethodBuilder {
     } else if (year?.[Environment.SymbolTime]) {
       date = year[Environment.SymbolTime];
     } else {
-      date = new Date(year, (month || 1) - 1, day || 1, hour, minute, second, millisecond);
+      date = new Date(
+        year,
+        (month || 1) - 1,
+        day || 1,
+        hour,
+        minute,
+        second,
+        millisecond,
+      );
     }
 
     if (isNaN(date.getTime())) {
@@ -218,11 +234,15 @@ class DateTime extends TimeMethodBuilder {
           const [formatStr = "YYYY-MM-DD HH:mm:ss"] = this.args;
           this.validateString(formatStr, "format");
 
-          const pad = (num: number, length = 2) => num.toString().padStart(length, "0");
+          const pad = (num: number, length = 2) =>
+            num.toString().padStart(length, "0");
 
           return formatStr
             .replace(/YYYY/g, date.getFullYear().toString())
-            .replace(/YY/g, (date.getFullYear() % 100).toString().padStart(2, "0"))
+            .replace(
+              /YY/g,
+              (date.getFullYear() % 100).toString().padStart(2, "0"),
+            )
             .replace(/MM/g, pad(date.getMonth() + 1))
             .replace(/M/g, (date.getMonth() + 1).toString())
             .replace(/DD/g, pad(date.getDate()))
@@ -325,7 +345,11 @@ class DateTime extends TimeMethodBuilder {
 
       clone: class extends TimeMethodBuilder {
         override call() {
-          return new DateTime([new Date(date.getTime())], [], this.environment).call();
+          return new DateTime(
+            [new Date(date.getTime())],
+            [],
+            this.environment,
+          ).call();
         }
       },
 

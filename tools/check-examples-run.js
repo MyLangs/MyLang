@@ -39,7 +39,11 @@ function* documents(dir) {
   }
 
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === "node_modules" || entry.name === "dist" || entry.name.startsWith(".")) {
+    if (
+      entry.name === "node_modules" ||
+      entry.name === "dist" ||
+      entry.name.startsWith(".")
+    ) {
       continue;
     }
 
@@ -57,11 +61,18 @@ function* documents(dir) {
  * document says for itself which of its examples stand alone.
  */
 function reasonToSkip(code, before) {
-  if (/\bworker\.(receive|post)\s*\(/.test(code) && !/workers\.(start|pool)/.test(code)) {
+  if (
+    /\bworker\.(receive|post)\s*\(/.test(code) &&
+    !/workers\.(start|pool)/.test(code)
+  ) {
     return "a worker file, which only runs inside a worker";
   }
 
-  if (/needs? (a real host|the outside world|such a server|a resolver)/i.test(before)) {
+  if (
+    /needs? (a real host|the outside world|such a server|a resolver)/i.test(
+      before,
+    )
+  ) {
     return "needs the outside world";
   }
 
@@ -69,7 +80,10 @@ function reasonToSkip(code, before) {
     return "needs the outside world";
   }
 
-  if (/interrupted|the timeout arrives|is cut off/i.test(before) || /time\.Sleep\(60000\)/.test(code)) {
+  if (
+    /interrupted|the timeout arrives|is cut off/i.test(before) ||
+    /time\.Sleep\(60000\)/.test(code)
+  ) {
     return "interrupted on purpose";
   }
 
@@ -93,7 +107,9 @@ function reasonToSkip(code, before) {
   }
 
   // leans on a file the prose established beside it
-  if (/import\s+["'][.][^"']*["']|workers\.(start|pool)\s*\(\s*["'][.]/.test(code)) {
+  if (
+    /import\s+["'][.][^"']*["']|workers\.(start|pool)\s*\(\s*["'][.]/.test(code)
+  ) {
     return "needs a file from the prose beside it";
   }
 
@@ -108,7 +124,9 @@ let skipped = 0;
 for (const file of [...documents(target)].sort()) {
   const text = fs.readFileSync(file, "utf8");
 
-  for (const match of text.matchAll(/```(?:ml|mylang2|mylang)\n([\s\S]*?)```/g)) {
+  for (const match of text.matchAll(
+    /```(?:ml|mylang2|mylang)\n([\s\S]*?)```/g,
+  )) {
     const code = match[1];
     const line = text.slice(0, match.index).split("\n").length + 1;
     const before = text.slice(Math.max(0, match.index - 400), match.index);
@@ -158,7 +176,9 @@ for (const file of [...documents(target)].sort()) {
         .map((l) => l.trim())
         .find((l) => /Error in |rejected/i.test(l));
 
-      failures.push(`${path.relative(root, file)}:${line}  a task failed: ${(inner ?? "").slice(0, 110)}`);
+      failures.push(
+        `${path.relative(root, file)}:${line}  a task failed: ${(inner ?? "").slice(0, 110)}`,
+      );
 
       ran++;
       continue;
@@ -174,7 +194,10 @@ for (const file of [...documents(target)].sort()) {
     // An undefined name means the example leans on something the prose established, which
     // is ordinary in a document. A wrong member or argument does not, and that is the
     // mistake worth reporting.
-    if (/is not defined/.test(output) && !/unknown function|does not exist|must be of type/.test(output)) {
+    if (
+      /is not defined/.test(output) &&
+      !/unknown function|does not exist|must be of type/.test(output)
+    ) {
       skipped++;
       ran--;
       continue;
@@ -198,11 +221,17 @@ for (const file of [...documents(target)].sort()) {
       output
         .split("\n")
         .map((l) => l.trim())
-        .find((l) => /unknown function|does not exist|must be of type|Error|error:/i.test(l)) ??
+        .find((l) =>
+          /unknown function|does not exist|must be of type|Error|error:/i.test(
+            l,
+          ),
+        ) ??
       output.split("\n").find((l) => l.trim()) ??
       `exit ${result.status}`;
 
-    failures.push(`${path.relative(root, file)}:${line}  ${first.slice(0, 150)}`);
+    failures.push(
+      `${path.relative(root, file)}:${line}  ${first.slice(0, 150)}`,
+    );
   }
 }
 

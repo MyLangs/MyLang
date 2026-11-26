@@ -216,7 +216,9 @@ class Connect extends TLSMethodBuilder {
           cleanup();
           socket.destroy();
           fail(
-            new Error(`TLS handshake with ${host}:${port} timed out after ${timeout}ms`),
+            new Error(
+              `TLS handshake with ${host}:${port} timed out after ${timeout}ms`,
+            ),
           );
         };
 
@@ -249,12 +251,15 @@ class Connect extends TLSMethodBuilder {
 
     // the certificate was already verified by the handshake unless that was turned off
     if (material["rejectUnauthorized"] !== false && !socket.authorized) {
-      const reason = socket.authorizationError ?? "the certificate was rejected";
+      const reason =
+        socket.authorizationError ?? "the certificate was rejected";
 
       socket.destroy();
 
       throw this.throwErrorFormatters(
-        new Error(`${host}:${port} presented a certificate that was not accepted: ${reason}`),
+        new Error(
+          `${host}:${port} presented a certificate that was not accepted: ${reason}`,
+        ),
       );
     }
 
@@ -353,7 +358,9 @@ class Listen extends TLSMethodBuilder {
       });
     } catch (error: any) {
       throw this.throwErrorFormatters(
-        new Error(`cannot listen on ${host}:${port}: ${error?.message ?? error}`),
+        new Error(
+          `cannot listen on ${host}:${port}: ${error?.message ?? error}`,
+        ),
       );
     }
 

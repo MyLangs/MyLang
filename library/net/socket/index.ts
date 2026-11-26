@@ -17,10 +17,7 @@ import { FunctionBuilder } from "../../FunctionBuilder";
 import { Environment } from "../../../src/Environment";
 import { type StmtType } from "../../../src/ast/StmtType";
 import { type Gen, park } from "../../../src/runtime/coroutine";
-import {
-  createResource,
-  type ResourceState,
-} from "../../kernel/resource";
+import { createResource, type ResourceState } from "../../kernel/resource";
 
 /** Which library a socket belongs to, for error attribution. */
 interface SocketPkg {
@@ -391,10 +388,4 @@ function makeSocket(
   return built.value;
 }
 
-
-export {
-  SocketState,
-  makeSocket,
-  socketBuilder,
-  type SocketPkg,
-};
+export { SocketState, makeSocket, socketBuilder, type SocketPkg };

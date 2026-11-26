@@ -1,4 +1,7 @@
-import { FunctionBuilder, FunctionBuilderCodeError } from "../../FunctionBuilder";
+import {
+  FunctionBuilder,
+  FunctionBuilderCodeError,
+} from "../../FunctionBuilder";
 import { Environment } from "../../../src/Environment";
 import { type StmtType } from "../../../src/ast/StmtType";
 import { isTypeArgs } from "../../utils/utils";
@@ -18,11 +21,14 @@ abstract class HttpMethodBuilder extends FunctionBuilder {
 
   protected validateUrl(url: any, argName: string = "url"): void {
     if (typeof url !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string",
-        received: isTypeArgs(url),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string",
+          received: isTypeArgs(url),
+        },
+      );
     }
 
     try {
@@ -34,11 +40,14 @@ abstract class HttpMethodBuilder extends FunctionBuilder {
 
   protected validateFunction(func: any, argName: string = "callback"): void {
     if (isTypeArgs(func) !== "function") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "function",
-        received: isTypeArgs(func),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "function",
+          received: isTypeArgs(func),
+        },
+      );
     }
   }
 

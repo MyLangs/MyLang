@@ -42,7 +42,10 @@ function isTypeArgs(argsType: any) {
     if (Array.isArray(argsType)) {
       return "array";
     }
-    if (argsType instanceof FunctionExpression || argsType instanceof FunctionDeclaration) {
+    if (
+      argsType instanceof FunctionExpression ||
+      argsType instanceof FunctionDeclaration
+    ) {
       return "function";
     }
     if (argsType?.[Environment.SymbolEnum]) {

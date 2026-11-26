@@ -8,20 +8,20 @@ import "core:time";
 
 ## Suspension
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `time.Sleep(ms)` | yes | pause this task; other tasks keep running |
-| `time.Delay(ms, fn)` | — | run `fn` later, returning at once |
-| `time.Timeout(ms, fn)` | — | a cancellable one-shot timer |
-| `time.Interval(ms, fn)` | — | a repeating timer |
-| `time.Debounce(ms, fn)` | — | run `fn` once the calls stop |
-| `time.Throttle(ms, fn)` | — | run `fn` at most once per interval |
-| `time.now()` | — | the current moment |
-| `time.DateTime(…)` | — | a point in time |
-| `time.Duration(…)` | — | a span of time |
-| `time.Stopwatch()` | — | measure elapsed time |
-| `time.TimeZone(name)` / `time.TimeZones` | — | zones |
-| `time.TimeUtils()` | — | formatting and parsing helpers |
+| Method                                   | Suspends | Description                               |
+| ---------------------------------------- | -------- | ----------------------------------------- |
+| `time.Sleep(ms)`                         | yes      | pause this task; other tasks keep running |
+| `time.Delay(ms, fn)`                     | —        | run `fn` later, returning at once         |
+| `time.Timeout(ms, fn)`                   | —        | a cancellable one-shot timer              |
+| `time.Interval(ms, fn)`                  | —        | a repeating timer                         |
+| `time.Debounce(ms, fn)`                  | —        | run `fn` once the calls stop              |
+| `time.Throttle(ms, fn)`                  | —        | run `fn` at most once per interval        |
+| `time.now()`                             | —        | the current moment                        |
+| `time.DateTime(…)`                       | —        | a point in time                           |
+| `time.Duration(…)`                       | —        | a span of time                            |
+| `time.Stopwatch()`                       | —        | measure elapsed time                      |
+| `time.TimeZone(name)` / `time.TimeZones` | —        | zones                                     |
+| `time.TimeUtils()`                       | —        | formatting and parsing helpers            |
 
 `time.Sleep` parks the task; it never blocks the thread. That is why a sleeping task does
 not stop a server from answering:

@@ -52,7 +52,9 @@ function show(value: any, depth = 0): string {
     case "array": {
       if (depth > MAX_DEPTH) return "[...]";
 
-      const items = (value as any[]).slice(0, MAX_ITEMS).map((item) => show(item, depth + 1));
+      const items = (value as any[])
+        .slice(0, MAX_ITEMS)
+        .map((item) => show(item, depth + 1));
 
       if (value.length > MAX_ITEMS) {
         items.push(`… ${value.length - MAX_ITEMS} more`);

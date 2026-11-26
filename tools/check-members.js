@@ -14,7 +14,8 @@
 // second kind, the tests are the guard.
 //
 //   node tools/check-members.js
-const fs = require("node:fs"), path = require("node:path");
+const fs = require("node:fs"),
+  path = require("node:path");
 const root = require("node:path").resolve(__dirname, "..");
 
 function* readmes(dir) {
@@ -34,13 +35,15 @@ const allNames = new Set();
     if (e.isDirectory()) collect(f);
     else if (e.name.endsWith(".js")) {
       const src = fs.readFileSync(f, "utf8");
-      for (const m of src.matchAll(/(\w+):\s*class\s+extends/g)) allNames.add(m[1]);
+      for (const m of src.matchAll(/(\w+):\s*class\s+extends/g))
+        allNames.add(m[1]);
       for (const m of src.matchAll(/^\s*(\w+):\s/gm)) allNames.add(m[1]);
     }
   }
 })(path.join(root, "dist/library"));
 
-let checked = 0; const missing = [];
+let checked = 0;
+const missing = [];
 for (const readme of readmes(path.join(root, "library"))) {
   const dir = path.dirname(readme);
   const distDir = path.join(root, "dist", path.relative(root, dir));
@@ -49,17 +52,23 @@ for (const readme of readmes(path.join(root, "library"))) {
   const names = allNames;
   const lib = path.basename(dir);
   const text = fs.readFileSync(readme, "utf8");
-  for (const row of text.matchAll(/^\|\s*`([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)\(/gm)) {
+  for (const row of text.matchAll(
+    /^\|\s*`([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)\(/gm,
+  )) {
     const [, obj, method] = row;
     if (obj === lib) continue;
     checked++;
     if (!names.has(method)) {
       const line = text.slice(0, row.index).split("\n").length;
-      missing.push(`${path.relative(root, readme)}:${line}  ${obj}.${method} — no such member in ${lib}`);
+      missing.push(
+        `${path.relative(root, readme)}:${line}  ${obj}.${method} — no such member in ${lib}`,
+      );
     }
   }
 }
-console.log(`${checked} documented member rows checked, ${missing.length} name nothing that exists\n`);
+console.log(
+  `${checked} documented member rows checked, ${missing.length} name nothing that exists\n`,
+);
 
 for (const m of missing) console.log(m);
 

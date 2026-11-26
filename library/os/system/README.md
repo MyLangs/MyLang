@@ -14,23 +14,23 @@ want the external-program library instead.
 
 **Every method returns immediately** — each one reads a value the host already has.
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `system.version()` / `versions()` | — | the runtime's version and its components |
-| `system.platform()` / `arch()` | — | where it runs |
-| `system.nodejs()` | — | details of the host runtime |
-| `system.getpid()` / `getppid()` | — | process ids |
-| `system.argv()` | — | the command line |
-| `system.getExecPath()` | — | the executable |
-| `system.cwd()` / `changecwd(path)` | — | working directory |
-| `system.killProcess(pid, signal)` | — | signal a process |
-| `system.getUptime()` | — | how long this process has run |
-| `system.getMemoryUsage()` | — | heap and resident size |
-| `system.getCpuUsage()` | — | user and system time |
-| `system.getResourceUsage()` | — | the full picture |
-| `system.uid()` / `gid()` / `groups()` | — | identity |
-| `system.setUid(id)` / `setGid(id)` / `setGroups(ids)` | — | change it |
-| `system.hrTime()` / `hrTimeBigInt()` | — | a high-resolution clock |
+| Method                                                | Suspends | Description                              |
+| ----------------------------------------------------- | -------- | ---------------------------------------- |
+| `system.version()` / `versions()`                     | —        | the runtime's version and its components |
+| `system.platform()` / `arch()`                        | —        | where it runs                            |
+| `system.nodejs()`                                     | —        | details of the host runtime              |
+| `system.getpid()` / `getppid()`                       | —        | process ids                              |
+| `system.argv()`                                       | —        | the command line                         |
+| `system.getExecPath()`                                | —        | the executable                           |
+| `system.cwd()` / `changecwd(path)`                    | —        | working directory                        |
+| `system.killProcess(pid, signal)`                     | —        | signal a process                         |
+| `system.getUptime()`                                  | —        | how long this process has run            |
+| `system.getMemoryUsage()`                             | —        | heap and resident size                   |
+| `system.getCpuUsage()`                                | —        | user and system time                     |
+| `system.getResourceUsage()`                           | —        | the full picture                         |
+| `system.uid()` / `gid()` / `groups()`                 | —        | identity                                 |
+| `system.setUid(id)` / `setGid(id)` / `setGroups(ids)` | —        | change it                                |
+| `system.hrTime()` / `hrTimeBigInt()`                  | —        | a high-resolution clock                  |
 
 ## Permissions
 

@@ -24,14 +24,14 @@ mylang run app.ml --allow-net=api.example.com:443 --allow-read=./certs
 
 `tls.connect(host, port, options)`
 
-| Option | Default | Description |
-| --- | --- | --- |
-| `timeout` | `30000` | ms to wait for the handshake |
-| `rejectUnauthorized` | `true` | refuse a certificate that does not verify |
-| `servername` | the host | the name sent for SNI |
-| `alpn` | — | protocols to offer, e.g. `["h2", "http/1.1"]` |
-| `ca` | system roots | extra roots: binary, or `{file: "path"}` |
-| `cert` / `key` | — | a client certificate, same forms |
+| Option               | Default      | Description                                   |
+| -------------------- | ------------ | --------------------------------------------- |
+| `timeout`            | `30000`      | ms to wait for the handshake                  |
+| `rejectUnauthorized` | `true`       | refuse a certificate that does not verify     |
+| `servername`         | the host     | the name sent for SNI                         |
+| `alpn`               | —            | protocols to offer, e.g. `["h2", "http/1.1"]` |
+| `ca`                 | system roots | extra roots: binary, or `{file: "path"}`      |
+| `cert` / `key`       | —            | a client certificate, same forms              |
 
 Verification is on by default and the result is checked again after the handshake, so a
 connection that completes has been verified. Turning it off is a deliberate act:
@@ -48,27 +48,27 @@ A `tls` socket is the same socket `tcp` returns — `read`, `readExactly`, `read
 `write`, `end`, `close`, `buffered`, `ended`, `setTimeout`, `setNoDelay`, `setKeepAlive`,
 `address` — with the connection's own details added:
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `socket.protocol()` | — | the version agreed, e.g. `TLSv1.3` |
-| `socket.cipher()` | — | `{name, version}` of the cipher in use |
-| `socket.alpn()` | — | the protocol agreed, or `nil` if none was offered |
-| `socket.peerCertificate()` | — | `{subject, issuer, valid_from, valid_to, fingerprint}` |
-| `socket.authorized()` | — | did the peer's certificate verify? |
+| Method                     | Suspends | Description                                            |
+| -------------------------- | -------- | ------------------------------------------------------ |
+| `socket.protocol()`        | —        | the version agreed, e.g. `TLSv1.3`                     |
+| `socket.cipher()`          | —        | `{name, version}` of the cipher in use                 |
+| `socket.alpn()`            | —        | the protocol agreed, or `nil` if none was offered      |
+| `socket.peerCertificate()` | —        | `{subject, issuer, valid_from, valid_to, fingerprint}` |
+| `socket.authorized()`      | —        | did the peer's certificate verify?                     |
 
 ## Listening
 
 `tls.listen(port, host, options)` needs both `cert` and `key`:
 
-| Option | Description |
-| --- | --- |
-| `cert` | the certificate: binary, or `{file: "path"}` |
-| `key` | the private key, same forms |
-| `ca` | roots used when asking clients for a certificate |
-| `requestCert` | ask the client for a certificate |
+| Option               | Description                                       |
+| -------------------- | ------------------------------------------------- |
+| `cert`               | the certificate: binary, or `{file: "path"}`      |
+| `key`                | the private key, same forms                       |
+| `ca`                 | roots used when asking clients for a certificate  |
+| `requestCert`        | ask the client for a certificate                  |
 | `rejectUnauthorized` | refuse a client whose certificate does not verify |
-| `alpn` | protocols this server accepts |
-| `backlog` | queued connections, default 511 |
+| `alpn`               | protocols this server accepts                     |
+| `backlog`            | queued connections, default 511                   |
 
 The server is the same server `tcp.listen` returns: `accept()`, `accept(handler)`,
 `pending()`, `close()`, `port`, `host`, `closed`.

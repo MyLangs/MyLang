@@ -26,7 +26,12 @@ class Signal extends EventMethodBuilder {
           const [slot, options = {}] = this.args;
           this.validateFunction(slot);
 
-          const { priority = 0, once = false, weak = false, group = null } = options || {};
+          const {
+            priority = 0,
+            once = false,
+            weak = false,
+            group = null,
+          } = options || {};
 
           const connection: ISlots = {
             id: ++connectionCounter.value,

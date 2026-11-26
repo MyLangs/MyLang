@@ -15,11 +15,14 @@ class HttpRequest extends HttpMethodBuilder {
     this.validateUrl(url);
 
     if (typeof options !== "object") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: "options",
-        expectType: "object",
-        received: isTypeArgs(options),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "options",
+          expectType: "object",
+          received: isTypeArgs(options),
+        },
+      );
     }
 
     const parsedUrl = new URL(url);
@@ -58,46 +61,49 @@ class HttpRequest extends HttpMethodBuilder {
           const [data] = this.args;
 
           return new Promise((resolve, reject) => {
-            currentRequest = httpModule.request(requestOptions, (res: http.IncomingMessage) => {
-              let responseData = Buffer.alloc(0);
+            currentRequest = httpModule.request(
+              requestOptions,
+              (res: http.IncomingMessage) => {
+                let responseData = Buffer.alloc(0);
 
-              // Handle compression
-              let stream: NodeJS.ReadableStream = res;
-              const encoding = res.headers["content-encoding"];
-              if (encoding === "gzip") {
-                const gunzip = zlib.createGunzip();
-                res.pipe(gunzip);
-                stream = gunzip;
-              } else if (encoding === "deflate") {
-                const inflate = zlib.createInflate();
-                res.pipe(inflate);
-                stream = inflate;
-              }
+                // Handle compression
+                let stream: NodeJS.ReadableStream = res;
+                const encoding = res.headers["content-encoding"];
+                if (encoding === "gzip") {
+                  const gunzip = zlib.createGunzip();
+                  res.pipe(gunzip);
+                  stream = gunzip;
+                } else if (encoding === "deflate") {
+                  const inflate = zlib.createInflate();
+                  res.pipe(inflate);
+                  stream = inflate;
+                }
 
-              stream.on("data", (chunk: Buffer) => {
-                responseData = Buffer.concat([responseData, chunk]);
-              });
+                stream.on("data", (chunk: Buffer) => {
+                  responseData = Buffer.concat([responseData, chunk]);
+                });
 
-              stream.on("end", () => {
-                const response = new HttpResponse(
-                  [
-                    {
-                      status: res.statusCode,
-                      statusText: res.statusMessage,
-                      headers: res.headers,
-                      data: responseData,
-                      url: url,
-                    },
-                  ],
-                  [],
-                  this.environment,
-                ).call();
+                stream.on("end", () => {
+                  const response = new HttpResponse(
+                    [
+                      {
+                        status: res.statusCode,
+                        statusText: res.statusMessage,
+                        headers: res.headers,
+                        data: responseData,
+                        url: url,
+                      },
+                    ],
+                    [],
+                    this.environment,
+                  ).call();
 
-                resolve(response);
-              });
+                  resolve(response);
+                });
 
-              stream.on("error", reject);
-            });
+                stream.on("error", reject);
+              },
+            );
 
             currentRequest.on("error", reject);
             currentRequest.on("timeout", () => {
@@ -116,11 +122,17 @@ class HttpRequest extends HttpMethodBuilder {
 
               if (binary !== null) {
                 currentRequest.write(
-                  Buffer.from(binary.buffer, binary.byteOffset, binary.byteLength),
+                  Buffer.from(
+                    binary.buffer,
+                    binary.byteOffset,
+                    binary.byteLength,
+                  ),
                 );
               } else if (
                 typeof data === "object" &&
-                requestOptions.headers["content-type"]?.includes("application/json")
+                requestOptions.headers["content-type"]?.includes(
+                  "application/json",
+                )
               ) {
                 currentRequest.write(JSON.stringify(data));
               } else if (
@@ -166,7 +178,11 @@ class HttpRequest extends HttpMethodBuilder {
         override call() {
           const [timeout] = this.args;
           requestOptions.timeout = timeout;
-          return new HttpRequest([url, { ...options, timeout }], [], this.environment).call();
+          return new HttpRequest(
+            [url, { ...options, timeout }],
+            [],
+            this.environment,
+          ).call();
         }
       },
     };

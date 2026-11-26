@@ -49,7 +49,6 @@ function deriveObservable(
   return derived;
 }
 
-
 class Observable extends EventMethodBuilder {
   override call() {
     const observers: IObservable[] = [];
@@ -185,10 +184,16 @@ class Observable extends EventMethodBuilder {
           const [mapFunc] = this.args;
           this.validateFunction(mapFunc, "mapper");
 
-          return deriveObservable(this, self, function* (builder, value, derived) {
-            const mapped = yield (builder as any).executeListener(mapFunc, [value]);
-            yield new derived.next([mapped], [], builder.environment).call();
-          });
+          return deriveObservable(
+            this,
+            self,
+            function* (builder, value, derived) {
+              const mapped = yield (builder as any).executeListener(mapFunc, [
+                value,
+              ]);
+              yield new derived.next([mapped], [], builder.environment).call();
+            },
+          );
         }
       },
 
@@ -197,13 +202,19 @@ class Observable extends EventMethodBuilder {
           const [predicate] = this.args;
           this.validateFunction(predicate, "predicate");
 
-          return deriveObservable(this, self, function* (builder, value, derived) {
-            const keep = yield (builder as any).executeListener(predicate, [value]);
+          return deriveObservable(
+            this,
+            self,
+            function* (builder, value, derived) {
+              const keep = yield (builder as any).executeListener(predicate, [
+                value,
+              ]);
 
-            if (keep) {
-              yield new derived.next([value], [], builder.environment).call();
-            }
-          });
+              if (keep) {
+                yield new derived.next([value], [], builder.environment).call();
+              }
+            },
+          );
         }
       },
 

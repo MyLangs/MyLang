@@ -32,7 +32,13 @@ import {
  */
 
 type PermissionKind =
-  "read" | "write" | "net" | "env" | "process" | "sys" | "worker";
+  | "read"
+  | "write"
+  | "net"
+  | "env"
+  | "process"
+  | "sys"
+  | "worker";
 
 const PERMISSION_KINDS: readonly PermissionKind[] = [
   "read",

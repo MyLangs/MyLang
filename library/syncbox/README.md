@@ -12,17 +12,17 @@ channel is that way.
 
 ## Suspension
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `syncbox.Chan(capacity)` | — | create a channel; `0` is unbuffered |
-| `chan.send(value)` | yes | hand over a value, parking while the channel is full |
-| `chan.recv()` | yes | take a value, parking while the channel is empty |
-| `chan.tryRecv()` | — | take a value or `nil`, never parking |
-| `chan.trySend(value)` | — | hand over a value if there is room; `false` if not |
-| `chan.close()` | — | no more values will be sent |
-| `chan.len()` | — | values buffered right now |
-| `chan.cap()` | — | how many it can buffer |
-| `chan.isClosed()` | — | has it been closed? |
+| Method                   | Suspends | Description                                          |
+| ------------------------ | -------- | ---------------------------------------------------- |
+| `syncbox.Chan(capacity)` | —        | create a channel; `0` is unbuffered                  |
+| `chan.send(value)`       | yes      | hand over a value, parking while the channel is full |
+| `chan.recv()`            | yes      | take a value, parking while the channel is empty     |
+| `chan.tryRecv()`         | —        | take a value or `nil`, never parking                 |
+| `chan.trySend(value)`    | —        | hand over a value if there is room; `false` if not   |
+| `chan.close()`           | —        | no more values will be sent                          |
+| `chan.len()`             | —        | values buffered right now                            |
+| `chan.cap()`             | —        | how many it can buffer                               |
+| `chan.isClosed()`        | —        | has it been closed?                                  |
 
 Sending and receiving park only the task that asked, so every other task keeps running.
 That is what makes a producer and a consumer able to run at the same time:

@@ -12,19 +12,19 @@ matters more than every packet arriving.
 
 ## Suspension
 
-| Method | Suspends | Description |
-| --- | --- | --- |
-| `udp.open(port, options)` | yes | bind a socket; port `0` picks a free one |
-| `socket.send(data, host, port)` | yes | send one datagram; returns the byte count |
-| `socket.receive()` | yes | the next datagram, parking until one arrives |
-| `socket.receive(timeoutMs)` | yes | the same, but gives up and returns `nil` |
-| `socket.close()` | yes | release the socket (idempotent) |
-| `socket.pending()` | — | datagrams that arrived and are not taken yet |
-| `socket.setBroadcast(on)` | — | allow sending to the broadcast address |
-| `socket.joinGroup(address)` | — | join a multicast group |
-| `socket.leaveGroup(address)` | — | leave one |
-| `socket.port` / `address` / `family` | — | fields |
-| `socket.closed` | — | field |
+| Method                               | Suspends | Description                                  |
+| ------------------------------------ | -------- | -------------------------------------------- |
+| `udp.open(port, options)`            | yes      | bind a socket; port `0` picks a free one     |
+| `socket.send(data, host, port)`      | yes      | send one datagram; returns the byte count    |
+| `socket.receive()`                   | yes      | the next datagram, parking until one arrives |
+| `socket.receive(timeoutMs)`          | yes      | the same, but gives up and returns `nil`     |
+| `socket.close()`                     | yes      | release the socket (idempotent)              |
+| `socket.pending()`                   | —        | datagrams that arrived and are not taken yet |
+| `socket.setBroadcast(on)`            | —        | allow sending to the broadcast address       |
+| `socket.joinGroup(address)`          | —        | join a multicast group                       |
+| `socket.leaveGroup(address)`         | —        | leave one                                    |
+| `socket.port` / `address` / `family` | —        | fields                                       |
+| `socket.closed`                      | —        | field                                        |
 
 A received datagram is `{ data, address, port }`, where `data` is `bytes`.
 
@@ -43,10 +43,10 @@ mylang run app.ml --allow-net=239.0.0.1,127.0.0.1:9000
 
 `udp.open(port, options)` accepts:
 
-| Option | Meaning |
-| --- | --- |
-| `type` | `"udp4"` (default) or `"udp6"` |
-| `host` | the address to bind to |
+| Option      | Meaning                            |
+| ----------- | ---------------------------------- |
+| `type`      | `"udp4"` (default) or `"udp6"`     |
+| `host`      | the address to bind to             |
 | `reuseAddr` | let several sockets share the port |
 
 ## Resources

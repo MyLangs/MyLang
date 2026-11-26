@@ -11,7 +11,6 @@ import "core:utils/colors";
 **Every method returns immediately.** Each one wraps text in escape codes and hands it
 back; printing is still `coreio`'s job.
 
-
 ## Methods
 
 ### Foreground
@@ -30,22 +29,22 @@ and the bright forms `brightRed`, `brightGreen`, `brightBlue`, `brightYellow`,
 
 ### True colour
 
-| Method | Description |
-| --- | --- |
-| `colors.rgb(text, r, g, b)` / `bgRgb(…)` | 24-bit colour |
+| Method                                     | Description      |
+| ------------------------------------------ | ---------------- |
+| `colors.rgb(text, r, g, b)` / `bgRgb(…)`   | 24-bit colour    |
 | `colors.hex(text, "#ff8800")` / `bgHex(…)` | the same, as hex |
-| `colors.hsl(text, h, s, l)` / `bgHsl(…)` | the same, as HSL |
+| `colors.hsl(text, h, s, l)` / `bgHsl(…)`   | the same, as HSL |
 
 ### Helpers
 
-| Method | Description |
-| --- | --- |
-| `colors.combine(text, …styles)` | apply several at once |
-| `colors.rainbow(text)` | a colour per character |
-| `colors.random(text)` | a random colour |
-| `colors.strip(text)` | remove every escape code |
-| `colors.enabled(on)` | turn colouring on or off globally |
-| `colors.Colors` / `colors.Styles` | the raw codes (fields) |
+| Method                            | Description                       |
+| --------------------------------- | --------------------------------- |
+| `colors.combine(text, …styles)`   | apply several at once             |
+| `colors.rainbow(text)`            | a colour per character            |
+| `colors.random(text)`             | a random colour                   |
+| `colors.strip(text)`              | remove every escape code          |
+| `colors.enabled(on)`              | turn colouring on or off globally |
+| `colors.Colors` / `colors.Styles` | the raw codes (fields)            |
 
 ## With `--no-colors`
 
@@ -59,6 +58,7 @@ ColorsDisabled: colours are turned off (--no-colors): utils/colors.red and every
 
 `colors.strip` and `colors.enabled` are not colour producers and behave as always. Colour
 codes a program writes by hand are removed from its output too.
+
 ## Examples
 
 ### Status output

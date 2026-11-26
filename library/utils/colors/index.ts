@@ -1,4 +1,7 @@
-import { FunctionBuilder, FunctionBuilderCodeError } from "../../FunctionBuilder";
+import {
+  FunctionBuilder,
+  FunctionBuilderCodeError,
+} from "../../FunctionBuilder";
 import { Environment } from "../../../src/Environment";
 import { type StmtType } from "../../../src/ast/StmtType";
 // @ts-ignore
@@ -69,31 +72,43 @@ abstract class ColorMethodBuilder extends FunctionBuilder {
 
   protected validateString(str: any, argName?: string): void {
     if (argName && isTypeArgs(str) !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     } else if (isTypeArgs(str) !== "string") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsFirstTypeError, {
-        expectType: "string",
-        received: isTypeArgs(str),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsFirstTypeError,
+        {
+          expectType: "string",
+          received: isTypeArgs(str),
+        },
+      );
     }
   }
 
   protected validateNumber(num: any, argName?: string): void {
     if (argName && isTypeArgs(num) !== "int") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: argName,
-        expectType: "int",
-        received: isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: argName,
+          expectType: "int",
+          received: isTypeArgs(num),
+        },
+      );
     } else if (isTypeArgs(num) !== "int") {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsFirstTypeError, {
-        expectType: "int",
-        received: isTypeArgs(num),
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsFirstTypeError,
+        {
+          expectType: "int",
+          received: isTypeArgs(num),
+        },
+      );
     }
   }
 
@@ -102,7 +117,9 @@ abstract class ColorMethodBuilder extends FunctionBuilder {
   }
 
   protected validateRgbValues(r: number, g: number, b: number): boolean {
-    return [r, g, b].every((val) => val >= 0 && val <= 255 && Number.isInteger(val));
+    return [r, g, b].every(
+      (val) => val >= 0 && val <= 255 && Number.isInteger(val),
+    );
   }
 
   protected validateHslValues(h: number, s: number, l: number): boolean {
@@ -371,11 +388,14 @@ class Rgb extends ColorMethodBuilder {
     this.validateNumber(b, "blue");
 
     if (!this.validateRgbValues(r, g, b)) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: "rgb values",
-        expectType: "integers between 0-255",
-        received: `r:${r}, g:${g}, b:${b}`,
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "rgb values",
+          expectType: "integers between 0-255",
+          received: `r:${r}, g:${g}, b:${b}`,
+        },
+      );
     }
 
     return `\x1b[38;2;${r};${g};${b}m${text}${STYLES.reset}`;
@@ -391,11 +411,14 @@ class BgRgb extends ColorMethodBuilder {
     this.validateNumber(b, "blue");
 
     if (!this.validateRgbValues(r, g, b)) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: "rgb values",
-        expectType: "integers between 0-255",
-        received: `r:${r}, g:${g}, b:${b}`,
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "rgb values",
+          expectType: "integers between 0-255",
+          received: `r:${r}, g:${g}, b:${b}`,
+        },
+      );
     }
 
     return `\x1b[48;2;${r};${g};${b}m${text}${STYLES.reset}`;
@@ -409,11 +432,14 @@ class Hex extends ColorMethodBuilder {
     this.validateString(hexColor, "hexColor");
 
     if (!this.validateHexColor(hexColor)) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: "hexColor",
-        expectType: "valid hex color (#RGB or #RRGGBB)",
-        received: hexColor,
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "hexColor",
+          expectType: "valid hex color (#RGB or #RRGGBB)",
+          received: hexColor,
+        },
+      );
     }
 
     const hex = hexColor.replace("#", "");
@@ -440,11 +466,14 @@ class BgHex extends ColorMethodBuilder {
     this.validateString(hexColor, "hexColor");
 
     if (!this.validateHexColor(hexColor)) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: "hexColor",
-        expectType: "valid hex color (#RGB or #RRGGBB)",
-        received: hexColor,
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "hexColor",
+          expectType: "valid hex color (#RGB or #RRGGBB)",
+          received: hexColor,
+        },
+      );
     }
 
     const hex = hexColor.replace("#", "");
@@ -502,11 +531,14 @@ class Hsl extends ColorMethodBuilder {
     this.validateNumber(l, "lightness");
 
     if (!this.validateHslValues(h, s, l)) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: "hsl values",
-        expectType: "h: 0-360, s: 0-100, l: 0-100",
-        received: `h:${h}, s:${s}, l:${l}`,
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "hsl values",
+          expectType: "h: 0-360, s: 0-100, l: 0-100",
+          received: `h:${h}, s:${s}, l:${l}`,
+        },
+      );
     }
 
     const [r, g, b] = hslToRgb(h, s, l);
@@ -523,11 +555,14 @@ class BgHsl extends ColorMethodBuilder {
     this.validateNumber(l, "lightness");
 
     if (!this.validateHslValues(h, s, l)) {
-      throw this.throwErrorFormatters(FunctionBuilderCodeError.ArgumentsTypeError, {
-        propsName: "hsl values",
-        expectType: "h: 0-360, s: 0-100, l: 0-100",
-        received: `h:${h}, s:${s}, l:${l}`,
-      });
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "hsl values",
+          expectType: "h: 0-360, s: 0-100, l: 0-100",
+          received: `h:${h}, s:${s}, l:${l}`,
+        },
+      );
     }
 
     const [r, g, b] = hslToRgb(h, s, l);
@@ -572,7 +607,9 @@ class Enabled extends ColorMethodBuilder {
     if (colorsDisabled()) return false;
 
     const hasColorSupport =
-      process?.stdout?.isTTY && process?.env?.TERM !== "dumb" && !process?.env?.NODE_DISABLE_COLORS;
+      process?.stdout?.isTTY &&
+      process?.env?.TERM !== "dumb" &&
+      !process?.env?.NODE_DISABLE_COLORS;
 
     return hasColorSupport || false;
   }
@@ -588,7 +625,9 @@ class Random extends ColorMethodBuilder {
     );
 
     const randomColor =
-      colorKeys[new randint([0, colorKeys.length - 1], [], this.environment).call()];
+      colorKeys[
+        new randint([0, colorKeys.length - 1], [], this.environment).call()
+      ];
     const colorCode = COLORS[randomColor as keyof typeof COLORS];
 
     return `${colorCode}${text}${STYLES.reset}`;
@@ -678,7 +717,10 @@ const producers = {
 
 module.exports = {
   ...Object.fromEntries(
-    Object.entries(producers).map(([name, Builder]) => [name, colourAware(Builder, name)]),
+    Object.entries(producers).map(([name, Builder]) => [
+      name,
+      colourAware(Builder, name),
+    ]),
   ),
   strip: Strip,
   enabled: Enabled,

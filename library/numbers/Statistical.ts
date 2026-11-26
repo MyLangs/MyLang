@@ -79,7 +79,10 @@ class Variance extends NumbersMethodBuilder {
     const mean = numbers.reduce((sum, num) => sum + num, 0) / numbers.length;
     const squaredDiffs = numbers.map((num) => Math.pow(num - mean, 2));
 
-    return squaredDiffs.reduce((sum, diff) => sum + diff, 0) / (numbers.length - degreesOfFreedom);
+    return (
+      squaredDiffs.reduce((sum, diff) => sum + diff, 0) /
+      (numbers.length - degreesOfFreedom)
+    );
   }
 }
 
@@ -127,7 +130,9 @@ class Quantile extends NumbersMethodBuilder {
     } else if (method === "nearest") {
       return sorted[Math.round(index)];
     } else {
-      throw this.throwErrorFormatters(new Error(`Unsupported method: ${method}`));
+      throw this.throwErrorFormatters(
+        new Error(`Unsupported method: ${method}`),
+      );
     }
   }
 }
@@ -141,7 +146,11 @@ class Percentile extends NumbersMethodBuilder {
     const percentile = Number(p);
     this.validateRange(percentile, 0, 100, "percentile");
 
-    return new Quantile([numbers, percentile / 100], [], this.environment).call();
+    return new Quantile(
+      [numbers, percentile / 100],
+      [],
+      this.environment,
+    ).call();
   }
 }
 
@@ -164,7 +173,9 @@ class Covariance extends NumbersMethodBuilder {
     const yNumbers = this.validateNumericArray(y, "y");
 
     if (xNumbers.length !== yNumbers.length) {
-      throw this.throwErrorFormatters(new Error("Arrays must have the same length"));
+      throw this.throwErrorFormatters(
+        new Error("Arrays must have the same length"),
+      );
     }
 
     const degreesOfFreedom = ddof !== undefined ? Number(ddof) : 1;
@@ -235,7 +246,9 @@ class Skewness extends NumbersMethodBuilder {
 
     const n = numbers.length;
     if (n < 3) {
-      throw this.throwErrorFormatters(new Error("Skewness requires at least 3 data points"));
+      throw this.throwErrorFormatters(
+        new Error("Skewness requires at least 3 data points"),
+      );
     }
 
     const mean = numbers.reduce((sum, num) => sum + num, 0) / n;
@@ -263,7 +276,9 @@ class Kurtosis extends NumbersMethodBuilder {
 
     const n = numbers.length;
     if (n < 4) {
-      throw this.throwErrorFormatters(new Error("Kurtosis requires at least 4 data points"));
+      throw this.throwErrorFormatters(
+        new Error("Kurtosis requires at least 4 data points"),
+      );
     }
 
     const mean = numbers.reduce((sum, num) => sum + num, 0) / n;
@@ -294,7 +309,9 @@ class HarmonicMean extends NumbersMethodBuilder {
 
     for (const num of numbers) {
       if (num <= 0) {
-        throw this.throwErrorFormatters(new Error("Harmonic mean requires all positive values"));
+        throw this.throwErrorFormatters(
+          new Error("Harmonic mean requires all positive values"),
+        );
       }
     }
 
@@ -310,7 +327,9 @@ class GeometricMean extends NumbersMethodBuilder {
 
     for (const num of numbers) {
       if (num <= 0) {
-        throw this.throwErrorFormatters(new Error("Geometric mean requires all positive values"));
+        throw this.throwErrorFormatters(
+          new Error("Geometric mean requires all positive values"),
+        );
       }
     }
 
@@ -335,7 +354,9 @@ class TrimmedMean extends NumbersMethodBuilder {
     const trimmed = sorted.slice(trimCount, n - trimCount);
 
     if (trimmed.length === 0) {
-      throw this.throwErrorFormatters(new Error("Trim proportion too large for array size"));
+      throw this.throwErrorFormatters(
+        new Error("Trim proportion too large for array size"),
+      );
     }
 
     return trimmed.reduce((sum, num) => sum + num, 0) / trimmed.length;
