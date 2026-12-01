@@ -1734,6 +1734,14 @@ class Parser {
     while (this.peek().type !== TokenType.ParenthesisClose) {
       if (this.peek().type === TokenType.Identifier) {
         const exportName = this.peek();
+
+        if (Object.prototype.hasOwnProperty.call(exports, exportName.value)) {
+          this.throwError(SyntaxCodeError.ExportDuplicate, {
+            name: exportName.value,
+            position: exportName.position,
+          });
+        }
+
         this.next(); // Move past identifier
 
         if (this.peek().type === TokenType.Colon) {
@@ -1750,12 +1758,12 @@ class Parser {
           ) {
             this.expect(TokenType.Comma);
           } else continue;
+        } else {
+          exports[exportName.value] = new IdentifierLiteral(
+            exportName.value,
+            exportName.position,
+          );
         }
-
-        exports[exportName.value] = new IdentifierLiteral(
-          exportName.value,
-          exportName.position,
-        );
 
         if (
           this.peek().type !== TokenType.Identifier &&
@@ -1766,6 +1774,14 @@ class Parser {
         }
       } else if (this.peek().type === TokenType.String) {
         const exportName = this.peek();
+
+        if (Object.prototype.hasOwnProperty.call(exports, exportName.value)) {
+          this.throwError(SyntaxCodeError.ExportDuplicate, {
+            name: exportName.value,
+            position: exportName.position,
+          });
+        }
+
         this.next(); // Move past string
 
         this.expect(TokenType.Colon);

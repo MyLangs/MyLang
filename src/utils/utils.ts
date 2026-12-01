@@ -11,6 +11,8 @@ interface RunOptions {
   paths?: string[];
   cache?: Record<string, any>;
   options?: Record<string, any>;
+  loading?: Record<string, any>;
+  chain?: string[];
   onSuccess?: (result: any) => void;
   onReady?: (interpreter: Interpreter) => void;
 }
@@ -35,6 +37,8 @@ function prepare(code: string, options: RunOptions): Interpreter {
   const interpreter = new Interpreter(parse, [], {
     base: options.base,
     main: options.main,
+    ...(options.chain && { chain: options.chain }),
+    ...(options.loading && { loading: options.loading }),
     options: { ...(options || {}) },
   });
 

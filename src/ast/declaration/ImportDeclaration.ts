@@ -2,7 +2,11 @@ import fetch from "node-fetch";
 import { readFile } from "node:fs/promises";
 import { readFileSync, existsSync } from "node:fs";
 import { defineMember } from "../../runtime/members";
-import { join as joinPath, parse as parsePath } from "node:path";
+import {
+  join as joinPath,
+  parse as parsePath,
+  resolve as resolveAbsPath,
+} from "node:path";
 import { StmtType } from "../StmtType";
 import { type Position } from "../../lexer/token/Position";
 import { Bytes } from "../../../library/bytes/Bytes";
@@ -98,6 +102,32 @@ function defaultBindingName(moduleName: string): string {
   return bare.includes("/") ? bare.split("/").pop()! : bare;
 }
 
+/**
+ * Placeholder for a module that is still being loaded (a circular import).
+ * It is bound by reference and filled with the real exports once the module finishes.
+ */
+function createLiveModule(): Record<string, any> {
+  const live: Record<string, any> = {};
+
+  Object.defineProperty(live, Environment.SymbolLiveModule, { value: true });
+
+  return live;
+}
+
+/**
+ * Copy one exported entry onto a module object. Values exported as `readonly`
+ * stay read-only on the module, so `mod.value = x` is rejected.
+ */
+function defineExported(target: object, key: string, entry: any): void {
+  if (entry?.[Environment.SymbolExports]) {
+    defineMember(target, key, entry.value);
+
+    if (entry.optionsVar?.readonly) {
+      Object.defineProperty(target, key, { writable: false });
+    }
+  } else defineMember(target, key, entry);
+}
+
 function unwrapExports(module: any): any {
   if (module === null || typeof module !== "object") return module;
 
@@ -189,11 +219,7 @@ class ImportDeclaration extends StmtType {
   *resolveHTTPModule(url: string, score: Environment): Gen<any> {
     security.net(url);
 
-    if (
-      !this.destructuring &&
-      score.get("import").cache[url] &&
-      !score.get("#options").disableCache
-    ) {
+    if (score.get("import").cache[url] && !score.get("#options").disableCache) {
       return yield lift(score.get("import").cache[url]);
     }
 
@@ -333,7 +359,6 @@ class ImportDeclaration extends StmtType {
     security.read(fullPath);
 
     if (
-      !this.destructuring &&
       score.get("import").cache[fullPath] &&
       !score.get("#options").disableCache
     )
@@ -368,12 +393,35 @@ class ImportDeclaration extends StmtType {
       return yield lift(context);
     }
 
+    const chain: string[] = score.get("import").chain || [];
+    const resolvedFull = resolveAbsPath(fullPath);
+
+    const loading: Record<string, any> = score.get("import").loading ?? {};
+
+    if (chain.some((item) => resolveAbsPath(item) === resolvedFull)) {
+      if (chain[0] && resolveAbsPath(chain[0]) === resolvedFull) {
+        throw new ImportFaildError(ImportFaildCodeError.ImportCircular, {
+          chain: [...chain, fullPath]
+            .map((item) => parsePath(item).base)
+            .join(" -> "),
+          cause: { fullPath },
+          files: score.get("import").paths,
+        });
+      }
+
+      loading[resolvedFull] ??= createLiveModule();
+
+      return yield lift(loading[resolvedFull]);
+    }
+
     try {
       const content = readFileSync(fullPath, "utf8").toString();
 
       const context = yield runInTask(content, {
         base: parsePath(fullPath).dir,
         main: fullPath,
+        chain: [...chain, fullPath],
+        loading,
         ...(!score.get("#options").disableCache && {
           cache: {
             ...score.get("import").cache,
@@ -390,11 +438,16 @@ class ImportDeclaration extends StmtType {
       const contextExports = context.interpreter.globalScore.get("#exports");
 
       for (const key in contextExports) {
-        if (contextExports[key]?.[Environment.SymbolExports]) {
-          defineMember(expModule, key, contextExports[key].value);
-        } else {
-          defineMember(expModule, key, contextExports[key]);
-        }
+        defineExported(expModule, key, contextExports[key]);
+      }
+
+      const live = loading[resolvedFull];
+
+      if (live) {
+        Object.defineProperties(
+          live,
+          Object.getOwnPropertyDescriptors(expModule),
+        );
       }
 
       score.update("import", {
@@ -412,6 +465,8 @@ class ImportDeclaration extends StmtType {
 
       return yield lift(context.interpreter.globalScore.get("#exports"));
     } catch (err: any) {
+      if (err?.code === ImportFaildCodeError.ImportCircular) throw err;
+
       throw new ImportFaildError(ImportFaildCodeError.ImportFileRunFaild, {
         err: "message" in err ? err.message : String(err),
         cause: {
@@ -419,12 +474,13 @@ class ImportDeclaration extends StmtType {
         },
         files: score.get("import").paths,
       });
+    } finally {
+      delete loading[resolvedFull];
     }
   }
 
   *resolvePackageModule(source: string, score: Environment): Gen<any> {
     if (
-      !this.destructuring &&
       score.get("import").cache[source] &&
       !score.get("#options").disableCache
     )
@@ -527,7 +583,17 @@ class ImportDeclaration extends StmtType {
     if (this.expression) return yield lift(unwrapExports(module));
 
     if (!score.get("#options").disableCache) {
+      const isLive = !!module?.[Environment.SymbolLiveModule];
+
       if (this.destructuring) {
+        if (isLive) {
+          throw new BaseError(
+            "Cannot destructure a circular import: the module is still loading. " +
+              'Import it as a whole (import "..." as name) and read the members when you call them',
+            { files: score.get("import").paths },
+          );
+        }
+
         for (const key of this.destructuring) {
           if (!(key in module)) {
             throw new ImportFaildError(
@@ -547,17 +613,17 @@ class ImportDeclaration extends StmtType {
           } else score.create(key, module[key]);
         }
       } else {
-        const expModule: Record<string, any> = {};
+        const expModule: Record<string, any> = isLive ? module : {};
 
-        for (const key in module) {
-          if (module[key]?.[Environment.SymbolExports]) {
-            defineMember(expModule, key, module[key].value);
-          } else defineMember(expModule, key, module[key]);
-        }
+        if (!isLive) {
+          for (const key in module) {
+            defineExported(expModule, key, module[key]);
+          }
 
-        if (module?.[Environment.SymbolFormatedText]) {
-          expModule[typeof Environment.SymbolFormatedText] =
-            module[Environment.SymbolFormatedText];
+          if (module?.[Environment.SymbolFormatedText]) {
+            expModule[typeof Environment.SymbolFormatedText] =
+              module[Environment.SymbolFormatedText];
+          }
         }
 
         if (

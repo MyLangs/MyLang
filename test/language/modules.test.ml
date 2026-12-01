@@ -134,4 +134,24 @@ describe("Import metadata", func() {
   });
 });
 
+describe("modules: circular imports", func() {
+  test("two modules may import each other", func() {
+    var a = import("../fixtures/circular-a.ml");
+    var b = import("../fixtures/circular-b.ml");
+
+    assert.equal(a.getName(), "A");
+    assert.equal(b.getName(), "B");
+    assert.equal(a.getOtherName(), "B");
+    assert.equal(b.getOtherName(), "A");
+  });
+
+  test("destructuring a module that is still loading is reported", func() {
+    var err = assert.throws(func() {
+      return import("../fixtures/circular-destructure-a.ml");
+    });
+
+    assert.includes(err.message, "circular import");
+  });
+});
+
 finish("modules");

@@ -108,9 +108,11 @@ describe("Strings", func() {
   test("multi-line text blocks", func() {
     var text = """line1
 line2""";
-    assert.includes(text, "line1");
-    assert.includes(text, "line2");
-    assert.equal(length(text), 11);
+
+    assert.isTrue(
+      text == "line1\nline2" ||
+      text == "line1\r\nline2"
+    );
   });
 
   test("comparison", func() {

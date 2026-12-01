@@ -23,6 +23,7 @@ enum SyntaxCodeError {
   InvalidEscapeSequence = "INVALID_ESCAPE_SEQUENCE",
   InvalidUnicodeEscape = "INVALID_UNICODE_ESCAPE",
   InvalidHexEscape = "INVALID_HEX_ESCAPE",
+  ExportDuplicate = "EXPORT_DUPLICATE",
 }
 
 const SyntaxMessageError = {
@@ -68,6 +69,8 @@ const SyntaxMessageError = {
     "Invalid Unicode escape sequence: expected 4 hexadecimal digits at ${line}:${column}",
   [SyntaxCodeError.InvalidHexEscape]:
     "Invalid hex escape sequence: expected 2 hexadecimal digits at ${line}:${column}",
+  [SyntaxCodeError.ExportDuplicate]:
+    "Duplicate export name '${name}' at ${line}:${column}",
 } as const;
 
 class SyntaxError extends BaseError {

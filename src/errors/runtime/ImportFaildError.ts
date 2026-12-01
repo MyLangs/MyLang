@@ -13,6 +13,7 @@ enum ImportFaildCodeError {
   ImportFindModuleFaild = "IMPORT_FIND_MODULE_FAILD",
   ImportFindBildInModuleFaild = "IMPORT_FIND_BILD_IN_MODULE_FAILD",
   ImportTargetType = "IMPORT_TARGET_TYPE",
+  ImportCircular = "IMPORT_CIRCULAR",
 }
 
 const ImportFaildMessageError = {
@@ -31,6 +32,7 @@ const ImportFaildMessageError = {
     'No such built-in module: "${name}"',
   [ImportFaildCodeError.ImportTargetType]:
     'Cannot find target type "${targetType}" (mylang, json, buffer)',
+  [ImportFaildCodeError.ImportCircular]: "Circular import ${chain}",
 };
 
 class ImportFaildError extends BaseError {

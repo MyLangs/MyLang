@@ -28,6 +28,7 @@ class Environment {
   static SymbolStructData = Symbol("SymbolStructData");
   static SymbolStructPrivate = Symbol("SymbolStructPrivate");
   static SymbolStructType = Symbol("SymbolStructType");
+  static SymbolLiveModule = Symbol("SymbolLiveModule");
 
   private interpreterGlobals: Set<string> = new Set();
 

@@ -42,6 +42,8 @@ class Interpreter {
       main: options.main,
       cache: options.cache || {},
       paths,
+      chain: options.chain || [options.main],
+      loading: options.loading || {},
       resolve: resolveNativeFunc,
       as: asImportNativeFunc,
     });
