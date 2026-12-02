@@ -40,13 +40,13 @@ async function expandEnvPath(target: string): Promise<string[]> {
     .map((name) => path.join(target, name));
 }
 
-async function loadEnv(isGlobal: boolean, files?: EnvFiles): Promise<string[]> {
+async function loadEnv(files?: EnvFiles): Promise<string[]> {
   const root = process.cwd();
 
   let explicit = [files ?? []].flat().filter(Boolean);
 
   if (!explicit.length && (await fileExists(path.join(root, "mylang.json")))) {
-    const config = await readConfig(root, isGlobal);
+    const config = await readConfig(root, false);
     explicit = [config?.env ?? []].flat().filter(Boolean);
   }
 

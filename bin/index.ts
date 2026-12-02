@@ -110,7 +110,7 @@ async function executeFile(
   const main = path.resolve(process.cwd(), file);
   const base = path.dirname(main);
 
-  await loadEnv(options.global, options.env);
+  await loadEnv(options.global);
 
   applySecurity(process.cwd(), options);
 
