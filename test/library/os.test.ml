@@ -247,7 +247,6 @@ describe("os/system", func() {
   });
 
   test("hides dangerous members", func() {
-    assert.throws(func() { var v = system.env; }, "does not exist");
     assert.throws(func() { var v = system.exit; }, "does not exist");
     assert.throws(func() { var v = system.kill; }, "does not exist");
     assert.throws(func() { var v = system.binding; }, "does not exist");

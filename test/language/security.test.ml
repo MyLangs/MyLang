@@ -83,7 +83,6 @@ describe("Private (__) properties", func() {
 describe("Host objects", func() {
   test("process hides the JavaScript process internals", func() {
     assert.typeOf(process, "object");
-    assert.throws(func() { var e = process.env; }, "does not exist");
     assert.throws(func() { var e = process.exit; }, "does not exist");
     assert.throws(func() { var e = process.mainModule; }, "does not exist");
     assert.throws(func() { var e = process.binding; }, "does not exist");

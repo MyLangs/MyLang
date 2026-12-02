@@ -1,13 +1,45 @@
-import { colorsEnabled } from "../../../src/output/colors";
+import fs from "fs/promises";
+import path from "path";
+import { BaseError } from "../../../src/errors/BaseError";
+import { paintText } from "../../../src/output/colors";
 
-// decided per call, not when the module loads: `--no-colors` is read after imports
-const useColor = (): boolean => colorsEnabled();
-const paint = (code: number) => (text: string) =>
-  useColor() ? `\x1b[${code}m${text}\x1b[0m` : text;
-const cyan = paint(36);
-const green = paint(32);
-const yellow = paint(33);
-const red = paint(31);
-const dim = paint(90);
+function logError(err: unknown, verbose: boolean) {
+  if (err instanceof BaseError) {
+    console.error(paintText("31", verbose ? err.toString() : err.message));
+  } else if (verbose && err instanceof Error && err.stack) {
+    console.error(err.stack);
+  } else {
+    console.error(
+      paintText("31", String(err instanceof Error ? err.message : err)),
+    );
+  }
+}
 
-export { useColor, paint, cyan, green, yellow, red, dim };
+async function fileExists(p: string): Promise<boolean> {
+  try {
+    await fs.access(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function readConfig(
+  root: string,
+  isGlobal: boolean,
+): Promise<MyLangJSON> {
+  const filePath = path.join(root, "mylang.json");
+
+  if (isGlobal && !(await fileExists(filePath))) return {} as MyLangJSON;
+
+  if (!(await fileExists(filePath))) {
+    throw new BaseError(
+      '"mylang.json" not found in the current directory. Run `mylang init` first.',
+      { code: "ENOTFOUND", files: [filePath] },
+    );
+  }
+
+  return JSON.parse(await fs.readFile(filePath, "utf8"));
+}
+
+export { logError, fileExists, readConfig };

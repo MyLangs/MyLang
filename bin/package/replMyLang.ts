@@ -1,4 +1,4 @@
-import fs from "node:fs";
+import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
@@ -6,19 +6,19 @@ import { inspect } from "node:util";
 import { formattersText } from "../../library/coreio/formatters";
 import { Environment } from "../../src/Environment";
 import { Lexer, Parser, Interpreter } from "../../src/index";
-import { useColor, cyan, green, yellow, red, dim } from "./utils/utils";
+import { useColor, cyan, green, yellow, red, dim } from "./utils/colors";
 
-const PROMPT = cyan("> ");
-const CONTINUATION_PROMPT = dim("... ");
+const Promt = cyan("> ");
+const ContinuationPromt = dim("... ");
 
-const KEYWORDS: string[] = [];
-const LINE_COMMENT = "//";
+const Keywords: string[] = [];
+const LineComment = "//";
 
-const HISTORY_FILE =
+const HistoryFile =
   process.env.MYLANG_HISTORY ?? path.join(os.homedir(), ".mylang_history");
-const HISTORY_SIZE = 1000;
+const HistorySixe = 1000;
 
-const HELP: [string, string][] = [
+const Help: [string, string][] = [
   [".help", "Show this help message"],
   [".exit", "Exit the REPL (or press Ctrl+D)"],
   [".clear", "Clear the screen"],
@@ -31,9 +31,7 @@ const HELP: [string, string][] = [
   [".time", "Toggle execution time display"],
 ];
 
-const COMMANDS = HELP.map(([cmd]) => cmd.split(" ")[0]!);
-
-type EvalResult = { ok: true; value: unknown } | { ok: false; error: string };
+const Commands = Help.map(([cmd]) => cmd.split(" ")[0]!);
 
 function bracketDepth(code: string): number {
   let depth = 0;
@@ -49,7 +47,7 @@ function bracketDepth(code: string): number {
       continue;
     }
 
-    if (LINE_COMMENT && code.startsWith(LINE_COMMENT, i)) {
+    if (LineComment && code.startsWith(LineComment, i)) {
       const newline = code.indexOf("\n", i);
       if (newline === -1) break;
       i = newline;
@@ -64,13 +62,13 @@ function bracketDepth(code: string): number {
   return Math.max(depth, 0);
 }
 
-function completeFile(partial: string): string[] {
+async function completeFile(partial: string): Promise<string[]> {
   const lastSep = Math.max(partial.lastIndexOf("/"), partial.lastIndexOf("\\"));
   const dirPart = lastSep >= 0 ? partial.slice(0, lastSep + 1) : "";
   const prefix = partial.slice(lastSep + 1);
   try {
-    return fs
-      .readdirSync(dirPart || ".", { withFileTypes: true })
+    const entries = await fs.readdir(dirPart || ".", { withFileTypes: true });
+    return entries
       .filter((entry) => entry.name.startsWith(prefix))
       .map((entry) => dirPart + entry.name + (entry.isDirectory() ? "/" : ""));
   } catch {
@@ -78,47 +76,46 @@ function completeFile(partial: string): string[] {
   }
 }
 
-function completer(line: string): [string[], string] {
+async function completer(line: string): Promise<[string[], string]> {
   const fileCommand = line.match(/^\.(?:load|save)\s+(.*)$/);
   if (fileCommand) {
     const partial = fileCommand[1]!;
-    return [completeFile(partial), partial];
+    return [await completeFile(partial), partial];
   }
 
   if (line.startsWith(".") && !line.includes(" ")) {
-    return [COMMANDS.filter((cmd) => cmd.startsWith(line)), line];
+    return [Commands.filter((cmd) => cmd.startsWith(line)), line];
   }
 
   const word = line.match(/[\w$]+$/)?.[0] ?? "";
   if (!word) return [[], line];
-  return [KEYWORDS.filter((kw) => kw.startsWith(word)), word];
+  return [Keywords.filter((kw) => kw.startsWith(word)), word];
 }
 
-function loadHistory(): string[] {
-  if (!HISTORY_FILE) return [];
+async function loadHistory(): Promise<string[]> {
+  if (!HistoryFile) return [];
   try {
-    return fs
-      .readFileSync(HISTORY_FILE, "utf8")
+    return (await fs.readFile(HistoryFile, "utf8"))
       .split(/\r?\n/)
       .filter(Boolean)
       .reverse()
-      .slice(0, HISTORY_SIZE);
+      .slice(0, HistorySixe);
   } catch {
     return [];
   }
 }
 
-function saveHistory(entries: string[]) {
-  if (!HISTORY_FILE || !entries.length) return;
+async function saveHistory(entries: string[]) {
+  if (!HistoryFile || !entries.length) return;
 
   try {
-    fs.writeFileSync(HISTORY_FILE, [...entries].reverse().join("\n") + "\n");
+    await fs.writeFile(HistoryFile, [...entries].reverse().join("\n") + "\n");
   } catch {
     return;
   }
 }
 
-function replMyLang(mylangVersion = ""): Promise<void> {
+async function replMyLang(mylangVersion = ""): Promise<void> {
   let callEnvironment: null | Environment = null;
   let buffer: string[] = [];
   const session: string[] = [];
@@ -182,9 +179,9 @@ function replMyLang(mylangVersion = ""): Promise<void> {
   }
 
   function printHelp() {
-    const width = Math.max(...HELP.map(([cmd]) => cmd.length));
+    const width = Math.max(...Help.map(([cmd]) => cmd.length));
     console.log(cyan("Available commands:"));
-    for (const [cmd, description] of HELP) {
+    for (const [cmd, description] of Help) {
       console.log(`  ${cyan(cmd.padEnd(width))}  ${description}`);
     }
     console.log(
@@ -241,8 +238,9 @@ function replMyLang(mylangVersion = ""): Promise<void> {
         }
         const file = path.resolve(arg);
         let source: string;
+
         try {
-          source = fs.readFileSync(file, "utf8");
+          source = await fs.readFile(file, "utf8");
         } catch (err) {
           console.error(
             red(
@@ -251,7 +249,9 @@ function replMyLang(mylangVersion = ""): Promise<void> {
           );
           break;
         }
+
         const result = await evaluate(source, file);
+
         if (result.ok) {
           console.log(green(`✓ Loaded ${arg}`));
         } else {
@@ -270,7 +270,7 @@ function replMyLang(mylangVersion = ""): Promise<void> {
           break;
         }
         try {
-          fs.writeFileSync(path.resolve(arg), session.join("\n") + "\n");
+          await fs.writeFile(path.resolve(arg), session.join("\n") + "\n");
           console.log(green(`✓ Saved ${session.length} input(s) to ${arg}`));
         } catch (err) {
           console.error(
@@ -327,10 +327,10 @@ function replMyLang(mylangVersion = ""): Promise<void> {
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
-    prompt: PROMPT,
+    prompt: Promt,
     completer,
-    history: loadHistory(),
-    historySize: HISTORY_SIZE,
+    history: await loadHistory(),
+    historySize: HistorySixe,
   });
 
   rl.prompt();
@@ -347,7 +347,7 @@ function replMyLang(mylangVersion = ""): Promise<void> {
       if (/^\.[a-z]+/i.test(trimmed)) {
         await handleCommand(trimmed);
         if (!closed) {
-          rl.setPrompt(PROMPT);
+          rl.setPrompt(Promt);
           rl.prompt();
         }
         return;
@@ -359,7 +359,7 @@ function replMyLang(mylangVersion = ""): Promise<void> {
     const depth = bracketDepth(code);
 
     if (depth > 0) {
-      rl.setPrompt(CONTINUATION_PROMPT);
+      rl.setPrompt(ContinuationPromt);
       rl.prompt();
       rl.write("  ".repeat(depth));
       return;
@@ -367,7 +367,7 @@ function replMyLang(mylangVersion = ""): Promise<void> {
 
     buffer = [];
     await runCode(code);
-    rl.setPrompt(PROMPT);
+    rl.setPrompt(Promt);
     rl.prompt();
   });
 
@@ -375,7 +375,7 @@ function replMyLang(mylangVersion = ""): Promise<void> {
     if (buffer.length) {
       buffer = [];
       console.log(dim("\n(input cancelled)"));
-      rl.setPrompt(PROMPT);
+      rl.setPrompt(Promt);
     } else if (sigintOnce) {
       rl.close();
       return;

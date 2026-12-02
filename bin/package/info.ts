@@ -1,53 +1,26 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { cyan, green, yellow, red, dim } from "./utils/utils";
+import { normalizeBin } from "./bin";
+import { fileExists, readConfig } from "./utils/utils";
+import { cyan, green, yellow, red, dim } from "./utils/colors";
 
-interface InfoOptions {
-  json?: boolean;
-}
-
-const MODULES_DIR = ".module";
-const CACHE_DIR = path.join(".mylang", "cache");
-const LABEL_WIDTH = 13;
+const ModulesDir = ".module";
+const CacheDir = path.join(".mylang", "cache");
+const LabelWidtn = 13;
 const row = (label: string, value: string) =>
-  `  ${cyan(label.padEnd(LABEL_WIDTH))} ${value}`;
+  `  ${cyan(label.padEnd(LabelWidtn))} ${value}`;
 const missing = dim("-");
-
-async function exists(p: string): Promise<boolean> {
-  try {
-    await fs.access(p);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function readConfig(root: string): Promise<MyLangJSON | null> {
-  const filePath = path.join(root, "mylang.json");
-
-  let raw: string;
-  try {
-    raw = await fs.readFile(filePath, "utf8");
-  } catch {
-    return null;
-  }
-  try {
-    return JSON.parse(raw);
-  } catch (err) {
-    throw new Error(
-      `Failed to parse mylang.json: ${err instanceof Error ? err.message : err}`,
-    );
-  }
-}
 
 function formatAuthor(author: MyLangJSON["author"]): string | undefined {
   if (!author) return undefined;
   if (typeof author === "string") return author;
+
   const parts = [
     author.name,
     author.email && `<${author.email}>`,
     author.url && `(${author.url})`,
   ];
+
   return parts.filter(Boolean).join(" ") || undefined;
 }
 
@@ -102,7 +75,9 @@ async function describeDep(ref: string) {
   const [ownerRepo, gitRef] = ref.split("@");
   const [owner, repo] = (ownerRepo ?? "").split(":");
   const installed =
-    owner && repo ? await exists(path.join(MODULES_DIR, owner, repo)) : false;
+    owner && repo
+      ? await fileExists(path.join(ModulesDir, owner, repo))
+      : false;
 
   return { owner, repo, gitRef, installed, ref };
 }
@@ -110,16 +85,20 @@ async function describeDep(ref: string) {
 async function printDeps(
   title: string,
   deps: Record<string, string> | undefined,
+  verbose: boolean = false,
 ) {
-  const entries = Object.values(deps ?? {});
+  const entries = Object.entries(deps ?? {});
 
   if (!entries.length) return;
 
   console.log(`\n${cyan(`${title} (${entries.length})`)}`);
 
-  const described = await Promise.all(entries.map(describeDep));
+  const described = await Promise.all(
+    entries.map(([, spec]) => describeDep(spec)),
+  );
 
-  for (const dep of described) {
+  described.forEach((dep, i) => {
+    const [key, spec] = entries[i]!;
     const name = dep.owner && dep.repo ? `${dep.owner}/${dep.repo}` : dep.ref;
     const version = dep.gitRef ? dim(` @${dep.gitRef}`) : "";
 
@@ -128,7 +107,16 @@ async function printDeps(
         ? `  ${green("✓")} ${name}${version}`
         : `  ${red("✗")} ${name}${version} ${yellow("(not installed, run `mylang install`)")}`,
     );
-  }
+
+    if (verbose) {
+      if (key !== name) {
+        console.log(dim(`      key:  ${key}`));
+      }
+      if (spec !== name) {
+        console.log(dim(`      spec: ${spec}`));
+      }
+    }
+  });
 }
 
 async function showInfo(
@@ -136,7 +124,7 @@ async function showInfo(
   options: InfoOptions = {},
 ): Promise<void> {
   const root = process.cwd();
-  const config = await readConfig(root);
+  const config = await readConfig(root, false);
 
   if (!config) {
     console.log(yellow("No mylang.json found in the current directory."));
@@ -146,7 +134,30 @@ async function showInfo(
 
   const entry = config.main ?? config.entry;
   const scripts = config.scripts ?? {};
-  const cache = await dirStats(path.join(root, CACHE_DIR));
+  const bin = config.bin ?? {};
+  const cache = await dirStats(path.join(root, CacheDir));
+  const configPath = path.join(root, "mylang.json");
+  const cacheDir = path.join(root, CacheDir);
+  const entryPath = entry ? path.resolve(root, entry) : undefined;
+
+  const knownKeys = new Set([
+    "name",
+    "version",
+    "description",
+    "author",
+    "license",
+    "repository",
+    "homepage",
+    "keywords",
+    "main",
+    "entry",
+    "scripts",
+    "bin",
+    "dependencies",
+    "devDependencies",
+    "env",
+  ]);
+  const extraKeys = Object.keys(config).filter((k) => !knownKeys.has(k));
 
   if (options.json) {
     console.log(
@@ -162,6 +173,8 @@ async function showInfo(
           keywords: config.keywords,
           entry,
           scripts,
+          bin,
+          env: config.env,
           dependencies: config.dependencies ?? {},
           devDependencies: config.devDependencies ?? {},
           environment: {
@@ -170,6 +183,30 @@ async function showInfo(
             platform: `${process.platform} ${process.arch}`,
             cwd: root,
           },
+          ...(options.verbose && {
+            verbose: {
+              configPath,
+              entryPath,
+              entryExists: entryPath ? await fileExists(entryPath) : false,
+              cacheDir,
+              extraConfigKeys: Object.fromEntries(
+                extraKeys.map((k) => [
+                  k,
+                  (config as Record<string, unknown>)[k],
+                ]),
+              ),
+              environment: {
+                nodeExecPath: process.execPath,
+                pid: process.pid,
+                argv: process.argv,
+                mylangEnv: Object.fromEntries(
+                  Object.entries(process.env).filter(([k]) =>
+                    k.startsWith("MYLANG_"),
+                  ),
+                ),
+              },
+            },
+          }),
           cache,
         },
         null,
@@ -180,6 +217,9 @@ async function showInfo(
   }
 
   console.log(cyan("Project"));
+  if (options.verbose) {
+    console.log(row("Config:", configPath));
+  }
   console.log(row("Name:", config.name ?? missing));
   console.log(row("Version:", config.version ?? missing));
   console.log(row("Description:", config.description ?? missing));
@@ -194,17 +234,43 @@ async function showInfo(
     ),
   );
 
+  const envList =
+    (await fileExists(".env")) && !config.env
+      ? [".env"]
+      : [config.env ?? []].flat().filter(Boolean);
+
+  if (envList.length) {
+    for (const [i, file] of envList.entries()) {
+      const abs = path.resolve(root, file);
+      const ok = await fileExists(abs);
+
+      console.log(
+        row(
+          i === 0 ? "Env:" : "",
+          `${file} ${ok ? green("✓") : red("✗ file not found")}`,
+        ),
+      );
+
+      if (options.verbose) {
+        console.log(row("", dim(abs)));
+      }
+    }
+  } else {
+    console.log(row("Env:", missing));
+  }
+
   if (entry) {
-    const ok = await exists(path.join(root, entry));
+    const ok = await fileExists(path.join(root, entry));
 
     console.log(
       row("Entry:", `${entry} ${ok ? green("✓") : red("✗ file not found")}`),
     );
-  } else {
-    console.log(row("Entry:", missing));
+    if (options.verbose && entryPath) {
+      console.log(row("", dim(entryPath)));
+    }
   }
 
-  const scriptNames = Object.keys(scripts);
+  const scriptNames = typeof scripts === "string" ? [] : Object.keys(scripts);
 
   console.log(`\n${cyan(`Scripts (${scriptNames.length})`)}`);
 
@@ -220,14 +286,52 @@ async function showInfo(
     console.log(`  ${missing}`);
   }
 
-  await printDeps("Dependencies", config.dependencies);
-  await printDeps("Dev dependencies", config.devDependencies);
+  const binNames = normalizeBin(config, config.name ?? path.basename(root));
+  const binEntries = Object.entries(binNames);
+
+  if (binEntries.length) {
+    console.log(`\n${cyan(`Bin (${binEntries.length})`)}`);
+
+    const width = Math.max(...binEntries.map(([name]) => name.length));
+
+    for (const [name, file] of binEntries) {
+      let status = "";
+
+      if (options.verbose) {
+        const ok = await fileExists(path.resolve(root, file));
+        status = ` ${ok ? green("✓") : red("✗ file not found")}`;
+      }
+
+      console.log(`  ${cyan(name.padEnd(width))}  ${file}${status}`);
+    }
+
+    console.log(dim(`  run with: mylang exec <bin-name>`));
+    console.log(dim(`  install globally and run with: <bin-name> ...args`));
+  }
+
+  await printDeps("Dependencies", config.dependencies, options.verbose);
+  await printDeps("Dev dependencies", config.devDependencies, options.verbose);
 
   console.log(`\n${cyan("Environment")}`);
   console.log(row("MyLang:", `v${mylangVersion}`));
   console.log(row("Node:", process.version));
   console.log(row("Platform:", `${process.platform} ${process.arch}`));
   console.log(row("Directory:", root));
+  if (options.verbose) {
+    console.log(row("Node path:", process.execPath));
+    console.log(row("PID:", String(process.pid)));
+    console.log(row("Cache dir:", cacheDir));
+
+    const mylangEnv = Object.entries(process.env).filter(([k]) =>
+      k.startsWith("MYLANG_"),
+    );
+    if (mylangEnv.length) {
+      console.log(row("Env vars:", ""));
+      for (const [k, v] of mylangEnv) {
+        console.log(`  ${cyan(k)}=${v}`);
+      }
+    }
+  }
   console.log(
     row(
       "Cache:",
@@ -244,6 +348,7 @@ async function showInfo(
     "repository",
     "keywords",
   ] as const;
+
   const absent = recommended.filter((key) => {
     const value = config[key];
     return (
@@ -252,6 +357,15 @@ async function showInfo(
       (Array.isArray(value) && !value.length)
     );
   });
+
+  if (options.verbose && extraKeys.length) {
+    console.log(`\n${cyan("Other config fields")}`);
+    for (const key of extraKeys) {
+      const value = (config as Record<string, unknown>)[key];
+      console.log(row(`${key}:`, JSON.stringify(value)));
+    }
+  }
+
   if (absent.length) {
     console.log(`\n${yellow("Tip:")} add to mylang.json: ${absent.join(", ")}`);
   }

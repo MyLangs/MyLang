@@ -1,4 +1,16 @@
+import fs from "node:fs/promises";
+import { type Dirent } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { Worker } from "node:worker_threads";
+import { cyan, green, red, dim } from "../package/utils/colors";
+import { run as runFile } from "../../src/utils/utils";
+import { state as testState } from "../../library/test/state";
+import { security } from "../../src/security";
 import { colorsEnabled } from "../../src/output/colors";
+import { fileExists } from "./utils/utils";
+import { BaseError } from "../../src/errors/BaseError";
+
 /**
  * `mylang test` - discover and run MyLang test files.
  *
@@ -12,17 +24,9 @@ import { colorsEnabled } from "../../src/output/colors";
  * with code 1 when anything failed.
  */
 
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { Worker } from "node:worker_threads";
-import { run as runFile } from "../../src/utils/utils";
-import { state as testState } from "../../library/test/state";
-import { security } from "../../src/security";
-
-const TEST_SUFFIX = ".test.ml";
-const DEFAULT_DIRS = ["test", "tests", "spec"];
-const IGNORED_DIRS = new Set([
+const TestSuffix = ".test.ml";
+const DefaultDirs = ["test", "tests", "spec"];
+const IgnoredDirs = new Set([
   "node_modules",
   ".git",
   ".module",
@@ -30,30 +34,32 @@ const IGNORED_DIRS = new Set([
   "dist",
 ]);
 
-interface TestOptions {
-  filter?: string;
-  verbose?: boolean;
-  bail?: boolean;
-  color?: boolean;
-  reporter?: string;
-  /** How many files to run at once; 1 (the default) runs them in order. */
-  jobs?: number | string;
-}
-
-/** What one worker reports back about the file it ran. */
-interface WorkerResult {
-  relative: string;
-  output: string[];
-  failure: string | null;
-  passed: number;
-  failed: number;
-  skipped: number;
-  failures: Array<{ name: string; error: string; file: string }>;
-  skips: Array<{ name: string; reason: string; file: string }>;
-}
-
 /** The compiled worker, next to this file in `dist`. */
-const TEST_WORKER = path.join(__dirname, "testWorker.js");
+const TestWorker = path.join(__dirname, "testWorker.js");
+
+function printSummary(): void {
+  console.log("");
+  console.log("══════════════════════════════════════════════════════════");
+
+  if (testState.failed > 0) {
+    console.log(red("Failures:"));
+
+    for (const failure of testState.failures) {
+      const where = failure.file ? `${failure.file} › ` : "";
+
+      console.log(red(`  • ${where}${failure.name}`));
+      console.log(red(`      ${failure.error}`));
+    }
+
+    console.log("");
+  }
+
+  const line =
+    `Tests: ${testState.total}   Passed: ${testState.passed}   ` +
+    `Failed: ${testState.failed}   Skipped: ${testState.skipped}`;
+
+  console.log(testState.failed > 0 ? red(line) : green(line));
+}
 
 /** How many files to run at once, from `--jobs` and what the machine can do. */
 function resolveJobs(
@@ -63,47 +69,27 @@ function resolveJobs(
   if (requested === undefined) return 1;
 
   const asked = String(requested).trim().toLowerCase();
-  // Test files spend much of their time waiting on files and sockets, not on the CPU, so
-  // a thread per core is a floor rather than a ceiling: two threads help even on a
-  // two-core machine. The cap keeps a large machine from spawning more than the work needs.
   const wanted =
     asked === "auto" || asked === ""
       ? Math.max(2, Math.min(os.cpus().length, 8))
       : Number(asked);
 
   if (!Number.isInteger(wanted) || wanted < 1) {
-    throw new Error(
+    throw new BaseError(
       `--jobs expects a positive whole number or "auto", received "${requested}"`,
+      { code: "EINVAL", cause: { requested, asked } },
     );
   }
 
   return Math.max(1, Math.min(wanted, files));
 }
 
-/**
- * The parent's policy, in the plain shape a worker can rebuild it from.
- *
- * A test run in a worker is restricted exactly as the run that started it: the grants are
- * handed over as they stand, paths and hosts included. The counts are per-thread, since
- * each thread has its own files and sockets open.
- */
-function exportPolicy(): Record<string, any> {
-  return {
-    permissions: security.permissions.serialize(),
-    limits: {
-      maxMemory: security.limits.maxMemory,
-      timeout: security.limits.timeout,
-    },
-    counts: security.counters.serialize(),
-  };
-}
-
 /** Every `*.test.ml` below `dir`, sorted so runs are reproducible. */
-function collect(dir: string, found: string[] = []): string[] {
-  let entries: fs.Dirent[];
+async function collect(dir: string, found: string[] = []): Promise<string[]> {
+  let entries: Dirent[];
 
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
+    entries = await fs.readdir(dir, { withFileTypes: true });
   } catch {
     return found;
   }
@@ -114,54 +100,45 @@ function collect(dir: string, found: string[] = []): string[] {
     const full = path.join(dir, entry.name);
 
     if (entry.isDirectory()) {
-      if (IGNORED_DIRS.has(entry.name)) continue;
+      if (IgnoredDirs.has(entry.name)) continue;
 
-      collect(full, found);
+      await collect(full, found);
       continue;
     }
 
-    if (entry.isFile() && entry.name.endsWith(TEST_SUFFIX)) found.push(full);
+    if (entry.isFile() && entry.name.endsWith(TestSuffix)) found.push(full);
   }
 
   return found;
 }
 
 /** Work out which files a target refers to. */
-function resolveTargets(target: string | undefined): string[] {
+async function resolveTargets(target: string | undefined): Promise<string[]> {
   if (target) {
     const full = path.resolve(process.cwd(), target);
 
-    if (!fs.existsSync(full)) {
-      throw new Error(`No such test target: ${target}`);
+    if (!(await fileExists(full))) {
+      throw new BaseError(`No such test target: ${target}`, {
+        code: "ENOTFOUND",
+        files: [full],
+        cause: { target, full },
+      });
     }
 
-    return fs.statSync(full).isDirectory() ? collect(full) : [full];
+    return (await fs.stat(full)).isDirectory() ? await collect(full) : [full];
   }
 
-  for (const candidate of DEFAULT_DIRS) {
+  for (const candidate of DefaultDirs) {
     const full = path.resolve(process.cwd(), candidate);
 
-    if (fs.existsSync(full) && fs.statSync(full).isDirectory()) {
-      const files = collect(full);
+    if ((await fileExists(full)) && (await fs.stat(full)).isDirectory()) {
+      const files = await collect(full);
 
       if (files.length > 0) return files;
     }
   }
 
-  return collect(process.cwd());
-}
-
-function paint(text: string, color: string): string {
-  if (!testState.color) return text;
-
-  const codes: Record<string, string> = {
-    red: "\x1b[31m",
-    green: "\x1b[32m",
-    cyan: "\x1b[36m",
-    gray: "\x1b[90m",
-  };
-
-  return `${codes[color] ?? ""}${text}\x1b[0m`;
+  return await collect(process.cwd());
 }
 
 /** Run every selected test file, print the summary, and return the number of failures. */
@@ -169,7 +146,7 @@ async function runTests(
   target: string | undefined,
   options: TestOptions = {},
 ): Promise<number> {
-  const files = resolveTargets(target);
+  const files = await resolveTargets(target);
 
   testState.reset();
   testState.underRunner = true;
@@ -179,7 +156,7 @@ async function runTests(
   testState.filter = options.filter ?? null;
 
   if (files.length === 0) {
-    console.log(`No ${TEST_SUFFIX} files found.`);
+    console.log(`No ${TestSuffix} files found.`);
     return 0;
   }
 
@@ -187,15 +164,12 @@ async function runTests(
 
   console.log("");
   console.log(
-    paint(
+    cyan(
       `Running ${files.length} test file${files.length === 1 ? "" : "s"}` +
         (jobs > 1 ? ` on ${jobs} threads` : ""),
-      "cyan",
     ),
   );
 
-  // More than one job at a time means the files run in workers. Each worker reports its
-  // own counters, so `--bail` can only stop the files that have not started yet.
   if (jobs > 1) {
     await runInParallel(files, jobs, options);
 
@@ -211,12 +185,12 @@ async function runTests(
     const relative = path.relative(process.cwd(), file) || file;
 
     console.log("");
-    console.log(paint(relative, "gray"));
+    console.log(dim(relative));
 
     testState.currentFile = relative;
 
     try {
-      await runFile(fs.readFileSync(file).toString(), {
+      await runFile(await fs.readFile(file, "utf8"), {
         base: path.dirname(file),
         main: file,
         options,
@@ -230,9 +204,8 @@ async function runTests(
       });
 
       console.log(
-        paint(
+        red(
           `  ✗ ${relative} could not be executed: ${error?.message ?? error}`,
-          "red",
         ),
       );
 
@@ -260,13 +233,20 @@ async function runInParallel(
   jobs: number,
   options: TestOptions,
 ): Promise<void> {
-  const policy = exportPolicy();
   const queue = files.slice();
+  const policy = {
+    permissions: security.permissions.serialize(),
+    limits: {
+      maxMemory: security.limits.maxMemory,
+      timeout: security.limits.timeout,
+    },
+    counts: security.counters.serialize(),
+  };
 
   /** Fold one worker's report into the totals the summary prints. */
   const absorb = (result: WorkerResult): void => {
     console.log("");
-    console.log(paint(result.relative, "gray"));
+    console.log(dim(result.relative));
 
     for (const line of result.output) console.log(line);
 
@@ -286,10 +266,7 @@ async function runInParallel(
       });
 
       console.log(
-        paint(
-          `  ✗ ${result.relative} could not be executed: ${result.failure}`,
-          "red",
-        ),
+        red(`  ✗ ${result.relative} could not be executed: ${result.failure}`),
       );
     }
 
@@ -303,9 +280,8 @@ async function runInParallel(
     new Promise<void>((resolve) => {
       const relative = path.relative(process.cwd(), file) || file;
 
-      const worker = new Worker(TEST_WORKER, {
+      const worker = new Worker(TestWorker, {
         workerData: { file, relative, options, policy },
-        // a worker that writes straight to the terminal would interleave with the others
         stdout: true,
         stderr: true,
       });
@@ -367,28 +343,4 @@ async function runInParallel(
   await Promise.all(Array.from({ length: jobs }, () => thread()));
 }
 
-function printSummary(): void {
-  console.log("");
-  console.log("══════════════════════════════════════════════════════════");
-
-  if (testState.failed > 0) {
-    console.log(paint("Failures:", "red"));
-
-    for (const failure of testState.failures) {
-      const where = failure.file ? `${failure.file} › ` : "";
-
-      console.log(paint(`  • ${where}${failure.name}`, "red"));
-      console.log(paint(`      ${failure.error}`, "red"));
-    }
-
-    console.log("");
-  }
-
-  const line =
-    `Tests: ${testState.total}   Passed: ${testState.passed}   ` +
-    `Failed: ${testState.failed}   Skipped: ${testState.skipped}`;
-
-  console.log(testState.failed > 0 ? paint(line, "red") : paint(line, "green"));
-}
-
-export { runTests, collect, resolveTargets, type TestOptions };
+export { runTests, collect, resolveTargets };

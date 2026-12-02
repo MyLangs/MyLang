@@ -3,51 +3,36 @@ import path from "node:path";
 import readline from "node:readline/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { cyan, green, yellow, red, dim } from "./utils/utils";
+import { fileExists } from "./utils/utils";
+import { cyan, green, yellow, red, dim } from "./utils/colors";
 import { DEFAULT_PROJECT_CONFIG } from "../../prettier/options";
+import { BaseError } from "../../src/errors/BaseError";
 
 const execFileAsync = promisify(execFile);
 
-interface InitOptions {
-  yes?: boolean;
-  /** `--no-prettier` sets this to false */
-  prettier?: boolean;
-}
+const EntryTemplate = "";
 
-interface Answers {
-  name: string;
-  version: string;
-  description: string;
-  author: string;
-  license: string;
-  repository: string;
-  keywords: string[];
-  main: string;
-}
+const IgnoreEntries = [".module/", ".mylang/"];
+const Semver = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const NameRE = /^[a-z0-9][a-z0-9._-]*$/;
 
-interface PreviousConfig {
-  dependencies?: Record<string, string>;
-  devDependencies?: Record<string, string>;
-  /** formatter settings already in the file are kept as they are */
-  prettier?: Record<string, unknown>;
-}
-
-const ENTRY_TEMPLATE = "";
-
-const IGNORE_ENTRIES = [".module/", ".mylang/"];
-const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
-const NAME_RE = /^[a-z0-9][a-z0-9._-]*$/;
+const validators = {
+  name: (v: string) =>
+    NameRE.test(v)
+      ? undefined
+      : "Use lowercase letters, digits, '.', '_' or '-'",
+  version: (v: string) =>
+    Semver.test(v) ? undefined : "Use semver, e.g. 1.0.0",
+  main: (v: string) => {
+    if (!v.endsWith(".ml")) return "Entry file must end with .ml";
+    if (path.isAbsolute(v) || v.split(/[\\/]/).includes("..")) {
+      return "Use a relative path inside the project";
+    }
+    return undefined;
+  },
+};
 
 class CancelError extends Error {}
-
-async function exists(p: string): Promise<boolean> {
-  try {
-    await fs.access(p);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 async function git(args: string[], cwd: string): Promise<string | undefined> {
   try {
@@ -135,7 +120,6 @@ function buildConfig(
     },
     dependencies: previous.dependencies ?? {},
     ...(hasDev ? { devDependencies: previous.devDependencies } : {}),
-    // the formatter's settings: every option written out, so they can be seen and changed
     ...(withPrettier
       ? { prettier: previous.prettier ?? { ...DEFAULT_PROJECT_CONFIG } }
       : {}),
@@ -152,7 +136,7 @@ async function missingIgnoreEntries(root: string): Promise<string[]> {
       .split(/\r?\n/)
       .map((l) => l.trim().replace(/^\//, "").replace(/\/$/, "")),
   );
-  return IGNORE_ENTRIES.filter((e) => !present.has(e.replace(/\/$/, "")));
+  return IgnoreEntries.filter((e) => !present.has(e.replace(/\/$/, "")));
 }
 
 async function appendIgnore(root: string, entries: string[]): Promise<void> {
@@ -161,7 +145,7 @@ async function appendIgnore(root: string, entries: string[]): Promise<void> {
   try {
     content = await fs.readFile(filePath, "utf8");
   } catch {
-    /* создадим новый */
+    // ignore if the file doesn't exist
   }
   const prefix = content && !content.endsWith("\n") ? "\n" : "";
   const gap = content ? "\n" : "";
@@ -229,27 +213,6 @@ function createPrompter() {
   return { ask, confirm, close };
 }
 
-const validators = {
-  name: (v: string) =>
-    NAME_RE.test(v)
-      ? undefined
-      : "Use lowercase letters, digits, '.', '_' or '-'",
-  version: (v: string) =>
-    SEMVER.test(v) ? undefined : "Use semver, e.g. 1.0.0",
-  main: (v: string) => {
-    if (!v.endsWith(".ml")) return "Entry file must end with .ml";
-    if (path.isAbsolute(v) || v.split(/[\\/]/).includes("..")) {
-      return "Use a relative path inside the project";
-    }
-    return undefined;
-  },
-};
-
-interface Plan {
-  createEntry: boolean;
-  updateIgnore: string[];
-}
-
 async function writeProject(
   root: string,
   config: Record<string, unknown>,
@@ -265,7 +228,7 @@ async function writeProject(
   if (plan.createEntry) {
     const entryPath = path.join(root, answers.main);
     await fs.mkdir(path.dirname(entryPath), { recursive: true });
-    await fs.writeFile(entryPath, ENTRY_TEMPLATE);
+    await fs.writeFile(entryPath, EntryTemplate);
     console.log(`  ${green("✓")} ${answers.main}`);
   }
 
@@ -289,19 +252,20 @@ function printNextSteps() {
 async function packageInt(options: InitOptions = {}): Promise<void> {
   const root = process.cwd();
   const filePath = path.join(root, "mylang.json");
-  const fileExists = await exists(filePath);
+  const isFileExists = await fileExists(filePath);
   const defaults = await detectDefaults(root);
   const isGitProject =
-    (await exists(path.join(root, ".git"))) ||
-    (await exists(path.join(root, ".gitignore")));
+    (await fileExists(path.join(root, ".git"))) ||
+    (await fileExists(path.join(root, ".gitignore")));
 
   if (options.yes) {
-    if (fileExists) throw new Error('"mylang.json" already exists.');
+    if (isFileExists)
+      throw new BaseError('"mylang.json" already exists.', { code: "EEXIST" });
 
     console.log(cyan("Initializing project with default settings..."));
     const config = buildConfig(defaults, {}, options.prettier !== false);
     const plan: Plan = {
-      createEntry: !(await exists(path.join(root, defaults.main))),
+      createEntry: !(await fileExists(path.join(root, defaults.main))),
       updateIgnore: isGitProject ? await missingIgnoreEntries(root) : [],
     };
     await writeProject(root, config, defaults, plan);
@@ -319,7 +283,7 @@ async function packageInt(options: InitOptions = {}): Promise<void> {
     );
 
     let previous: PreviousConfig = {};
-    if (fileExists) {
+    if (isFileExists) {
       const overwrite = await prompter.confirm(
         `${yellow('"mylang.json" already exists.')} Overwrite?`,
         false,
@@ -380,7 +344,7 @@ async function packageInt(options: InitOptions = {}): Promise<void> {
 
     const plan: Plan = { createEntry: false, updateIgnore: [] };
 
-    if (!(await exists(path.join(root, answers.main)))) {
+    if (!(await fileExists(path.join(root, answers.main)))) {
       plan.createEntry = await confirm(`Create ${cyan(answers.main)}?`);
     }
 

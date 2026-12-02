@@ -1,18 +1,23 @@
-import fs from "node:fs";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
 import cliProgress from "cli-progress";
+import { fileExists } from "./utils/utils";
+import {
+  ModulesDir,
+  binDirOf,
+  globalRoot,
+  isOnPath,
+  linkPackageBins,
+  pathHint,
+  unlinkPackageBins,
+} from "./bin";
+import { BaseError } from "../../src/errors/BaseError";
 
 const execAsync = promisify(exec);
 
-interface InstallOptions {
-  dev?: boolean;
-  concurrency?: number;
-}
-
-const MODULES_DIR = ".module";
-const DEFAULT_CONCURRENCY = 6;
+const DefaultConcurrency = 6;
 
 function parsePackageRef(ref: string): {
   owner: string;
@@ -23,25 +28,54 @@ function parsePackageRef(ref: string): {
   const [owner, packageName] = ownerRepo!.split(":");
 
   if (!owner || !packageName) {
-    throw new Error(
+    throw new BaseError(
       `Invalid package format: "${ref}". Expected "owner:repository" or "owner:repository@ref".`,
+      {
+        code: "EINVAL",
+        cause: { ref },
+      },
     );
+  }
+
+  for (const part of [owner, packageName]) {
+    if (!/^[\w.-]+$/.test(part) || part.startsWith(".")) {
+      throw new BaseError(`Invalid package format: "${ref}".`, {
+        code: "EINVAL",
+        cause: { part, ref },
+      });
+    }
   }
 
   return { owner, packageName, ...(gitRef && { gitRef }) };
 }
 
+function resolveTarget(options: InstallOptions): Target {
+  const global = Boolean(options.global);
+  const root = global ? globalRoot() : process.cwd();
+
+  return { global, root, binDir: binDirOf(root, global) };
+}
+
 async function cloneOne(
   rawRef: string,
-): Promise<{ owner: string; packageName: string; skipped: boolean }> {
+  target: Target,
+): Promise<{
+  owner: string;
+  packageName: string;
+  skipped: boolean;
+  bins: LinkResult;
+}> {
   const { owner, packageName, gitRef } = parsePackageRef(rawRef);
-  const modulePath = path.join(MODULES_DIR, owner, packageName);
+  const label = `${owner}/${packageName}`;
+  const modulePath = path.join(target.root, ModulesDir, owner, packageName);
 
-  if (fs.existsSync(modulePath)) {
-    return { owner, packageName, skipped: true };
+  if (await fileExists(modulePath)) {
+    const bins = await linkPackageBins(modulePath, label, target.binDir);
+
+    return { owner, packageName, skipped: true, bins };
   }
 
-  fs.mkdirSync(path.dirname(modulePath), { recursive: true });
+  await fs.mkdir(path.dirname(modulePath), { recursive: true });
 
   try {
     await execAsync(
@@ -53,14 +87,36 @@ async function cloneOne(
       );
       await execAsync(`git -C "${modulePath}" checkout --quiet ${gitRef}`);
     }
+
+    const bins = await linkPackageBins(modulePath, label, target.binDir);
+
+    return { owner, packageName, skipped: false, bins };
   } catch (err) {
-    fs.rmSync(modulePath, { recursive: true, force: true });
-    throw new Error(
-      `Failed to install "${owner}/${packageName}": ${(err as Error).message}`,
+    await unlinkPackageBins(label, target.binDir);
+    await fs.rm(modulePath, { recursive: true, force: true });
+    throw new BaseError(
+      `Failed to install "${label}": ${(err as Error).message}`,
+      {
+        code: "EIO",
+        files: [modulePath],
+      },
     );
   }
+}
 
-  return { owner, packageName, skipped: false };
+/** Print what happened to a package's commands; nothing when it has none. */
+function reportBins(label: string, bins: LinkResult, target: Target) {
+  for (const name of bins.linked) {
+    console.log(`  \x1b[36mbin\x1b[0m ${name}  (${label})`);
+  }
+
+  for (const { name, reason } of bins.skipped) {
+    console.log(`  \x1b[33m! bin ${name} not linked: ${reason}\x1b[0m`);
+  }
+
+  if (target.global && bins.linked.length && !isOnPath(target.binDir)) {
+    console.log(`  ${pathHint(target.binDir)}`);
+  }
 }
 
 async function runWithConcurrency<T>(
@@ -86,32 +142,49 @@ async function runWithConcurrency<T>(
   return results;
 }
 
-function readConfig(filePath: string): MyLangJSON {
-  if (!fs.existsSync(filePath)) {
-    throw new Error(
+async function readConfig(
+  filePath: string,
+  target: Target,
+): Promise<MyLangJSON> {
+  if (!(await fileExists(filePath)) && target.global) {
+    await fs.mkdir(target.root, { recursive: true });
+
+    await writeConfig(filePath, {
+      name: "mylang-global",
+      version: "1.0.0",
+      dependencies: {},
+    } as MyLangJSON);
+  }
+
+  if (!(await fileExists(filePath))) {
+    throw new BaseError(
       '"mylang.json" not found in the current directory. Run `mylang init` first.',
+      { code: "ENOTFOUND", files: [filePath] },
     );
   }
-  return JSON.parse(fs.readFileSync(filePath, "utf8"));
+  return JSON.parse(await fs.readFile(filePath, "utf8"));
 }
 
-function writeConfig(filePath: string, config: MyLangJSON) {
-  fs.writeFileSync(filePath, JSON.stringify(config, null, 2) + "\n");
+async function writeConfig(filePath: string, config: MyLangJSON) {
+  await fs.writeFile(filePath, JSON.stringify(config, null, 2) + "\n");
 }
 
 async function installPackage(
   name?: string,
   options: InstallOptions = {},
 ): Promise<void> {
-  const filePath = path.join(process.cwd(), "mylang.json");
-  const config = readConfig(filePath);
-  const concurrency = options.concurrency ?? DEFAULT_CONCURRENCY;
+  const target = resolveTarget(options);
+  const filePath = path.join(target.root, "mylang.json");
+  const config = await readConfig(filePath, target);
+  const concurrency = options.concurrency ?? DefaultConcurrency;
 
   if (name) {
     const { owner, packageName } = parsePackageRef(name);
-    console.log(`Installing ${owner}/${packageName}...`);
+    console.log(
+      `Installing ${owner}/${packageName}${target.global ? " globally" : ""}...`,
+    );
 
-    const result = await cloneOne(name);
+    const result = await cloneOne(name, target);
 
     const bucket = options.dev ? "devDependencies" : "dependencies";
     config[bucket] = { ...(config[bucket] || {}), [result.packageName]: name };
@@ -122,6 +195,7 @@ async function installPackage(
         ? `\x1b[33m~ ${owner}/${packageName} already installed.\x1b[0m`
         : `\x1b[32m✓ ${owner}/${packageName} installed.\x1b[0m`,
     );
+    reportBins(`${owner}/${packageName}`, result.bins, target);
     return;
   }
 
@@ -136,7 +210,9 @@ async function installPackage(
     return;
   }
 
-  console.log(`Installing ${allPackages.length} package(s)...`);
+  console.log(
+    `Installing ${allPackages.length} package(s)${target.global ? " globally" : ""}...`,
+  );
 
   const progressBar = new cliProgress.SingleBar({
     format: "[ {bar} ] {percentage}% | {value}/{total} | {duration_formatted}",
@@ -149,15 +225,20 @@ async function installPackage(
   const installed: string[] = [];
   const skipped: string[] = [];
   const failed: { ref: string; error: string }[] = [];
+  const binReports: { label: string; bins: LinkResult }[] = [];
 
   await runWithConcurrency(
     allPackages,
     async (ref) => {
       try {
-        const result = await cloneOne(ref);
-        (result.skipped ? skipped : installed).push(
-          `${result.owner}/${result.packageName}`,
-        );
+        const result = await cloneOne(ref, target);
+        const label = `${result.owner}/${result.packageName}`;
+
+        (result.skipped ? skipped : installed).push(label);
+
+        if (result.bins.linked.length || result.bins.skipped.length) {
+          binReports.push({ label, bins: result.bins });
+        }
       } catch (err) {
         failed.push({ ref, error: (err as Error).message });
       }
@@ -175,6 +256,10 @@ async function installPackage(
   if (skipped.length) {
     console.log("\n\x1b[33m~ Already present:\x1b[0m");
     skipped.forEach((dep) => console.log(`  = ${dep}`));
+  }
+  if (binReports.length) {
+    console.log("\n\x1b[36mCommands:\x1b[0m");
+    binReports.forEach(({ label, bins }) => reportBins(label, bins, target));
   }
   if (failed.length) {
     console.log("\n\x1b[31m✗ Failed:\x1b[0m");

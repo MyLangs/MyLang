@@ -1,26 +1,7 @@
-import fs from "node:fs/promises";
-import path from "node:path";
 import { spawn } from "node:child_process";
-
-async function readConfig(root: string): Promise<MyLangJSON> {
-  const filePath = path.join(root, "mylang.json");
-  let raw: string;
-
-  try {
-    raw = await fs.readFile(filePath, "utf8");
-  } catch {
-    throw new Error(
-      '"mylang.json" not found in the current directory. Run `mylang init` first.',
-    );
-  }
-  try {
-    return JSON.parse(raw);
-  } catch (err) {
-    throw new Error(
-      `Failed to parse mylang.json: ${err instanceof Error ? err.message : err}`,
-    );
-  }
-}
+import { withBinPath } from "./bin";
+import { readConfig } from "./utils/utils";
+import { BaseError } from "../../src/errors/BaseError";
 
 function getScripts(config: MyLangJSON): Record<string, string> {
   const scripts = config.scripts;
@@ -50,7 +31,7 @@ function runShell(
 }
 
 async function listScripts(): Promise<void> {
-  const config = await readConfig(process.cwd());
+  const config = await readConfig(process.cwd(), false);
   const scripts = getScripts(config);
   const names = Object.keys(scripts);
 
@@ -78,21 +59,25 @@ async function packageScripts(
   }
 
   const root = process.cwd();
-  const config = await readConfig(root);
+  const config = await readConfig(root, false);
   const scripts = getScripts(config);
 
   if (!(name in scripts)) {
     const available = Object.keys(scripts);
 
-    throw new Error(
+    throw new BaseError(
       `Script "${name}" not found.` +
         (available.length
           ? ` Available: ${available.join(", ")}`
           : " No scripts defined in mylang.json."),
+      { code: "ENOTFOUND", cause: { name, scripts: available } },
     );
   }
 
-  const env: NodeJS.ProcessEnv = { ...process.env, MYLANG_SCRIPT: name };
+  const env: NodeJS.ProcessEnv = await withBinPath(
+    { ...process.env, MYLANG_SCRIPT: name },
+    root,
+  );
 
   const steps: { label: string; command: string }[] = [];
 
@@ -116,7 +101,10 @@ async function packageScripts(
 
     if (code !== 0) {
       process.exitCode = code;
-      throw new Error(`Script "${step.label}" exited with code ${code}`);
+      throw new BaseError(`Script "${step.label}" exited with code ${code}`, {
+        code: "ECODE",
+        cause: { label: step.label, code },
+      });
     }
   }
 }

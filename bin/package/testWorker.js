@@ -8,7 +8,7 @@
  * parallel output stays as readable as serial output.
  */
 
-const fs = require("node:fs");
+const fs = require("node:fs/promises");
 const path = require("node:path");
 const { parentPort, workerData } = require("node:worker_threads");
 
@@ -21,7 +21,6 @@ const {
   ResourceCounters,
 } = require("../../src/security");
 
-/** Lines the test file printed, in order. */
 const output = [];
 
 function capture() {
@@ -42,7 +41,6 @@ function capture() {
 async function main() {
   const { file, relative, options, policy } = workerData;
 
-  // the worker runs under the same policy as the parent
   security.configure(
     new Permissions(policy.permissions ?? {}),
     new ResourceLimits(policy.limits ?? {}),
@@ -62,7 +60,7 @@ async function main() {
   let failure = null;
 
   try {
-    await run(fs.readFileSync(file).toString(), {
+    await run(await fs.readFile(file, "utf8"), {
       base: path.dirname(file),
       main: file,
       options,

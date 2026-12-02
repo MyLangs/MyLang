@@ -6,6 +6,7 @@ import {
 } from "../../FunctionBuilder";
 import { Environment } from "../../../src/Environment";
 import { type StmtType } from "../../../src/ast/StmtType";
+import { security } from "../../../src/security";
 import { isTypeArgs } from "../../utils/utils";
 
 abstract class ProcessMethodBuilder extends FunctionBuilder {
@@ -311,7 +312,6 @@ const process = {
     versions: nodeProcess.versions,
     release: nodeProcess.release,
     config: nodeProcess.config,
-    env: nodeProcess.env,
   },
   getpid: GetPID,
   getppid: GetPPID,
@@ -333,5 +333,13 @@ const process = {
   hrTime: HrTime,
   hrTimeBigInt: HrTimeBigInt,
 };
+
+Object.defineProperty(process, "env", {
+  enumerable: true,
+  get() {
+    security.check("env");
+    return { ...nodeProcess.env };
+  },
+});
 
 module.exports = process;

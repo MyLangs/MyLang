@@ -1,8 +1,8 @@
 # 👻 MyLang2 Programming Language
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.3.0-green.svg)]()
-[![Build](https://img.shields.io/badge/build-stable-success.svg)]()
+[![Version](https://img.shields.io/badge/version-2.3.0-green.svg)](<>)
+[![Build](https://img.shields.io/badge/build-stable-success.svg)](<>)
 
 ---
 
@@ -52,7 +52,10 @@
 | [Overview](#-overview) and what is new in [2.3](#-new-in-v230) and [2.2](#-new-in-v220)                             | why this exists, and what changed                                                         |
 | [Core features](#core-features)                                                                                     | the shape of the language in one page                                                     |
 | [Built-in libraries](#built-in-libraries)                                                                           | the index, by area                                                                        |
-| [Installation and the command line](#installation--quick-start)                                                     | every flag `mylang` takes                                                                 |
+| [Installation and the command line](#installation--quick-start)                                                     | install, run, and every flag `mylang` takes                                               |
+| **[The `mylang` command](bin/README.md)**                                                                           | every command: `run`, `test`, `init`, `install`, `info`, `exec`, `link`, `repl`           |
+| [Packages and bin commands](bin/README.md#packages-and-commands-bin)                                                | `install owner:repo`, the `bin` field, `exec`, `link`                                     |
+| [Scripts](bin/README.md#scripts) and [environment files](bin/README.md#environment-files)                           | `pre`/`post` scripts, `--env`, the `env` field in `mylang.json`                           |
 | [Language syntax guide](#language-syntax-guide)                                                                     | variables, types, control flow, functions, structs, enums, errors, concurrency, modules   |
 | **[Library reference](#library-reference)**                                                                         | every library, with examples and the permissions it needs                                 |
 | [Permissions and resource limits](#-permissions-and-resource-limits)                                                | the flags, the two modes, what the sandbox covers                                         |
@@ -262,6 +265,9 @@ This simple example demonstrates the clean import syntax and straightforward fun
 mylang <file>                    # run a file
 mylang run <file|script>         # the same, or a script from mylang.json
 mylang test [target]             # run *.test.ml files
+mylang link [dir]                #  make this project's bin commands available globally (like npm link)
+mylang unlink [dir]              #  remove the global commands created by `mylang link`
+mylang exec [command] [args...]  #  run a command installed by a package (local first, then global); omit the name to list them
 mylang prettier [paths...]       # format .ml files (also: mylang fmt)
 mylang repl                      # an interactive session
 mylang init                      # start a project (with formatter settings)
@@ -274,12 +280,13 @@ mylang --version
 
 `mylang` and `mylang run` accept:
 
-| Flag             | Effect                                                  |
-| ---------------- | ------------------------------------------------------- |
-| `--watch [path]` | re-run when files change                                |
-| `--delay <ms>`   | how long to wait before re-running (default 1000)       |
-| `--no-cache`     | disable the execution cache                             |
-| `--verbose`      | print full error stacks, and the security policy in use |
+| Flag             | Effect                                                     |
+| ---------------- | ---------------------------------------------------------- |
+| `--watch [path]` | re-run when files change                                   |
+| `--delay <ms>`   | how long to wait before re-running (default 1000)          |
+| `--no-cache`     | disable the execution cache                                |
+| `--verbose`      | print full error stacks, and the security policy in use    |
+| `--env <files…>` | Load environment variables from these files or directories |
 
 `mylang`, `mylang run` and `mylang test` all accept the
 [permission flags](#-permissions-and-resource-limits):

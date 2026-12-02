@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import fs from "node:fs";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { Command } from "commander";
 import chokidar from "chokidar";
@@ -8,21 +8,21 @@ import { packageScripts } from "./package/runScripts";
 import { replMyLang } from "./package/replMyLang";
 import { installPackage } from "./package/install";
 import { uninstallPackage } from "./package/uninstall";
+import { execBin } from "./package/exec";
+import { unlinkProjectBins, runLink } from "./package/bin";
 import { showInfo } from "./package/info";
 import { run as runFile } from "../src/utils/utils";
 import { runTests } from "./package/runTests";
 import { runPrettier } from "../prettier/cli";
-import { security, integrity, parseSecurityFlags } from "../src/security";
-import { PermissionCodeError } from "../src/errors/runtime/PermissionError";
+import { fileExists, logError } from "./package/utils/utils";
 import {
-  takeNoColorsFlag,
-  disableColors,
-  paintText,
-} from "../src/output/colors";
+  isResourceLimit,
+  applySecurity,
+  saveLockFile,
+} from "./package/utils/perms";
+import { takeNoColorsFlag, disableColors } from "../src/output/colors";
+import { loadEnv } from "./package/utils/env";
 
-// Read before anything prints. `--no-colors` (or `--no-color`) is accepted anywhere on the
-// command line, before or after the command, and is removed so no command sees it as an
-// option it does not know.
 if (takeNoColorsFlag(process.argv)) disableColors();
 
 const pkg = require("../package.json");
@@ -74,101 +74,24 @@ function withSecurityOptions(command: Command): Command {
     .option("--max-tasks <n>", "most tasks and child processes running at once")
     .option("--max-workers <n>", "most worker threads running at once")
     .option(
+      "--env <files...>",
+      "load environment variables from these .env files",
+    )
+    .option(
       "--frozen",
       "refuse any remote import that is not already recorded in mylang.lock",
     );
 }
 
-/** Install the policy described by the flags. Called once per execution. */
-function applySecurity(base: string, options: Record<string, any>) {
-  const { permissions, limits, counters, used } = parseSecurityFlags(options, {
-    base,
-  });
-
-  security.configure(permissions, limits, counters);
-
-  // Remote imports are checked against `mylang.lock` at the project root.
-  integrity.configure(base, Boolean(options.frozen));
-
-  if (options.frozen) used.push("--frozen");
-
-  if (options.verbose && used.length > 0) {
-    console.error(`\x1b[90msecurity: ${used.join(" ")}\x1b[0m`);
-  }
-}
-
-/**
- * Write `mylang.lock` when a remote import was recorded during the run.
- * A failure here is reported and does not change the program's own outcome.
- */
-function saveLockFile(verbose: boolean) {
-  try {
-    const written = integrity.flush();
-
-    if (written && verbose) {
-      console.error(`\x1b[90mrecorded remote imports in ${written}\x1b[0m`);
-    }
-  } catch (error) {
-    console.error(
-      `\x1b[33mcould not write mylang.lock: ${(error as Error)?.message ?? error}\x1b[0m`,
-    );
-  }
-}
-
 program
+  .enablePositionalOptions()
   .name("mylang")
   .description("CLI for the MyLang programming language")
   .version(pkg.version, "-v, --version", "print MyLang version")
-  // read and removed before parsing (see the top of this file); declared for `--help`
   .option(
     "--no-colors",
     "turn colour off everywhere, the program's output included (also --no-color)",
   );
-
-/**
- * A program ended by `--timeout` or `--max-memory` is over, whatever it still had open.
- * Its resources were never released (that is what being aborted means), so an open server
- * or socket would otherwise keep the process alive long after the limit was reported.
- */
-function isResourceLimit(err: unknown): boolean {
-  const limits: string[] = [
-    PermissionCodeError.TimeLimitExceeded,
-    PermissionCodeError.MemoryLimitExceeded,
-    // A count limit leaves whatever the program had already opened still open. Without
-    // this the limit was reported and the process then sat there for ever, held alive by
-    // the sockets or files it was refused more of.
-    PermissionCodeError.ResourceLimitExceeded,
-  ];
-
-  // The error may arrive wrapped: a limit reached inside an assignment or a call comes
-  // back as that expression's error with the original underneath, so the chain has to be
-  // walked rather than only its first link examined.
-  let current: any = err;
-
-  for (let depth = 0; current && depth < 10; depth++) {
-    if (limits.includes(current.code)) return true;
-
-    if (typeof current.message === "string") {
-      for (const code of limits) {
-        if (current.message.includes(code)) return true;
-      }
-    }
-
-    current = current.cause ?? current.error ?? null;
-  }
-
-  return false;
-}
-
-function logError(err: unknown, verbose: boolean) {
-  if (verbose && err instanceof Error && err.stack) {
-    console.error(err.stack);
-  } else {
-    console.error(
-      paintText("31", String(err instanceof Error ? err.message : err)),
-    );
-  }
-}
 
 /**
  * Runs a single execution pass of the given file.
@@ -178,17 +101,22 @@ function logError(err: unknown, verbose: boolean) {
  * error or an uncaught throw. Callers must handle it, or Node reports it as an unhandled
  * rejection and prints a stack trace instead of the error.
  */
-function executeFile(
+async function executeFile(
   file: string,
   options: Record<string, any>,
 ): Promise<unknown> {
-  const base = path.join(process.cwd(), path.parse(file).dir);
+  // `path.resolve`, not `path.join(cwd, file)`: command launchers and `mylang exec`
+  // pass an absolute path, which joining would glue onto the working directory
+  const main = path.resolve(process.cwd(), file);
+  const base = path.dirname(main);
+
+  await loadEnv(options.global, options.env);
 
   applySecurity(process.cwd(), options);
 
-  return runFile(fs.readFileSync(file).toString(), {
+  return runFile(await fs.readFile(main, "utf8"), {
     base,
-    main: path.join(process.cwd(), file),
+    main,
     options,
   });
 }
@@ -197,7 +125,7 @@ function executeFile(
  * Shared implementation for both `mylang <file>` and `mylang run <target>`.
  * Handles optional --watch and consistent error reporting.
  */
-function runTarget(file: string, options: Record<string, any>) {
+async function runTarget(file: string, options: Record<string, any>) {
   if (options.watch !== undefined && options.watch !== false) {
     const watchPath =
       typeof options.watch === "string" && options.watch.length > 0
@@ -210,7 +138,7 @@ function runTarget(file: string, options: Record<string, any>) {
       `\x1b[32mWatching '${watchPath}' (delay ${delay}ms)...\x1b[0m`,
     );
 
-    const runOnce = () => {
+    const runOnce = async () => {
       console.clear();
       console.log(`\x1b[32mRunning '${file}'\x1b[0m`);
       try {
@@ -223,7 +151,7 @@ function runTarget(file: string, options: Record<string, any>) {
       }
     };
 
-    runOnce();
+    await runOnce();
 
     chokidar.watch(watchPath).on("change", () => {
       if (timeout) clearTimeout(timeout);
@@ -296,7 +224,11 @@ withSecurityOptions(
   const options = command.optsWithGlobals();
 
   try {
-    if (target && fs.existsSync(target) && fs.statSync(target).isFile()) {
+    if (
+      target &&
+      (await fileExists(target)) &&
+      (await fs.stat(target)).isFile()
+    ) {
       runTarget(target, options);
       return;
     }
@@ -335,6 +267,50 @@ withSecurityOptions(
     process.exitCode = 1;
   }
 });
+
+program
+  .command("link")
+  .description(
+    "make this project's bin commands available globally (like npm link)",
+  )
+  .argument("[dir]", "project directory", ".")
+  .action((dir) => runLink(dir));
+
+program
+  .command("unlink")
+  .description("remove the global commands created by `mylang link`")
+  .argument("[dir]", "project directory", ".")
+  .action(async (dir) => {
+    try {
+      const removed = await unlinkProjectBins(dir);
+      console.log(
+        removed.length
+          ? `\x1b[32m✓ unlinked ${removed.join(", ")}\x1b[0m`
+          : "Nothing to unlink.",
+      );
+    } catch (err) {
+      logError(err, false);
+      process.exitCode = 1;
+    }
+  });
+
+program
+  .command("exec")
+  .description(
+    "run a command installed by a package (local first, then global); omit the name to list them",
+  )
+  .argument("[command]", "command name")
+  .argument("[args...]", "arguments passed to the command")
+  .passThroughOptions()
+  .allowUnknownOption()
+  .action(async (name, args) => {
+    try {
+      await execBin(name, args);
+    } catch (err) {
+      logError(err, false);
+      process.exitCode = process.exitCode || 1;
+    }
+  });
 
 program
   .command("prettier")
@@ -416,9 +392,18 @@ program
   .alias("i")
   .description("install a package (omit name to install all dependencies)")
   .argument("[pkg]", "package name")
+  .option(
+    "-g, --global",
+    "install for every project (commands go to the global bin directory)",
+  )
+  .option("-D, --dev", "save to devDependencies")
+  .option("--verbose", "print full error stacks")
   .action(async (pkgName, options) => {
     try {
-      await installPackage(pkgName);
+      await installPackage(pkgName, {
+        global: options.global,
+        dev: options.dev,
+      });
     } catch (err) {
       logError(err, options.verbose);
       process.exitCode = 1;
@@ -430,10 +415,11 @@ program
   .aliases(["remove", "rm"])
   .description("remove an installed package")
   .argument("<pkg>", "package (owner:repo or repo)")
+  .option("-g, --global", "remove a globally installed package")
   .option("--verbose", "print full error stacks")
   .action(async (pkgName, options) => {
     try {
-      await uninstallPackage(pkgName);
+      await uninstallPackage(pkgName, { global: options.global });
     } catch (err) {
       logError(err, options.verbose);
       process.exitCode = 1;
@@ -461,13 +447,13 @@ const cache = program
 cache
   .command("clear")
   .description("remove cached execution data")
-  .action(() => {
+  .action(async () => {
     const cacheDir = path.join(process.cwd(), ".mylang", "cache");
-    if (!fs.existsSync(cacheDir)) {
+    if (!(await fileExists(cacheDir))) {
       console.log("Cache is already empty.");
       return;
     }
-    fs.rmSync(cacheDir, { recursive: true, force: true });
+    await fs.rm(cacheDir, { recursive: true, force: true });
     console.log(`\x1b[36mCache cleared (${cacheDir})\x1b[0m`);
   });
 

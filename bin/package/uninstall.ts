@@ -1,22 +1,14 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fileExists, readConfig } from "./utils/utils";
+import { ModulesDir, binDirOf, globalRoot, unlinkPackageBins } from "./bin";
+import { BaseError } from "../../src/errors/BaseError";
 
-const MODULES_DIR = ".module";
-const BUCKETS = ["dependencies", "devDependencies"] as const;
-const SAFE_NAME = /^[\w.-]+$/;
-
-async function exists(p: string): Promise<boolean> {
-  try {
-    await fs.access(p);
-    return true;
-  } catch {
-    return false;
-  }
-}
+const Buckets = ["dependencies", "devDependencies"] as const;
 
 function assertSafe(name: string, label: string) {
-  if (!SAFE_NAME.test(name) || name === "." || name === "..") {
-    throw new Error(`Invalid ${label}: "${name}"`);
+  if (!/^[\w.-]+$/.test(name) || name === "." || name === "..") {
+    throw new BaseError(`Invalid ${label}: "${name}"`, { code: "EINVAL" });
   }
 }
 
@@ -28,33 +20,30 @@ function parseRef(ref: string): { owner?: string; packageName: string } {
     assertSafe(parts[0]!, "package name");
     return { packageName: parts[0]! };
   }
+
   const [owner, packageName] = parts;
+
   if (parts.length !== 2 || !owner || !packageName) {
-    throw new Error(
+    throw new BaseError(
       `Invalid package format: "${ref}". Expected "owner:repository" or "repository".`,
+      { code: "EINVAL", cause: { ref } },
     );
   }
+
   assertSafe(owner, "owner");
   assertSafe(packageName, "package name");
-  return { owner, packageName };
-}
 
-async function readConfig(filePath: string): Promise<MyLangJSON> {
-  if (!(await exists(filePath))) {
-    throw new Error(
-      '"mylang.json" not found in the current directory. Run `mylang init` first.',
-    );
-  }
-  return JSON.parse(await fs.readFile(filePath, "utf8"));
+  return { owner, packageName };
 }
 
 async function resolveOwner(
   config: MyLangJSON,
   packageName: string,
+  modulesDir: string,
 ): Promise<string> {
   const owners = new Set<string>();
 
-  for (const bucket of BUCKETS) {
+  for (const bucket of Buckets) {
     const stored = config[bucket]?.[packageName];
     if (typeof stored === "string") {
       const owner = stored.split("@")[0]!.split(":")[0];
@@ -62,59 +51,87 @@ async function resolveOwner(
     }
   }
 
-  if (!owners.size && (await exists(MODULES_DIR))) {
-    const entries = await fs.readdir(MODULES_DIR, { withFileTypes: true });
+  if (!owners.size && (await fileExists(modulesDir))) {
+    const entries = await fs.readdir(modulesDir, { withFileTypes: true });
     const checks = await Promise.all(
       entries.map(async (entry) => ({
         name: entry.name,
         found:
           entry.isDirectory() &&
-          (await exists(path.join(MODULES_DIR, entry.name, packageName))),
+          !entry.name.startsWith(".") &&
+          (await fileExists(path.join(modulesDir, entry.name, packageName))),
       })),
     );
+
     for (const { name, found } of checks) {
       if (found) owners.add(name);
     }
   }
 
-  if (!owners.size)
-    throw new Error(`Package "${packageName}" is not installed.`);
+  if (!owners.size) {
+    throw new BaseError(`Package "${packageName}" is not installed.`, {
+      code: "ENOTFOUND",
+      cause: { packageName },
+    });
+  }
+
   if (owners.size > 1) {
     const list = [...owners].map((o) => `${o}:${packageName}`).join(", ");
-    throw new Error(
+
+    throw new BaseError(
       `Ambiguous package "${packageName}". Specify the owner: ${list}`,
+      { code: "EINVAL", cause: { packageName, owners: [...owners] } },
     );
   }
   return [...owners][0]!;
 }
 
-async function uninstallPackage(ref?: string): Promise<void> {
+async function uninstallPackage(
+  ref?: string,
+  options: UninstallOptions = {},
+): Promise<void> {
   if (!ref) {
-    throw new Error("Specify a package: mylang uninstall <owner:repo | repo>");
+    throw new BaseError(
+      "Specify a package: mylang uninstall <owner:repo | repo>",
+      { code: "EINVAL" },
+    );
   }
 
-  const filePath = path.join(process.cwd(), "mylang.json");
-  const config = await readConfig(filePath);
+  const isGlobal = Boolean(options.global);
+  const root = isGlobal ? globalRoot() : process.cwd();
+  const modulesDir = path.join(root, ModulesDir);
+  const binDir = binDirOf(root, isGlobal);
+  const filePath = path.join(root, "mylang.json");
+  const config = await readConfig(root, isGlobal);
 
   const parsed = parseRef(ref);
   const packageName = parsed.packageName;
-  const owner = parsed.owner ?? (await resolveOwner(config, packageName));
+  const owner =
+    parsed.owner ?? (await resolveOwner(config, packageName, modulesDir));
 
   let removedDir = false;
   const removedFrom: string[] = [];
 
-  const modulePath = path.join(MODULES_DIR, owner, packageName);
-  if (await exists(modulePath)) {
+  const removedBins = await unlinkPackageBins(
+    `${owner}/${packageName}`,
+    binDir,
+  );
+
+  const modulePath = path.join(modulesDir, owner, packageName);
+  if (await fileExists(modulePath)) {
     await fs.rm(modulePath, { recursive: true, force: true });
     removedDir = true;
 
-    const ownerDir = path.join(MODULES_DIR, owner);
-    if ((await exists(ownerDir)) && (await fs.readdir(ownerDir)).length === 0) {
+    const ownerDir = path.join(modulesDir, owner);
+    if (
+      (await fileExists(ownerDir)) &&
+      (await fs.readdir(ownerDir)).length === 0
+    ) {
       await fs.rmdir(ownerDir);
     }
   }
 
-  for (const bucket of BUCKETS) {
+  for (const bucket of Buckets) {
     const stored = config[bucket]?.[packageName];
     if (typeof stored !== "string") continue;
 
@@ -129,15 +146,22 @@ async function uninstallPackage(ref?: string): Promise<void> {
     await fs.writeFile(filePath, JSON.stringify(config, null, 2) + "\n");
   }
 
-  if (!removedDir && !removedFrom.length) {
-    throw new Error(`Package "${owner}/${packageName}" is not installed.`);
+  if (!removedDir && !removedFrom.length && !removedBins.length) {
+    throw new BaseError(
+      `Package "${owner}/${packageName}" is not installed${isGlobal ? " globally" : ""}.`,
+      { code: "ENOTFOUND", cause: { owner, packageName } },
+    );
   }
 
   console.log(`\x1b[32m✓ ${owner}/${packageName} removed.\x1b[0m`);
 
+  if (removedBins.length) {
+    console.log(`  \x1b[36mbin\x1b[0m removed: ${removedBins.join(", ")}`);
+  }
+
   if (!removedDir) {
     console.log(
-      `\x1b[33m~ Files were not found in ${MODULES_DIR}, config entry removed.\x1b[0m`,
+      `\x1b[33m~ Files were not found in ${modulesDir}, config entry removed.\x1b[0m`,
     );
   }
 

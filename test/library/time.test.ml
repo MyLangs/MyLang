@@ -414,7 +414,7 @@ describe("time: Stopwatch", func() {
     sw.clearAllIntervals();
     var seen = ticks;
     assert.greater(seen, 0);
-    wait spawn time.Sleep(50);
+    wait spawn time.Sleep(100);
     assert.equal(ticks, seen);
   });
 
