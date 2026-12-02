@@ -21,7 +21,6 @@ abstract class WaitBuilder extends FunctionBuilder {
     };
   }
 
-  /** wait.xxx(task1, task2, task3) or wait.xxx([task1, task2, task3]) */
   protected collect(): { value: any; handler: Spawn<any> }[] {
     const tasks: any[] =
       this.args.length === 1 && Array.isArray(this.args[0])

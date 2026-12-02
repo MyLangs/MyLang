@@ -31,6 +31,7 @@ class TryCatchStatement extends StmtType {
   *evaluate(score: Environment): Gen<any> {
     try {
       const callEnvironment = new Environment(score);
+
       return yield this.tryBlock.evaluate(callEnvironment);
     } catch (err) {
       if (!this.catchBlock) {

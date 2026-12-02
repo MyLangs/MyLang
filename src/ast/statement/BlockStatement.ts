@@ -5,7 +5,7 @@ import { DeferDeclaration } from "../declaration/DeferDeclaration";
 import { AssignmentExpression } from "../expression/AssignmentExpression";
 import { UpdateExpression } from "../expression/UpdateExpression";
 import { runtime } from "../../runtime/Runtime";
-import { lift, TICK, type Gen } from "../../runtime/coroutine";
+import { lift, Tick, type Gen } from "../../runtime/coroutine";
 
 type Deferred = [Environment, DeferDeclaration] | [Environment, Function];
 
@@ -51,7 +51,7 @@ class BlockStatement extends StmtType {
           }
 
           if (runtime.scheduler.shouldYield()) {
-            yield TICK;
+            yield Tick;
           }
 
           const blockStatement = this.body[i]!;

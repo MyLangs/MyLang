@@ -103,6 +103,7 @@ class MemberExpression extends StmtType {
       ) {
         throw new BaseError(
           `Access to property '${String(propertyKey)}' is not allowed`,
+          { cause: { propertyKey } },
         );
       }
 
@@ -111,9 +112,17 @@ class MemberExpression extends StmtType {
       const value = getMember(objectValue, propertyKey);
 
       if (!this.optional && value === undefined) {
-        throw new BaseError(
-          `Property '${String(propertyKey)}' does not exist on object`,
-        );
+        if (Array.isArray(objectValue)) {
+          throw new BaseError(
+            `Index '${String(propertyKey)}' does not exist on array`,
+            { cause: { propertyKey } },
+          );
+        } else {
+          throw new BaseError(
+            `Property '${String(propertyKey)}' does not exist on object`,
+            { cause: { propertyKey } },
+          );
+        }
       }
 
       return value === undefined ? null : value;

@@ -47,6 +47,8 @@ function applyAssignment(
       return current ** right;
     case TokenType.OperatorAndAssign:
       return current && right;
+    case TokenType.OperatorNullishAssign:
+      return current ?? right;
     case TokenType.OperatorOrAssign:
       return current || right;
     case TokenType.OperatorBitAndAssign:
@@ -122,7 +124,10 @@ class AssignmentExpression extends StmtType {
 
         if (
           (this.assignType === TokenType.OperatorAndAssign && !leftValue) ||
-          (this.assignType === TokenType.OperatorOrAssign && leftValue)
+          (this.assignType === TokenType.OperatorOrAssign && leftValue) ||
+          (this.assignType === TokenType.OperatorNullishAssign &&
+            leftValue !== null &&
+            leftValue !== undefined)
         ) {
           return leftValue;
         }
@@ -164,6 +169,8 @@ class AssignmentExpression extends StmtType {
             return score.update(this.left.value, leftValue ** rightValue);
           case TokenType.OperatorAndAssign:
             return score.update(this.left.value, leftValue && rightValue);
+          case TokenType.OperatorNullishAssign:
+            return score.update(this.left.value, leftValue ?? rightValue);
           case TokenType.OperatorOrAssign:
             return score.update(this.left.value, leftValue || rightValue);
           case TokenType.OperatorBitAndAssign:
@@ -238,7 +245,10 @@ class AssignmentExpression extends StmtType {
 
             if (
               (this.assignType === TokenType.OperatorAndAssign && !current) ||
-              (this.assignType === TokenType.OperatorOrAssign && current)
+              (this.assignType === TokenType.OperatorOrAssign && current) ||
+              (this.assignType === TokenType.OperatorNullishAssign &&
+                current !== null &&
+                current !== undefined)
             ) {
               return current;
             }
@@ -325,7 +335,10 @@ class AssignmentExpression extends StmtType {
 
           if (
             (this.assignType === TokenType.OperatorAndAssign && !current) ||
-            (this.assignType === TokenType.OperatorOrAssign && current)
+            (this.assignType === TokenType.OperatorOrAssign && current) ||
+            (this.assignType === TokenType.OperatorNullishAssign &&
+              current !== null &&
+              current !== undefined)
           ) {
             return current;
           }

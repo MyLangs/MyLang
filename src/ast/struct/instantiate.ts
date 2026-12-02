@@ -8,7 +8,7 @@ import {
   staticsOf,
   isLanguageSymbol,
   languageSymbolName,
-  LANGUAGE_SYMBOL_NAMES,
+  LanguageSymbolNames,
   type MemberModifiers,
   type StructModifiers,
   type StructSymbolMethod,
@@ -61,7 +61,7 @@ function* evaluateSymbolMembers(
     const evaluatedKey = yield key.evaluate(scope);
 
     if (!isLanguageSymbol(evaluatedKey)) {
-      const allowed = [...LANGUAGE_SYMBOL_NAMES.values()].join(" or ");
+      const allowed = [...LanguageSymbolNames.values()].join(" or ");
 
       throw new BaseError(
         `A struct member named in brackets must be ${allowed}, ` +

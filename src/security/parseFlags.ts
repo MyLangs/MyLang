@@ -1,3 +1,23 @@
+import {
+  Permissions,
+  PermissonKinds,
+  isPermissionKind,
+  splitList,
+  type Grant,
+  type PermissionKind,
+} from "./Permissions";
+import { ResourceLimits, parseSize, parseDuration } from "./ResourceLimits";
+import {
+  ResourceCounters,
+  CountedKinds,
+  Descriptions,
+  type ResourceCountLimits,
+} from "./ResourceCounters";
+import {
+  PermissionError,
+  PermissionCodeError,
+} from "../errors/runtime/PermissionError";
+
 /**
  * Turns the security command-line flags into a `Permissions` policy and `ResourceLimits`.
  *
@@ -8,36 +28,14 @@
  * `--allow-all` / `-A`, `--max-memory=<size>`, `--timeout=<duration>`.
  */
 
-import {
-  Permissions,
-  PERMISSION_KINDS,
-  isPermissionKind,
-  splitList,
-  type Grant,
-  type PermissionKind,
-} from "./Permissions";
-import { ResourceLimits, parseSize, parseDuration } from "./ResourceLimits";
-import {
-  ResourceCounters,
-  COUNTED_KINDS,
-  DESCRIPTIONS,
-  type ResourceCountLimits,
-} from "./ResourceCounters";
-import {
-  PermissionError,
-  PermissionCodeError,
-} from "../errors/runtime/PermissionError";
-
 interface SecurityOptions {
   permissions: Permissions;
   limits: ResourceLimits;
   counters: ResourceCounters;
-  /** The flags that were recognised, for `--verbose` output and `mylang info`. */
   used: string[];
 }
 
 interface ParseFlagsInit {
-  /** Directory that relative path grants resolve against. */
   base?: string;
 }
 
@@ -76,10 +74,10 @@ function parseSecurityFlags(
 
   if (allowAll) {
     used.push("--allow-all");
-    for (const kind of PERMISSION_KINDS) allow[kind] = true;
+    for (const kind of PermissonKinds) allow[kind] = true;
   }
 
-  for (const kind of PERMISSION_KINDS) {
+  for (const kind of PermissonKinds) {
     const allowKey = camel(`allow-${kind}`);
     const denyKey = camel(`deny-${kind}`);
 
@@ -148,8 +146,8 @@ function parseSecurityFlags(
   // `--max-open-files`, `--max-connections`, `--max-tasks`, `--max-workers`
   const counts: ResourceCountLimits = {};
 
-  for (const kind of COUNTED_KINDS) {
-    const flag = DESCRIPTIONS[kind].flag;
+  for (const kind of CountedKinds) {
+    const flag = Descriptions[kind].flag;
     const key = camel(flag.slice(2));
     const raw = options[key] ?? options[flag.slice(2)];
 

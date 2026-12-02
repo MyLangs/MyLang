@@ -31,10 +31,12 @@ import {
  * (`--allow-read=./data,./tmp`, `--allow-net=api.telegram.org`).
  */
 
+type Grant = boolean | string[];
+
 type PermissionKind =
   "read" | "write" | "net" | "env" | "process" | "sys" | "worker";
 
-const PERMISSION_KINDS: readonly PermissionKind[] = [
+const PermissonKinds: readonly PermissionKind[] = [
   "read",
   "write",
   "net",
@@ -43,8 +45,6 @@ const PERMISSION_KINDS: readonly PermissionKind[] = [
   "sys",
   "worker",
 ];
-
-type Grant = boolean | string[];
 
 interface PermissionsInit {
   /** Explicit allow lists, keyed by kind. */
@@ -56,7 +56,7 @@ interface PermissionsInit {
 }
 
 function isPermissionKind(value: string): value is PermissionKind {
-  return (PERMISSION_KINDS as readonly string[]).includes(value);
+  return (PermissonKinds as readonly string[]).includes(value);
 }
 
 /** Split `a,b , c` into `["a", "b", "c"]`, dropping empties. */
@@ -173,7 +173,7 @@ class Permissions {
   constructor(init: PermissionsInit = {}) {
     this.base = init.base ?? process.cwd();
 
-    for (const kind of PERMISSION_KINDS) {
+    for (const kind of PermissonKinds) {
       const grant = init.allow?.[kind];
       if (grant !== undefined)
         this.allow.set(kind, this.normalize(kind, grant));
@@ -195,7 +195,7 @@ class Permissions {
   describe(): Record<string, string> {
     const summary: Record<string, string> = {};
 
-    for (const kind of PERMISSION_KINDS) {
+    for (const kind of PermissonKinds) {
       const refusal = this.denied.get(kind);
 
       if (refusal === true) {
@@ -354,7 +354,7 @@ class Permissions {
 export {
   Permissions,
   resolveLinks,
-  PERMISSION_KINDS,
+  PermissonKinds,
   isPermissionKind,
   parseNetTarget,
   splitList,

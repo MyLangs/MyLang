@@ -27,7 +27,7 @@ import { Environment } from "../../src/Environment";
 import { type StmtType } from "../../src/ast/StmtType";
 import { type Gen, park } from "../../src/runtime/coroutine";
 import { createResource } from "../kernel/resource";
-import { security, PERMISSION_KINDS } from "../../src/security";
+import { security, PermissonKinds } from "../../src/security";
 
 const PKG = { name: "process", path: __dirname };
 
@@ -472,7 +472,7 @@ class Permissions extends ProcessMethodBuilder {
       ...described,
       maxMemory: limits["maxMemory"],
       timeout: limits["timeout"],
-      [Environment.SymbolFormatedText]: `Permissions { ${PERMISSION_KINDS.map(
+      [Environment.SymbolFormatedText]: `Permissions { ${PermissonKinds.map(
         (kind) => `${kind}: ${described[kind]}`,
       ).join(", ")} }`,
     };
@@ -486,10 +486,10 @@ class Can extends ProcessMethodBuilder {
 
     this.assertString(kind, "kind");
 
-    if (!(PERMISSION_KINDS as readonly string[]).includes(kind)) {
+    if (!(PermissonKinds as readonly string[]).includes(kind)) {
       throw this.throwErrorFormatters(
         new Error(
-          `unknown permission "${kind}". Known: ${PERMISSION_KINDS.join(", ")}`,
+          `unknown permission "${kind}". Known: ${PermissonKinds.join(", ")}`,
         ),
       );
     }

@@ -19,7 +19,7 @@ import {
 /** The things that are counted. */
 type CountedKind = "file" | "connection" | "task" | "worker";
 
-const COUNTED_KINDS: readonly CountedKind[] = [
+const CountedKinds: readonly CountedKind[] = [
   "file",
   "connection",
   "task",
@@ -27,7 +27,7 @@ const COUNTED_KINDS: readonly CountedKind[] = [
 ];
 
 /** What each kind is called in a message, and which flag raises it. */
-const DESCRIPTIONS: Record<CountedKind, { noun: string; flag: string }> = {
+const Descriptions: Record<CountedKind, { noun: string; flag: string }> = {
   file: { noun: "open file", flag: "--max-open-files" },
   connection: { noun: "network connection", flag: "--max-connections" },
   task: { noun: "running task", flag: "--max-tasks" },
@@ -35,7 +35,7 @@ const DESCRIPTIONS: Record<CountedKind, { noun: string; flag: string }> = {
 };
 
 function isCountedKind(value: string): value is CountedKind {
-  return (COUNTED_KINDS as readonly string[]).includes(value);
+  return (CountedKinds as readonly string[]).includes(value);
 }
 
 type Limits = Partial<Record<CountedKind, number | null>>;
@@ -46,7 +46,7 @@ class ResourceCounters {
   private readonly peak = new Map<CountedKind, number>();
 
   constructor(limits: Limits = {}) {
-    for (const kind of COUNTED_KINDS) {
+    for (const kind of CountedKinds) {
       const limit = limits[kind];
 
       if (typeof limit === "number" && limit > 0) this.limits.set(kind, limit);
@@ -84,7 +84,7 @@ class ResourceCounters {
     const limit = this.limits.get(kind);
 
     if (limit !== undefined && current >= limit) {
-      const { noun, flag } = DESCRIPTIONS[kind];
+      const { noun, flag } = Descriptions[kind];
 
       throw new PermissionError(PermissionCodeError.ResourceLimitExceeded, {
         noun,
@@ -110,7 +110,7 @@ class ResourceCounters {
   describe(): Record<string, string> {
     const summary: Record<string, string> = {};
 
-    for (const kind of COUNTED_KINDS) {
+    for (const kind of CountedKinds) {
       const limit = this.limits.get(kind);
 
       summary[kind] =
@@ -131,9 +131,9 @@ class ResourceCounters {
 
 export {
   ResourceCounters,
-  COUNTED_KINDS,
+  CountedKinds,
   isCountedKind,
-  DESCRIPTIONS,
+  Descriptions,
   type CountedKind,
   type Limits as ResourceCountLimits,
 };

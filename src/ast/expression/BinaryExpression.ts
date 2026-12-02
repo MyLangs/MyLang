@@ -37,14 +37,18 @@ class BinaryExpression extends StmtType {
     try {
       const left = (yield this.left.evaluate(score)) as any;
 
-      // `&&` and `||` short-circuit: the right operand is evaluated only when
-      // it can influence the result.
       if (this.operator === OperatorType.And) {
         return left ? yield this.right.evaluate(score) : left;
       }
 
       if (this.operator === OperatorType.Or) {
         return left ? left : yield this.right.evaluate(score);
+      }
+
+      if (this.operator === OperatorType.Nullish) {
+        return left !== null && left !== undefined
+          ? left
+          : yield this.right.evaluate(score);
       }
 
       const right = yield this.right.evaluate(score);

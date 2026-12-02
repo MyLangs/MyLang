@@ -21,6 +21,7 @@ class IdentifierLiteral extends StmtType {
         const owner = score.getEnvironmentWithKey(this.value) ?? score;
         return yield lift(score.get(this.value)?.evaluate(owner));
       }
+
       return score.get(this.value);
     } catch (err) {
       throw this.throwErrorFormatters(err, score);

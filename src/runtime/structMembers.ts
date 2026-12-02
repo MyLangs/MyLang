@@ -1,3 +1,6 @@
+import { Environment } from "../Environment";
+import { BaseError } from "../errors/BaseError";
+
 /**
  * Access rules for struct members.
  *
@@ -17,17 +20,14 @@
  * struct and stays blocked outside it, which a purely syntactic `this.x` rule could not do.
  */
 
-import { Environment } from "../Environment";
-import { BaseError } from "../errors/BaseError";
+/** Declared modifiers of a struct, keyed by member name. */
+type StructModifiers = Record<string, MemberModifiers>;
 
 /** Per-member flags collected by the parser. */
 interface MemberModifiers {
   private: boolean;
   static: boolean;
 }
-
-/** Declared modifiers of a struct, keyed by member name. */
-type StructModifiers = Record<string, MemberModifiers>;
 
 /**
  * A member of a struct whose name is a language symbol rather than an identifier:
@@ -37,7 +37,7 @@ type StructModifiers = Record<string, MemberModifiers>;
  *     }
  *
  * `key` is the expression inside the brackets; it is evaluated once per instance, when
- * the instance is built, and must come out as one of `LANGUAGE_SYMBOL_NAMES` below.
+ * the instance is built, and must come out as one of `LanguageSymbolNames` below.
  * `method` is the function itself, named `[symbol.dispose]` for stack traces.
  */
 interface StructSymbolMethod {
@@ -50,19 +50,21 @@ interface StructSymbolMethod {
  * language's own protocol symbols qualify: a struct cannot hide arbitrary data behind a
  * symbol key, which would be invisible to `for ... in`, `objects.keys` and `json`.
  */
-const LANGUAGE_SYMBOL_NAMES: ReadonlyMap<symbol, string> = new Map([
+const LanguageSymbolNames: ReadonlyMap<symbol, string> = new Map([
   [Environment.SymbolDeferred, "symbol.dispose"],
   [Environment.SymbolIterator, "symbol.iterator"],
 ]);
 
+const EMPTY: ReadonlySet<string> = new Set();
+
 /** Is `value` a symbol a struct member may be named after? */
 function isLanguageSymbol(value: unknown): value is symbol {
-  return typeof value === "symbol" && LANGUAGE_SYMBOL_NAMES.has(value);
+  return typeof value === "symbol" && LanguageSymbolNames.has(value);
 }
 
 /** `symbol.dispose` for the dispose symbol, and so on. */
 function languageSymbolName(value: symbol): string {
-  return LANGUAGE_SYMBOL_NAMES.get(value) ?? String(value);
+  return LanguageSymbolNames.get(value) ?? String(value);
 }
 
 function noModifiers(): MemberModifiers {
@@ -84,8 +86,6 @@ function privateNames(instance: any): ReadonlySet<string> {
 
   return names instanceof Set ? names : EMPTY;
 }
-
-const EMPTY: ReadonlySet<string> = new Set();
 
 /**
  * May the code running right now reach `key` on `target`?
@@ -162,7 +162,7 @@ export {
   noModifiers,
   isLanguageSymbol,
   languageSymbolName,
-  LANGUAGE_SYMBOL_NAMES,
+  LanguageSymbolNames,
   type MemberModifiers,
   type StructModifiers,
   type StructSymbolMethod,

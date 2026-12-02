@@ -50,20 +50,16 @@ class DestructuringDeclaration extends StmtType {
   *evaluate(score: Environment): Gen<any> {
     const source = yield this.value.evaluate(score);
 
-    const fail = (what: string): never => {
-      throw new AssignmentError(AssignmentCodeError.AssignmentInvalid, {
-        err: `cannot destructure ${what} as ${this.kind === "array" ? "an array" : "an object"}`,
-        files: score.get("import").paths,
-      });
-    };
-
     let read: (target: DestructuringTarget, index: number) => any;
 
     if (this.kind === "array") {
       const type = isTypeArgs(source);
 
       if (type !== "array" && type !== "string") {
-        fail(type);
+        throw new AssignmentError(AssignmentCodeError.AssignmentInvalid, {
+          err: `cannot destructure ${type} as an array`,
+          files: score.get("import").paths,
+        });
       }
 
       const items: any[] = Array.from(source);
@@ -74,7 +70,10 @@ class DestructuringDeclaration extends StmtType {
       const type = isTypeArgs(source);
 
       if (type !== "object" && type !== "struct") {
-        fail(type);
+        throw new AssignmentError(AssignmentCodeError.AssignmentInvalid, {
+          err: `cannot destructure ${type} as an object`,
+          files: score.get("import").paths,
+        });
       }
 
       read = (target) =>

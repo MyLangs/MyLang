@@ -17,7 +17,7 @@
  * colouring their own output, and a program's explicit colours are left to the program.
  */
 
-const ENV_FLAG = "MYLANG_NO_COLORS";
+const EnvFlag = "MYLANG_NO_COLORS";
 
 let switchedOff = false;
 let warned = false;
@@ -25,7 +25,7 @@ let streamsPatched = false;
 
 /** Was colour turned off for this run (`--no-colors`, here or in a parent)? */
 function colorsDisabled(): boolean {
-  return switchedOff || process.env[ENV_FLAG] === "1";
+  return switchedOff || process.env[EnvFlag] === "1";
 }
 
 /** Should MyLang's own output be coloured right now? */
@@ -100,7 +100,7 @@ function patchStream(stream: NodeJS.WriteStream): void {
 function disableColors(): void {
   switchedOff = true;
 
-  process.env[ENV_FLAG] = "1";
+  process.env[EnvFlag] = "1";
   process.env["NO_COLOR"] = "1";
 
   // FORCE_COLOR would override NO_COLOR in a child, and Node warns when both are set
@@ -131,7 +131,6 @@ function noteColorsDisabled(where: string): void {
 
   warned = true;
 
-  // lazily required: the warning module prints through this one
   const { emitWarning } =
     require("../errors/utils/WarningError") as typeof import("../errors/utils/WarningError");
 
@@ -158,7 +157,6 @@ function colourResult(text: unknown, where: string): unknown {
 
 /** Read the switch from the command line and remove it, so no command sees an unknown flag. */
 function takeNoColorsFlag(argv: string[]): boolean {
-  // everything after `--` belongs to the program being run, never to MyLang
   const end = argv.indexOf("--", 2);
   const last = end === -1 ? argv.length : end;
   const positions: number[] = [];

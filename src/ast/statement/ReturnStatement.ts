@@ -25,6 +25,7 @@ class ReturnStatement extends StmtType {
 
       return values;
     }
+
     return yield this.body.evaluate(score);
   }
 }

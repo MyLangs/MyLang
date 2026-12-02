@@ -2130,10 +2130,16 @@ class Parser {
         );
       } else {
         this.next();
-        const right = this.parseExpression(
-          undefined,
-          this.getPrecedence(token),
-        );
+
+        const precedence = this.getPrecedence(token);
+
+        const rightPrecedence =
+          token.type === TokenType.OperatorExponentiation
+            ? precedence - 1
+            : precedence;
+
+        const right = this.parseExpression(undefined, rightPrecedence);
+
         left = new BinaryExpression(
           token.value as OperatorType,
           left,
@@ -2752,6 +2758,7 @@ class Parser {
     TokenType.OperatorAnd,
     TokenType.OperatorLogicalAnd,
     TokenType.OperatorOr,
+    TokenType.OperatorNullish,
     TokenType.OperatorLogicalOr,
     TokenType.OperatorBitXor,
     TokenType.OperatorShiftLeft,
@@ -2769,6 +2776,7 @@ class Parser {
     TokenType.OperatorAssignPow,
     TokenType.OperatorAndAssign,
     TokenType.OperatorOrAssign,
+    TokenType.OperatorNullishAssign,
     TokenType.OperatorBitAndAssign,
     TokenType.OperatorBitOrAssign,
     TokenType.OperatorBitXorAssign,
@@ -2806,46 +2814,42 @@ class Parser {
     switch (token.type) {
       case TokenType.OperatorExponentiation:
         return 15;
+
       case TokenType.OperatorMultiply:
-        return 14;
       case TokenType.OperatorDivide:
-        return 14;
       case TokenType.OperatorModulo:
-        return 14;
-      case TokenType.OperatorAdd:
-        return 13;
-      case TokenType.OperatorSubtract:
-        return 13;
       case TokenType.OperatorShiftLeft:
-        return 12;
       case TokenType.OperatorShiftRight:
-        return 12;
       case TokenType.OperatorShiftRightZeroFill:
-        return 12;
+      case TokenType.OperatorLogicalAnd:
+        return 14;
+
+      case TokenType.OperatorAdd:
+      case TokenType.OperatorSubtract:
+      case TokenType.OperatorLogicalOr:
+      case TokenType.OperatorBitXor:
+        return 13;
+
+      case TokenType.OperatorEqual:
+      case TokenType.OperatorNotEqual:
       case TokenType.OperatorLessThan:
-        return 11;
       case TokenType.OperatorGreaterThan:
-        return 11;
       case TokenType.OperatorLessThanOrEqual:
-        return 11;
       case TokenType.OperatorGreaterThanOrEqual:
         return 11;
-      case TokenType.OperatorEqual:
-        return 10;
-      case TokenType.OperatorNotEqual:
-        return 10;
+
       case TokenType.OperatorAnd:
         return 9;
-      case TokenType.OperatorBitXor:
-        return 8;
+
       case TokenType.OperatorOr:
+        return 8;
+
+      case TokenType.OperatorNullish:
         return 7;
-      case TokenType.OperatorLogicalAnd:
-        return 6;
-      case TokenType.OperatorLogicalOr:
-        return 5;
+
       case TokenType.QuestionMark:
-        return 4;
+        return 6;
+
       default:
         return 0;
     }

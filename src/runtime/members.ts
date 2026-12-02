@@ -1,3 +1,14 @@
+import { BaseError } from "../errors/BaseError";
+import { Environment } from "../Environment";
+import { StmtType } from "../ast/StmtType";
+import { isSubclassOfByName } from "../utils/isSubclassOfByName";
+import {
+  canAccessMember,
+  visibleKeys,
+  hasStatic,
+  staticsOf,
+} from "./structMembers";
+
 /**
  * Native member access.
  *
@@ -19,21 +30,31 @@
  *   - the only symbol keys language code may use are the language's own protocol symbols.
  */
 
-import { BaseError } from "../errors/BaseError";
-import { Environment } from "../Environment";
-import { StmtType } from "../ast/StmtType";
-import { isSubclassOfByName } from "../utils/isSubclassOfByName";
-import {
-  canAccessMember,
-  visibleKeys,
-  hasStatic,
-  staticsOf,
-} from "./structMembers";
-
 type MemberKey = string | number | symbol;
 
+type Kind =
+  | "primitive"
+  | "string"
+  | "array"
+  | "error"
+  | "plain"
+  | "node"
+  | "native"
+  | "opaque";
+
+/** Description of a built-in host type and the members the language may see on it. */
+interface NativeType {
+  test(value: any): boolean;
+  /** named members, e.g. `length` */
+  members?: Record<string, (value: any) => any>;
+  /** integer-indexed access, e.g. `typedArray[3]` */
+  index?: (value: any, index: number) => any;
+  /** number of valid indices (used to bound-check `index`) */
+  size?: (value: any) => number;
+}
+
 /** Names that interpreted code may never read or write, whatever the target is. */
-const FORBIDDEN_NAMES: ReadonlySet<string> = new Set([
+const ForbiddenNames: ReadonlySet<string> = new Set([
   "__proto__",
   "constructor",
   "prototype",
@@ -46,31 +67,20 @@ const FORBIDDEN_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /** The prototype-pollution trio (plus the `__` prefix) can never be *written*. */
-const FORBIDDEN_WRITE_NAMES: ReadonlySet<string> = new Set([
+const ForbiddenWriteNames: ReadonlySet<string> = new Set([
   "__proto__",
   "constructor",
   "prototype",
 ]);
 
 /** Symbols that are part of the language's own protocols (`symbol.iterator`, `symbol.dispose`). */
-const LANGUAGE_SYMBOLS: ReadonlySet<symbol> = new Set([
+const LanguageSymbols: ReadonlySet<symbol> = new Set([
   Environment.SymbolIterator,
   Environment.SymbolDeferred,
 ]);
 
 const hasOwn = (target: object, key: PropertyKey): boolean =>
   Object.prototype.hasOwnProperty.call(target, key);
-
-/** Description of a built-in host type and the members the language may see on it. */
-interface NativeType {
-  test(value: any): boolean;
-  /** named members, e.g. `length` */
-  members?: Record<string, (value: any) => any>;
-  /** integer-indexed access, e.g. `typedArray[3]` */
-  index?: (value: any, index: number) => any;
-  /** number of valid indices (used to bound-check `index`) */
-  size?: (value: any) => number;
-}
 
 const NATIVE_TYPES: NativeType[] = [
   {
@@ -96,16 +106,6 @@ const NATIVE_TYPES: NativeType[] = [
 function registerNativeType(type: NativeType): void {
   NATIVE_TYPES.push(type);
 }
-
-type Kind =
-  | "primitive"
-  | "string"
-  | "array"
-  | "error"
-  | "plain"
-  | "node"
-  | "native"
-  | "opaque";
 
 function classify(target: any): { kind: Kind; native?: NativeType } {
   switch (typeof target) {
@@ -146,7 +146,7 @@ function normalizeKey(key: unknown): MemberKey | undefined {
     case "bigint":
       return String(key);
     case "symbol":
-      if (LANGUAGE_SYMBOLS.has(key)) return key;
+      if (LanguageSymbols.has(key)) return key;
       throw new BaseError("Access to symbol property is not allowed");
     case "undefined":
       return undefined;
@@ -163,7 +163,7 @@ function isIndexKey(key: MemberKey): key is number | string {
 function assertReadable(key: MemberKey): void {
   if (typeof key !== "string") return;
 
-  if (FORBIDDEN_NAMES.has(key) || key.startsWith("__")) {
+  if (ForbiddenNames.has(key) || key.startsWith("__")) {
     throw new BaseError(`Access to property '${key}' is not allowed`);
   }
 }
@@ -171,7 +171,7 @@ function assertReadable(key: MemberKey): void {
 function assertWritable(key: MemberKey): void {
   if (typeof key !== "string") return;
 
-  if (FORBIDDEN_WRITE_NAMES.has(key) || key.startsWith("__")) {
+  if (ForbiddenWriteNames.has(key) || key.startsWith("__")) {
     throw new Error(`Access to property '${key}' is not allowed`);
   }
 }
@@ -317,7 +317,7 @@ function memberKeys(target: any): string[] {
   return visibleKeys(
     target,
     Object.keys(target).filter(
-      (key) => !FORBIDDEN_NAMES.has(key) && !key.startsWith("__"),
+      (key) => !ForbiddenNames.has(key) && !key.startsWith("__"),
     ),
   );
 }

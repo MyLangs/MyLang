@@ -16,7 +16,7 @@ class IntLiteral extends StmtType {
     this.resolved = IntLiteral.parse(value);
   }
 
-  private static parse(value: string): number | bigint {
+  static parse(value: string): number | bigint {
     const cleanValue = value.replace(/_/g, "");
     const isBigInt = cleanValue.endsWith("n");
     const numStr = isBigInt ? cleanValue.slice(0, -1) : cleanValue;

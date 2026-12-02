@@ -29,11 +29,11 @@ import {
  * No syntax is involved: the lock file is data, and the program that uses it is unchanged.
  */
 
-const LOCK_FILE = "mylang.lock";
-
 interface LockData {
   remote: Record<string, string>;
 }
+
+const LockFile = "mylang.lock";
 
 function hashOf(content: string | Buffer): string {
   return "sha256-" + createHash("sha256").update(content).digest("hex");
@@ -64,7 +64,7 @@ class Integrity {
   }
 
   private get path(): string {
-    return join(this.root!, LOCK_FILE);
+    return join(this.root!, LockFile);
   }
 
   private load(): void {
@@ -112,7 +112,7 @@ class Integrity {
         throw new PermissionError(PermissionCodeError.IntegrityMissing, {
           url,
           actual,
-          file: LOCK_FILE,
+          file: LockFile,
         });
       }
 
@@ -127,7 +127,7 @@ class Integrity {
         url,
         expected,
         actual,
-        file: LOCK_FILE,
+        file: LockFile,
       });
     }
   }
@@ -170,4 +170,4 @@ class Integrity {
 
 const integrity = new Integrity();
 
-export { integrity, Integrity, hashOf, LOCK_FILE };
+export { integrity, Integrity, hashOf, LockFile };

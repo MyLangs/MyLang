@@ -806,13 +806,35 @@ class Lexer {
         this.next();
         break;
       case OperatorType.QuestionMark: {
-        this.tokenList.push(
-          new Token(
-            OperatorType.QuestionMark,
-            TokenType.QuestionMark,
-            position,
-          ),
-        );
+        if (OperatorType.QuestionMark === this.current(1)) {
+          if (OperatorType.Assign === this.current(2)) {
+            this.tokenList.push(
+              new Token(
+                OperatorType.NullishAssign,
+                TokenType.OperatorNullishAssign,
+                position,
+              ),
+            );
+            this.next();
+          } else {
+            this.tokenList.push(
+              new Token(
+                OperatorType.Nullish,
+                TokenType.OperatorNullish,
+                position,
+              ),
+            );
+          }
+          this.next();
+        } else {
+          this.tokenList.push(
+            new Token(
+              OperatorType.QuestionMark,
+              TokenType.QuestionMark,
+              position,
+            ),
+          );
+        }
         this.next();
         break;
       }

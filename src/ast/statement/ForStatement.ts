@@ -3,7 +3,7 @@ import { type Position } from "../../lexer/token/Position";
 import { Environment } from "../../Environment";
 import { type BlockStatement } from "./BlockStatement";
 import { runtime } from "../../runtime/Runtime";
-import { TICK, type Gen } from "../../runtime/coroutine";
+import { Tick, type Gen } from "../../runtime/coroutine";
 
 class ForStatement extends StmtType {
   public readonly init: StmtType | null;
@@ -47,7 +47,7 @@ class ForStatement extends StmtType {
           (yield this.test.evaluate(bridgeEnvironment))
         ) {
           const executionEnvironment = new Environment(bridgeEnvironment);
-          if (runtime.scheduler.shouldYield()) yield TICK;
+          if (runtime.scheduler.shouldYield()) yield Tick;
           yield this.body.evaluate(executionEnvironment);
           runtime.resetContinue();
           if (this.update) yield this.update.evaluate(executionEnvironment);
@@ -55,7 +55,7 @@ class ForStatement extends StmtType {
       } else {
         while (!runtime.isBreak && !runtime.isReturn) {
           const executionEnvironment = new Environment(bridgeEnvironment);
-          if (runtime.scheduler.shouldYield()) yield TICK;
+          if (runtime.scheduler.shouldYield()) yield Tick;
           yield this.body.evaluate(executionEnvironment);
           runtime.resetContinue();
           if (this.update) yield this.update.evaluate(executionEnvironment);

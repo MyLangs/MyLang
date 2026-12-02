@@ -11,11 +11,8 @@ type SpawnStatus = "pending" | "fulfilled" | "rejected" | "cancelled";
  */
 class Spawn<T = any> {
   private static seq = 0;
-
   public readonly id = ++Spawn.seq;
   public readonly ctx: TaskContext = new TaskContext();
-
-  // ---- scheduler-owned bookkeeping (never reachable from the language) ----
   public scheduler!: Scheduler;
   public co: Trampoline<T> | null = null;
   public lifecycle: "new" | "ready" | "running" | "blocked" | "finished" =
@@ -26,7 +23,6 @@ class Spawn<T = any> {
   public activePark: object | null = null;
   public cancelRequested = false;
   public unwinding = false;
-
   // ---- observable state ----
   private _status: SpawnStatus = "pending";
   private _result: T | undefined;

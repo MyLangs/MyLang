@@ -8,7 +8,7 @@ import { TaskContext } from "./TaskContext";
 import { security } from "../security";
 
 /** How often memory is sampled while no task is running. */
-const MEMORY_SAMPLE_INTERVAL_MS = 50;
+const MemorySampleIntervalMs = 50;
 
 class Runtime {
   /** Cooperative scheduler that drives every task (green thread) of the program. */
@@ -48,7 +48,7 @@ class Runtime {
         const violation = security.violation();
 
         if (violation) this.scheduler.abort(violation);
-      }, MEMORY_SAMPLE_INTERVAL_MS);
+      }, MemorySampleIntervalMs);
 
       this.memoryHandle.unref?.();
     }

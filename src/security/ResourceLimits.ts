@@ -11,11 +11,11 @@ import {
  * never swallow the violation and keep running.
  *
  * The memory check samples `process.memoryUsage().heapUsed`, which is cheap but not free,
- * so it is rate-limited: it runs at most every `SAMPLE_INTERVAL_MS` and otherwise returns
+ * so it is rate-limited: it runs at most every `SampleIntervalMs` and otherwise returns
  * the previous verdict.
  */
 
-const SAMPLE_INTERVAL_MS = 20;
+const SampleIntervalMs = 20;
 
 /**
  * How much memory the program is using.
@@ -158,7 +158,7 @@ class ResourceLimits {
 
     if (
       this.maxMemory !== null &&
-      now - this.lastSampleAt >= SAMPLE_INTERVAL_MS
+      now - this.lastSampleAt >= SampleIntervalMs
     ) {
       this.lastSampleAt = now;
 

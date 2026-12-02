@@ -94,7 +94,7 @@ class ForInStatement extends StmtType {
 
           yield this.body.evaluate(new Environment(bridgeEnvironment));
 
-          runtime.resetContinue(); // the iteration is over
+          runtime.resetContinue();
 
           result = yield lift(
             super.isNodeFunction(iterator.next)
@@ -162,7 +162,9 @@ class ForInStatement extends StmtType {
           runtime.resetContinue();
         }
       } else {
-        throw new BaseError(`<${isTypeArgs(iterable)}> is not iterable`);
+        throw new BaseError(`<${isTypeArgs(iterable)}> is not iterable`, {
+          cause: { iterableType: isTypeArgs(iterable) },
+        });
       }
 
       runtime.resetBreak();

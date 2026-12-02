@@ -35,7 +35,7 @@ function fileExists(filePath: string): boolean {
  * (`import "core:fs"`). The namespaced form is unambiguous: it can never be shadowed by a
  * project dependency of the same name, which is why it is the recommended spelling.
  */
-const buildInModule = [
+const BuildInModule = [
   "coreio",
   "syncbox",
   "strings",
@@ -76,19 +76,19 @@ const buildInModule = [
   "tls",
 ];
 
-const CORE_NAMESPACE = "core:";
+const CoreNamespace = "core:";
 
 /** `true` for `core:<name>` where `<name>` is a module that ships with the interpreter. */
 function isCoreModule(packageName: string): boolean {
-  if (!packageName.startsWith(CORE_NAMESPACE)) return false;
+  if (!packageName.startsWith(CoreNamespace)) return false;
 
-  return buildInModule.includes(packageName.slice(CORE_NAMESPACE.length));
+  return BuildInModule.includes(packageName.slice(CoreNamespace.length));
 }
 
 /** `core:fs` -> `fs`; anything else is returned unchanged. */
 function stripCoreNamespace(packageName: string): string {
-  return packageName.startsWith(CORE_NAMESPACE)
-    ? packageName.slice(CORE_NAMESPACE.length)
+  return packageName.startsWith(CoreNamespace)
+    ? packageName.slice(CoreNamespace.length)
     : packageName;
 }
 
@@ -666,7 +666,7 @@ class ImportDeclaration extends StmtType {
       );
     }
 
-    if (packageName.startsWith(CORE_NAMESPACE)) {
+    if (packageName.startsWith(CoreNamespace)) {
       throw new ImportFaildError(
         ImportFaildCodeError.ImportFindBildInModuleFaild,
         {
@@ -696,7 +696,7 @@ class ImportDeclaration extends StmtType {
       );
     }
 
-    if (ext === "" && buildInModule.includes(packageName)) {
+    if (ext === "" && BuildInModule.includes(packageName)) {
       return yield this.handleModuleImport(
         yield this.resolveBuildInModule(fullPath, score),
         this.aliases || defaultBindingName(packageName),
@@ -778,7 +778,7 @@ class ImportDeclaration extends StmtType {
           resolvePath,
           score,
         );
-      } else if (buildInModule.includes(packageName)) {
+      } else if (BuildInModule.includes(packageName)) {
         if (packageName.includes("/")) {
           packages[packageName] = yield this.resolveBuildInModule(
             packageName,
@@ -787,7 +787,7 @@ class ImportDeclaration extends StmtType {
         } else {
           packages[packageName] = yield this.resolveBuildInModule(name, score);
         }
-      } else if (buildInModule.includes(resolvePath)) {
+      } else if (BuildInModule.includes(resolvePath)) {
         if (resolvePath.includes("/")) {
           packages[name] = yield this.resolveBuildInModule(resolvePath, score);
         } else {

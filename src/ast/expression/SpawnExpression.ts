@@ -61,7 +61,6 @@ class SpawnExpression extends StmtType {
           if (expression instanceof BlockStatement) {
             runtime.markFunctionCallPosition();
 
-            // the block has its own scope: its `var`s must not leak into the spawner
             yield expression.evaluate(new Environment(score));
 
             const result = runtime.getLastExecutionResult();

@@ -37,6 +37,13 @@ interface Timer {
   cancelled: boolean;
 }
 
+/**
+ * How long a program aborted by a resource limit may spend releasing what it holds.
+ * Long enough for a flush or a graceful close, short enough that a runaway program is
+ * still gone promptly.
+ */
+const AbortGraceMs = 2000;
+
 class Queue<T> {
   private items: T[] = [];
   private head = 0;
@@ -64,13 +71,6 @@ class Queue<T> {
     return item;
   }
 }
-
-/**
- * How long a program aborted by a resource limit may spend releasing what it holds.
- * Long enough for a flush or a graceful close, short enough that a runaway program is
- * still gone promptly.
- */
-const ABORT_GRACE_MS = 2000;
 
 class Scheduler {
   /** Statements a task may execute before it is asked to yield to other ready tasks. */
@@ -143,7 +143,7 @@ class Scheduler {
    * Nothing a task does during this phase can keep the program alive: it can only run the
    * cleanup it had already registered, and only until the deadline.
    */
-  abort(reason: unknown, graceMs = ABORT_GRACE_MS): void {
+  abort(reason: unknown, graceMs = AbortGraceMs): void {
     if (this.abortReason !== null) return;
 
     this.abortReason = reason;
@@ -390,7 +390,6 @@ class Scheduler {
     task.cancelRequested = true;
     task.settle("cancelled");
 
-    // never started: nothing to unwind
     if (task.lifecycle === "new") {
       task.lifecycle = "finished";
       return;
@@ -412,8 +411,6 @@ class Scheduler {
       this.requestPump();
     }
   }
-
-  // ---------------------------------------------------------------- internals
 
   private step(task: Spawn): void {
     if (task.lifecycle === "finished") return;

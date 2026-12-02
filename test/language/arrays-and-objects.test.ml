@@ -222,4 +222,16 @@ describe("Equality of collections", func() {
   });
 });
 
+describe("Missing values", func() {
+  test("read index out of bounds", func() {
+    var list = [1, 2, 3];
+    assert.throws(func() { var v = list[5]; }, "Index '5' does not exist on array");
+  });
+
+  test("read missing property", func() {
+    var o = { a: 1 };
+    assert.throws(func() { var v = o.missing; }, "Property 'missing' does not exist on object");
+  });
+});
+
 finish("arrays-and-objects");

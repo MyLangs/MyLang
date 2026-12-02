@@ -389,8 +389,8 @@ var userAge = nil;
 
 coreio.print(username, userAge); // Output: nil, nil
 
-// Assignment operations with various operators
-username = "Alice";
+// Nullish assign operations with various operators
+username ??= "Alice";
 userAge = 25;
 
 // Compound assignment operators for efficient updates
@@ -487,6 +487,32 @@ var currentTheme = userProfile?.settings?.theme; // Returns "dark"
 
 MyLang2 supports comprehensive data manipulation with intuitive operators and **correct precedence**:
 
+| Precedence | Operators                       | Associativity | Description                         |
+| :--------: | ------------------------------- | :-----------: | ----------------------------------- |
+|     15     | `**`                            |     right     | Exponentiation                      |
+|     14     | `*` `/` `%` `<<` `>>` `>>>` `&` |     left      | Multiplication, shifts, bitwise AND |
+|     13     | `+` `-` `\|` `^`                |     left      | Addition, bitwise OR, bitwise XOR   |
+|     11     | `==` `!=` `<` `<=` `>` `>=`     |     left      | Comparison                          |
+|     9      | `&&`                            |     left      | Logical AND                         |
+|     8      | `\|\|`                          |     left      | Logical OR                          |
+|     7      | `??`                            |     left      | Nullish coalescing                  |
+|     6      | `? :`                           |     right     | Ternary conditional                 |
+
+Higher precedence binds tighter, and parentheses override everything.
+
+Precedence follows Go rather than C or JavaScript. Bitwise operators and shifts bind tighter than comparisons, so common checks work as expected:
+
+```mylang
+var even = n & 1 == 0;        // (n & 1) == 0
+var a = 1 + 2 << 3;           // 1 + (2 << 3) = 17
+var b = 2 * 3 ** 2;           // 2 * (3 ** 2) = 18
+var c = 2 ** 3 ** 2;          // 2 ** (3 ** 2) = 512
+var d = x || y && z;          // x || (y && z)
+var e = a ? 1 : b ? 2 : 3;    // a ? 1 : (b ? 2 : 3)
+```
+
+Comparison operators share one level, so `a < b == c` is `(a < b) == c`, and `a < b < c` does not check that `b` is between `a` and `c`.
+
 ```mylang2
 import "coreio";
 
@@ -498,6 +524,7 @@ coreio.print(1 + 2 * 3 ** 2);   // 19 - exponentiation, then multiplication, the
 // Arithmetic and comparison operations
 var price = 50;
 var discount = 10;
+var nulls;
 
 coreio.print(
   "Calculator demonstration:",
@@ -520,7 +547,9 @@ coreio.print(
   5 & 3,               // 1 (bitwise AND)
   true && "hello",     // "hello" (logical AND)
   5 | 3,               // 7 (bitwise OR)
-  false || "default"   // "default" (logical OR)
+  false || "default",   // "default" (logical OR)
+  nulls ?? 1, // 1 (logical Nullish)
+  price ?? 1, // 50 (logical Nullish)
 );
 
 // Unary operators for type conversion and negation

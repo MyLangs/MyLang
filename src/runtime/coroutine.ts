@@ -33,7 +33,7 @@ type Signal =
 /** A coroutine. `yield <Gen>` calls a sub-coroutine, `yield <Signal>` suspends the task. */
 type Gen<T = any> = Generator<Signal | Gen<any>, T, any>;
 
-const TICK: Signal = Object.freeze({ t: "tick" } as const);
+const Tick: Signal = Object.freeze({ t: "tick" } as const);
 
 function isGenerator(value: any): value is Gen {
   return (
@@ -53,7 +53,7 @@ function* park<T = any>(register: ParkRegister): Gen<T> {
 
 /** Let other tasks run, then continue. */
 function* tick(): Gen<void> {
-  yield TICK;
+  yield Tick;
 }
 
 /** Suspend for `ms` milliseconds without blocking other tasks. */
@@ -127,7 +127,7 @@ export {
   type Wake,
   type Fail,
   type ParkRegister,
-  TICK,
+  Tick,
   isGenerator,
   park,
   tick,

@@ -3,7 +3,7 @@ import { type Position } from "../../lexer/token/Position";
 import { Environment } from "../../Environment";
 import { type BlockStatement } from "./BlockStatement";
 import { runtime } from "../../runtime/Runtime";
-import { TICK, type Gen } from "../../runtime/coroutine";
+import { Tick, type Gen } from "../../runtime/coroutine";
 
 class WhileStatement extends StmtType {
   public readonly test: StmtType;
@@ -31,7 +31,7 @@ class WhileStatement extends StmtType {
         !runtime.isBreak &&
         (yield this.test.evaluate(bridgeEnvironment))
       ) {
-        if (runtime.scheduler.shouldYield()) yield TICK;
+        if (runtime.scheduler.shouldYield()) yield Tick;
 
         const executionEnvironment = new Environment(bridgeEnvironment);
         yield this.body.evaluate(executionEnvironment);
