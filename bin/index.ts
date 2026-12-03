@@ -22,6 +22,7 @@ import {
 } from "./package/utils/perms";
 import { takeNoColorsFlag, disableColors } from "../src/output/colors";
 import { loadEnv } from "./package/utils/env";
+import { normalizeSandboxArgv } from "./package/utils/argv";
 
 if (takeNoColorsFlag(process.argv)) disableColors();
 
@@ -198,6 +199,10 @@ withSecurityOptions(
       "[file]",
       "MyLang file to run (shorthand for `mylang run <file>`)",
     )
+    .argument(
+      "[args...]",
+      "arguments passed to the program (use -- before them)",
+    )
     .option(
       "--watch [path]",
       "re-run on file changes (watches the file itself unless a path is given)",
@@ -205,7 +210,7 @@ withSecurityOptions(
     .option("--delay <ms>", "debounce delay in ms before re-running", "1000")
     .option("--no-cache", "disable execution cache")
     .option("--verbose", "print full error stacks"),
-).action((file, _options, command: Command) => {
+).action((file, args: string[], _options, command: Command) => {
   if (!file) {
     program.help();
     return;
@@ -214,7 +219,7 @@ withSecurityOptions(
   // `optsWithGlobals` merges the options declared on the parent program with the
   // command's own: the security flags are declared on both, and commander stores a
   // parsed value on whichever declaration it matched first.
-  runTarget(file, command.optsWithGlobals());
+  runTarget(file, command.optsWithGlobals(), args);
 });
 
 withSecurityOptions(
@@ -238,6 +243,12 @@ withSecurityOptions(
   const options = command.optsWithGlobals();
 
   try {
+    if (target && target.length > 1 && target.startsWith("-")) {
+      console.error(`error: unknown option '${target}'`);
+      process.exitCode = 1;
+      return;
+    }
+
     const raw = wordsAfter("run");
     const at = raw.indexOf(target);
     const afterTarget = at < 0 ? [] : raw.slice(at + 1);
@@ -500,4 +511,4 @@ program
   .description("print MyLang version")
   .action(() => console.log(pkg.version));
 
-program.parse(process.argv);
+program.parse(normalizeSandboxArgv(process.argv));

@@ -265,4 +265,29 @@ describe("strings: argument validation", func() {
   });
 });
 
+describe("strings: graphemes", func() {
+  test("graphemes keeps user-perceived characters together", func() {
+    assert.equal(strings.graphemes("héllo😀"), ["h", "é", "l", "l", "o", "😀"]);
+    assert.equal(strings.graphemes("e\u0301"), ["e\u0301"]);
+    assert.equal(strings.graphemes("🇺🇦"), ["🇺🇦"]);
+    assert.equal(strings.graphemes("👨‍👩‍👧"), ["👨‍👩‍👧"]);
+    assert.equal(strings.graphemes(""), []);
+  });
+
+  test("graphemeCount counts without splitting", func() {
+    assert.equal(strings.graphemeCount("héllo😀"), 6);
+    assert.equal(strings.graphemeCount("e\u0301"), 1);
+    assert.equal(strings.graphemeCount("🇺🇦"), 1);
+    assert.equal(strings.graphemeCount("👨‍👩‍👧"), 1);
+    assert.equal(strings.graphemeCount(""), 0);
+  });
+
+  test("an optional locale is accepted and must be a string", func() {
+    assert.equal(strings.graphemes("ab", "en"), ["a", "b"]);
+    assert.equal(strings.graphemeCount("ab", "uk"), 2);
+    assert.throws(func() { strings.graphemes("ab", 1); }, "must be of type string");
+    assert.throws(func() { strings.graphemes(1); }, "must be of type string");
+  });
+});
+
 finish("strings");

@@ -10,11 +10,7 @@ import {
 } from "./bin";
 import { cyan, dim } from "./utils/colors";
 import { BaseError } from "../../src/errors/BaseError";
-
-const BareFlags = new Set(["--allow-all", "-A", "--frozen"]);
-const ListFlag = /^--(allow|deny)-(read|write|net|env|process|sys|worker)$/;
-const ValueFlag =
-  /^--(max-memory|timeout|max-open-files|max-connections|max-tasks|max-workers|env)$/;
+import { BareFlags, ListFlag, ValueFlag } from "./utils/argv";
 
 async function listCommands(cwd: string): Promise<void> {
   const bins = await listBins(cwd);
