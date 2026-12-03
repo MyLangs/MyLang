@@ -302,6 +302,19 @@ mylang exec tool a b     # run `tool` with arguments
 
 `exec` looks in the local bin directory first and then in the global one, and needs no
 `PATH` setup. The exit code of the command becomes the exit code of `mylang exec`.
+
+Sandbox flags go **before** the command name and take their values with `=`; everything
+after the name reaches the command untouched, so its own `--verbose` or `--allow-net` are
+never read as `mylang` options:
+
+```bash
+mylang exec --allow-read=./data tool a --flag --verbose b
+mylang exec --max-memory=256MB --allow-net=localhost tool
+```
+
+The program is started as `mylang run <entry> <sandbox flags> -- <arguments>`. An unknown
+flag before the name is an error. The launchers made by `mylang link` put the same `--`
+before `"$@"`.
 A local command hides a global one of the same name.
 
 To call a command from the shell, add the global bin directory to `PATH`. `install -g`
@@ -319,6 +332,11 @@ mylang unlink    # remove them again
 ---
 
 ## Scripts
+
+Everything after a script's name is passed to the script verbatim, `--allow-*` included
+(`mylang run test --allow-net` hands `--allow-net` to the script). For a file, flags after
+its name are still `run` options and a misspelt one is `unknown option`; words after `--`
+are the program's and are never checked.
 
 ```bash
 mylang run build

@@ -72,6 +72,25 @@ seeing `nil` and carrying on with a wrong default.
 | `os.unsetenv(name)`      | remove one  |
 | `os.environ()`           | all of them |
 
+Environment variables are read **only** through these four calls. There is no `process.env`
+(and no `process.nodejs.env`): the host's environment object is deliberately not reachable
+from a program, so a single name can be granted without exposing the rest.
+
+```ml
+import "core:os";
+
+var home = os.getenv("HOME");   // one variable (nil when it is not set)
+var all = os.environ();         // every variable the grant allows
+```
+
+All four need `--allow-env`. Without any `--allow-*` flag a program is unrestricted; once one
+is given, environment access is denied unless `--allow-env` is among them. A list limits it
+to the named variables, written with `=`:
+
+```bash
+mylang run app.ml --allow-env=HOME,PORT
+```
+
 ## Notes on `chdir`
 
 The working directory belongs to the process, not to one thread, so `os.chdir` cannot work

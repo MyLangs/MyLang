@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { exec } from "node:child_process";
+import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import cliProgress from "cli-progress";
 import { fileExists } from "./utils/utils";
@@ -15,9 +15,14 @@ import {
 } from "./bin";
 import { BaseError } from "../../src/errors/BaseError";
 
-const execAsync = promisify(exec);
-
 const DefaultConcurrency = 6;
+const execFileAsync = promisify(execFile);
+/** A git ref from a (possibly foreign) mylang.json: no leading dash, no shell or option tricks. */
+const GitRefPattern = /^\w[\w./-]*$/;
+
+function git(args: string[]) {
+  return execFileAsync("git", args);
+}
 
 function parsePackageRef(ref: string): {
   owner: string;
@@ -44,6 +49,13 @@ function parsePackageRef(ref: string): {
         cause: { part, ref },
       });
     }
+  }
+
+  if (gitRef !== undefined && !GitRefPattern.test(gitRef)) {
+    throw new BaseError(`Invalid git ref in "${ref}".`, {
+      code: "EINVAL",
+      cause: { gitRef, ref },
+    });
   }
 
   return { owner, packageName, ...(gitRef && { gitRef }) };
@@ -78,14 +90,26 @@ async function cloneOne(
   await fs.mkdir(path.dirname(modulePath), { recursive: true });
 
   try {
-    await execAsync(
-      `git clone --quiet --depth 1 https://github.com/${owner}/${packageName} "${modulePath}"`,
-    );
+    await git([
+      "clone",
+      "--quiet",
+      "--depth",
+      "1",
+      `https://github.com/${owner}/${packageName}`,
+      modulePath,
+    ]);
     if (gitRef) {
-      await execAsync(
-        `git -C "${modulePath}" fetch --quiet --depth 1 origin ${gitRef}`,
-      );
-      await execAsync(`git -C "${modulePath}" checkout --quiet ${gitRef}`);
+      await git([
+        "-C",
+        modulePath,
+        "fetch",
+        "--quiet",
+        "--depth",
+        "1",
+        "origin",
+        gitRef,
+      ]);
+      await git(["-C", modulePath, "checkout", "--quiet", "FETCH_HEAD"]);
     }
 
     const bins = await linkPackageBins(modulePath, label, target.binDir);

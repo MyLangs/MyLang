@@ -286,7 +286,10 @@ async function showInfo(
     console.log(`  ${missing}`);
   }
 
-  const binNames = normalizeBin(config, config.name ?? path.basename(root));
+  const binNames = await normalizeBin(
+    config,
+    config.name ?? path.basename(root),
+  );
   const binEntries = Object.entries(binNames);
 
   if (binEntries.length) {

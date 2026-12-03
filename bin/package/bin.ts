@@ -95,7 +95,7 @@ async function createBin(
       [
         "@echo off",
         ...markers("REM"),
-        `mylang run "${absolute ? "" : "%~dp0"}${relative.replace(/\//g, "\\")}" %*`,
+        `mylang run "${absolute ? "" : "%~dp0"}${relative.replace(/\//g, "\\")}" -- %*`,
         "exit /b %errorlevel%",
         "",
       ].join("\r\n"),
@@ -105,7 +105,7 @@ async function createBin(
       path.join(binDir, `${name}.ps1`),
       [
         ...markers("#"),
-        `& mylang run "${absolute ? "" : "$PSScriptRoot/"}${relative}" @args`,
+        `& mylang run "${absolute ? "" : "$PSScriptRoot/"}${relative}" -- @args`,
         "exit $LASTEXITCODE",
         "",
       ].join("\n"),
@@ -124,7 +124,7 @@ async function createBin(
         '  case "$LINK" in /*) SELF="$LINK" ;; *) SELF="$(dirname "$SELF")/$LINK" ;; esac',
         "done",
         'DIR="$(cd "$(dirname "$SELF")" && pwd)"',
-        `exec mylang run "$DIR/${relative}" "$@"`,
+        `exec mylang run "$DIR/${relative}" -- "$@"`,
         "",
       ].join("\n"),
       { mode: 0o755 },
@@ -187,7 +187,7 @@ async function linkPackageBins(
   const root = path.resolve(modulePath);
 
   for (const [name, entry] of Object.entries(
-    normalizeBin(manifest, path.basename(modulePath)),
+    await normalizeBin(manifest, path.basename(modulePath)),
   )) {
     const skip = (reason: string) => result.skipped.push({ name, reason });
 
@@ -374,7 +374,7 @@ async function linkProjectBins(projectDir: string) {
 
   const manifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
 
-  if (!Object.keys(normalizeBin(manifest, path.basename(dir))).length) {
+  if (!Object.keys(await normalizeBin(manifest, path.basename(dir))).length) {
     throw new BaseError('No "bin" field in mylang.json, nothing to link.', {
       code: "ENOTFOUND",
       files: [manifestPath],

@@ -8,7 +8,7 @@ import { packageScripts } from "./package/runScripts";
 import { replMyLang } from "./package/replMyLang";
 import { installPackage } from "./package/install";
 import { uninstallPackage } from "./package/uninstall";
-import { execBin } from "./package/exec";
+import { execBin, parseExecWords } from "./package/exec";
 import { unlinkProjectBins, runLink } from "./package/bin";
 import { showInfo } from "./package/info";
 import { run as runFile } from "../src/utils/utils";
@@ -83,6 +83,14 @@ function withSecurityOptions(command: Command): Command {
     );
 }
 
+/** The raw words after the first occurrence of `command` in the process arguments. */
+function wordsAfter(command: string): string[] {
+  const argv = process.argv.slice(2);
+  const at = argv.indexOf(command);
+
+  return at < 0 ? [] : argv.slice(at + 1);
+}
+
 program
   .enablePositionalOptions()
   .name("mylang")
@@ -104,20 +112,21 @@ program
 async function executeFile(
   file: string,
   options: Record<string, any>,
+  args: string[] = [],
 ): Promise<unknown> {
   // `path.resolve`, not `path.join(cwd, file)`: command launchers and `mylang exec`
   // pass an absolute path, which joining would glue onto the working directory
   const main = path.resolve(process.cwd(), file);
   const base = path.dirname(main);
 
-  await loadEnv(options.global);
+  await loadEnv(options.env);
 
   applySecurity(process.cwd(), options);
 
   return runFile(await fs.readFile(main, "utf8"), {
     base,
     main,
-    options,
+    options: { ...options, args },
   });
 }
 
@@ -125,7 +134,11 @@ async function executeFile(
  * Shared implementation for both `mylang <file>` and `mylang run <target>`.
  * Handles optional --watch and consistent error reporting.
  */
-async function runTarget(file: string, options: Record<string, any>) {
+async function runTarget(
+  file: string,
+  options: Record<string, any>,
+  args: string[] = [],
+) {
   if (options.watch !== undefined && options.watch !== false) {
     const watchPath =
       typeof options.watch === "string" && options.watch.length > 0
@@ -142,7 +155,7 @@ async function runTarget(file: string, options: Record<string, any>) {
       console.clear();
       console.log(`\x1b[32mRunning '${file}'\x1b[0m`);
       try {
-        executeFile(file, options).then(
+        executeFile(file, options, args).then(
           () => console.info(`\x1b[36mDone.\x1b[0m`),
           (err) => logError(err, options.verbose),
         );
@@ -161,7 +174,7 @@ async function runTarget(file: string, options: Record<string, any>) {
   }
 
   try {
-    executeFile(file, options).then(
+    executeFile(file, options, args).then(
       () => saveLockFile(options.verbose),
       (err) => {
         saveLockFile(options.verbose);
@@ -219,21 +232,43 @@ withSecurityOptions(
     )
     .option("--delay <ms>", "debounce delay in ms before re-running", "1000")
     .option("--no-cache", "disable execution cache")
-    .option("--verbose", "print full error stacks"),
-).action(async (target, args, _options, command: Command) => {
+    .option("--verbose", "print full error stacks")
+    .allowUnknownOption(),
+).action(async (target, args: string[], _options, command: Command) => {
   const options = command.optsWithGlobals();
 
   try {
+    const raw = wordsAfter("run");
+    const at = raw.indexOf(target);
+    const afterTarget = at < 0 ? [] : raw.slice(at + 1);
+    const dash = afterTarget.indexOf("--");
+    const beforeDash = dash < 0 ? afterTarget : afterTarget.slice(0, dash);
+
     if (
       target &&
       (await fileExists(target)) &&
       (await fs.stat(target)).isFile()
     ) {
-      runTarget(target, options);
+      // typos in the options of `run` still fail; words after `--` are the program's
+      const unknown = args.find(
+        (a) => a.length > 1 && a.startsWith("-") && beforeDash.includes(a),
+      );
+
+      if (unknown) {
+        console.error(`error: unknown option '${unknown}'`);
+        process.exitCode = 1;
+        return;
+      }
+
+      runTarget(target, options, args);
       return;
     }
 
-    await packageScripts(target, args);
+    // a script receives everything after its name, `--allow-*` included
+    await packageScripts(
+      target,
+      dash === 0 ? afterTarget.slice(1) : afterTarget,
+    );
   } catch (err) {
     logError(err, options.verbose);
     process.exitCode = process.exitCode || 1;
@@ -301,11 +336,14 @@ program
   )
   .argument("[command]", "command name")
   .argument("[args...]", "arguments passed to the command")
+  .usage("[sandbox options (--allow-read=./data ...)] [command] [arguments...]")
   .passThroughOptions()
   .allowUnknownOption()
-  .action(async (name, args) => {
+  .action(async () => {
     try {
-      await execBin(name, args);
+      const { flags, name, args } = parseExecWords(wordsAfter("exec"));
+
+      await execBin(name, args, flags);
     } catch (err) {
       logError(err, false);
       process.exitCode = process.exitCode || 1;

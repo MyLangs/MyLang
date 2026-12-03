@@ -52,10 +52,12 @@ nothing here.
 
 ### Splitting into units
 
-| Method             | Description          |
-| ------------------ | -------------------- |
-| `strings.lines(s)` | split on line breaks |
-| `strings.words(s)` | split on whitespace  |
+| Method                              | Description                                                                               |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `strings.lines(s)`                  | split on line breaks                                                                      |
+| `strings.words(s)`                  | split on whitespace                                                                       |
+| `strings.graphemes(s, locale?)`     | split into user-perceived characters (emoji, flags and combining marks stay in one piece) |
+| `strings.graphemeCount(s, locale?)` | how many user-perceived characters, without building the array                            |
 
 ### Building from codes
 

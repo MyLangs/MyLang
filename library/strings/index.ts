@@ -477,6 +477,37 @@ class Words extends StringMethodBuilder {
   }
 }
 
+function graphemeSegmenter(locale: string | undefined): Intl.Segmenter {
+  return new Intl.Segmenter(locale, { granularity: "grapheme" });
+}
+
+class Graphemes extends StringMethodBuilder {
+  override call() {
+    const [str, locale] = this.args;
+    this.validateString(str);
+    if (locale !== undefined) this.validateString(locale, "locale");
+
+    const segmenter = graphemeSegmenter(locale);
+
+    return Array.from(segmenter.segment(str), (part) => part.segment);
+  }
+}
+
+class GraphemeCount extends StringMethodBuilder {
+  override call() {
+    const [str, locale] = this.args;
+    this.validateString(str);
+    if (locale !== undefined) this.validateString(locale, "locale");
+
+    const segmenter = graphemeSegmenter(locale);
+    let count = 0;
+
+    for (const _ of segmenter.segment(str)) count++;
+
+    return count;
+  }
+}
+
 class Insert extends StringMethodBuilder {
   override call() {
     const [str, index, insertString] = this.args;
@@ -586,6 +617,8 @@ module.exports = {
   count: Count,
   lines: Lines,
   words: Words,
+  graphemes: Graphemes,
+  graphemeCount: GraphemeCount,
   valueOf: ValueOf,
   toString: ToString,
   length: Length,
