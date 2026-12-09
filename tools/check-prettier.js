@@ -11,6 +11,7 @@
 //   - streaming the source one byte at a time, and seven at a time, gives the same result
 //     as formatting it whole (no token is ever split by a chunk boundary)
 const fs = require("node:fs");
+const { readText } = require("./text");
 const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
@@ -53,7 +54,7 @@ function sources() {
     if (file.endsWith(".ml")) out.push([name, fs.readFileSync(file, "utf8")]);
 
     if (file.endsWith(".md")) {
-      const text = fs.readFileSync(file, "utf8");
+      const text = readText(file);
       let index = 0;
 
       for (const match of text.matchAll(
@@ -159,9 +160,11 @@ function runSuite() {
       !source.includes(`${path.sep}node_modules`) &&
       !source.includes(`${path.sep}.git`),
   });
+  // a junction needs no administrator rights on Windows; elsewhere the type is ignored
   fs.symlinkSync(
     path.join(root, "node_modules"),
     path.join(copy, "node_modules"),
+    "junction",
   );
 
   const cli = path.join(copy, "dist/bin/index.js");

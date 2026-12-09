@@ -15,6 +15,8 @@ the examples, so it takes a few minutes; it is `npm run check:docs:run`, and
 `npm run check` does all of it after the tests.
 
 Both exit non-zero when something is wrong, so they can go in front of a release.
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs all of them, with the
+tests, on Linux, macOS and Windows for every push, pull request, tag and release.
 
 ## `check-examples.js`
 

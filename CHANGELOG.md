@@ -274,6 +274,11 @@ the code `ETIMEDOUT`.
 - **Install** — `mylang.lock` for packages, against a local git registry: recording,
   a changed commit, local edits, `--frozen` and `--verify-signatures`.
 - **Crypto** — scrypt password hashes, older hashes, `needsRehash` and bounded costs.
+- **CI** — `.github/workflows/ci.yml` runs the suite, the documentation checks and the
+  formatter on Linux, macOS and Windows for every push, pull request, tag and release.
+- **Documentation checks** — they read files with Windows line endings too: before this
+  a CRLF checkout saw 33 of the 426 examples. Examples that start a server and never
+  close it are skipped instead of timing out.
 
 The CLI tests were particularly useful here. Of the 92 tests in
 `test/tools/bin.test.ml`, 33 were failing — not because the tests were wrong, but

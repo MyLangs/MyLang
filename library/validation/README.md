@@ -79,15 +79,15 @@ var createUser = v.object({
 
 var server = http.Server();
 
-server.post("/users", func(req, res) {
-  var result = v.check(createUser, req.body);
+server.post("/users", func(ctx) {
+  var result = v.check(createUser, ctx.body);
 
   if (!result.valid) {
-    return res.status(400).json({ errors: result.errors });
+    return ctx.status(400).json({ errors: result.errors });
   }
 
   var user = result.value;      // `role` is filled in, every field is the right type
-  res.json({ created: user.name, role: user.role });
+  ctx.json({ created: user.name, role: user.role });
 });
 
 server.listen(8080);

@@ -4,6 +4,7 @@
 //
 //   node tools/check-examples.js
 const fs = require("node:fs");
+const { readText } = require("./text");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
@@ -32,7 +33,7 @@ const failures = [];
 let blocks = 0;
 
 for (const file of [...documents(root)].sort()) {
-  const text = fs.readFileSync(file, "utf8");
+  const text = readText(file);
 
   // fenced blocks tagged as this language
   for (const match of text.matchAll(/```(ml|mylang2|mylang)\n([\s\S]*?)```/g)) {

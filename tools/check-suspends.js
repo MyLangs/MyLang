@@ -14,6 +14,7 @@
 //    object whose members park, but constructing it does not, and its whole object literal
 //    sits inside the constructor's own source.
 const fs = require("node:fs");
+const { readText } = require("./text");
 const path = require("node:path");
 
 const root = require("node:path").resolve(__dirname, "..");
@@ -228,7 +229,7 @@ for (const readme of readmes(path.join(root, "library"))) {
 
   const target = mod && mod.init ? mod.init : mod;
   const lib = path.basename(dir);
-  const text = fs.readFileSync(readme, "utf8");
+  const text = readText(readme);
 
   for (const row of text.matchAll(
     /^\|\s*`([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)\(([^`]*)\)`\s*\|\s*([^|]*?)\s*\|/gm,
@@ -293,7 +294,7 @@ for (const readme of readmes(path.join(root, "library"))) {
 
   const target = mod && mod.init ? mod.init : mod;
   const lib = path.basename(dir);
-  const text = fs.readFileSync(readme, "utf8");
+  const text = readText(readme);
 
   // every member of every builder this library exports, by name
   const all = new Map();

@@ -5205,7 +5205,7 @@ Two checks in [`tools/`](tools) verify the documentation against the code:
 npm run check:docs
 ```
 
-It parses all 405 examples in this repository's markdown, checks 335 documented methods
+It parses all 426 examples in this repository's markdown, checks 348 documented methods
 against what their compiled form actually does — so a table cannot promise that a call
 suspends when it does not — and verifies that every documented method exists at all.
 
@@ -5213,7 +5213,7 @@ suspends when it does not — and verifies that every documented method exists a
 npm run check:docs:run
 ```
 
-That one **runs** every example that can run — 182 of them — because parsing proves an
+That one **runs** every example that can run — 181 of them — because parsing proves an
 example is the right language and only running it proves it is the right API. It found
 eight signature mistakes in these documents that reading had not: arguments the wrong way
 round, keys passed as a list where they are separate arguments, `recv` written as

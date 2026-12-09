@@ -17,6 +17,7 @@
 const fs = require("node:fs"),
   path = require("node:path");
 const root = require("node:path").resolve(__dirname, "..");
+const { readText } = require("./text");
 
 function* readmes(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -51,7 +52,7 @@ for (const readme of readmes(path.join(root, "library"))) {
   // every member name defined anywhere in this library's compiled files
   const names = allNames;
   const lib = path.basename(dir);
-  const text = fs.readFileSync(readme, "utf8");
+  const text = readText(readme);
   for (const row of text.matchAll(
     /^\|\s*`([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)\(/gm,
   )) {

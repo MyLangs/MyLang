@@ -21,6 +21,7 @@
 // Everything else is expected to run to completion with no permission flags, which is the
 // unrestricted mode, so the examples stay the shortest honest form of themselves.
 const fs = require("node:fs");
+const { readText } = require("./text");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
@@ -91,6 +92,11 @@ function reasonToSkip(code, before) {
     return "a fragment, not a program";
   }
 
+  // a server shown on its own: it serves until someone stops it
+  if (/\.listen\s*\(/.test(code) && !/\.close\s*\(/.test(code)) {
+    return "a server that runs until it is stopped";
+  }
+
   // waits for a person at the console
   if (/coreio\.(input|scan)\s*\(/.test(code)) {
     return "waits for console input";
@@ -122,7 +128,7 @@ let ran = 0;
 let skipped = 0;
 
 for (const file of [...documents(target)].sort()) {
-  const text = fs.readFileSync(file, "utf8");
+  const text = readText(file);
 
   for (const match of text.matchAll(
     /```(?:ml|mylang2|mylang)\n([\s\S]*?)```/g,
