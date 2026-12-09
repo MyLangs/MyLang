@@ -59,6 +59,7 @@ killed and an error raised), `cwd`, `env`, `shell`.
 | `pipeline`                  | `--allow-process` for **every** stage                  |
 | `options.cwd`               | `--allow-read` for that directory                      |
 | `options.env`               | `--allow-env`                                          |
+| `options.shell`             | `--allow-shell`                                        |
 | `process.exit`              | `--allow-sys`                                          |
 | `permissions`, `can`, `pid` | nothing                                                |
 

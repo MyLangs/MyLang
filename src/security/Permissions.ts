@@ -1,12 +1,13 @@
 import {
   basename,
   dirname,
-  isAbsolute,
   join,
   resolve as resolvePath,
   sep,
 } from "node:path";
 import { realpathSync } from "node:fs";
+import { hostname } from "node:os";
+import { isIP } from "node:net";
 import {
   PermissionError,
   PermissionCodeError,
@@ -34,7 +35,7 @@ import {
 type Grant = boolean | string[];
 
 type PermissionKind =
-  "read" | "write" | "net" | "env" | "process" | "sys" | "worker";
+  "read" | "write" | "net" | "env" | "process" | "shell" | "sys" | "worker";
 
 const PermissonKinds: readonly PermissionKind[] = [
   "read",
@@ -42,6 +43,7 @@ const PermissonKinds: readonly PermissionKind[] = [
   "net",
   "env",
   "process",
+  "shell",
   "sys",
   "worker",
 ];
@@ -67,8 +69,47 @@ function splitList(value: string): string[] {
     .filter((entry) => entry.length > 0);
 }
 
-/** `/a/b` contains `/a/b` and `/a/b/c`, but not `/a/bc`. */
+const windows = process.platform === "win32";
+
+function isLocalHost(host: string): boolean {
+  const name = host.toLowerCase().replace(/^\[|\]$/g, "");
+
+  return (
+    name === "localhost" ||
+    name === "::1" ||
+    name === hostname().toLowerCase() ||
+    (isIP(name) === 4 && name.startsWith("127."))
+  );
+}
+
+/**
+ * Windows reaches one file under many spellings: `\\?\C:\x`, `\\.\C:\x`,
+ * `\\?\UNC\localhost\C$\x` and `\\localhost\C$\x` are all `C:\x`.
+ */
+function toLocalPath(target: string): string {
+  if (!windows) return target;
+
+  let path = target.replace(/\//g, "\\");
+  const device = /^\\\\[?.]\\(unc\\)?/i.exec(path);
+
+  if (device) path = (device[1] ? "\\\\" : "") + path.slice(device[0].length);
+
+  const share = /^\\\\([^\\]+)\\([a-z])\$(?=\\|$)/i.exec(path);
+
+  if (share && isLocalHost(share[1]!)) {
+    path = `${share[2]}:` + path.slice(share[0].length);
+  }
+
+  return path;
+}
+
+/** `/a/b` contains `/a/b` and `/a/b/c`, but not `/a/bc`; case-blind on Windows. */
 function isInside(parent: string, child: string): boolean {
+  if (windows) {
+    parent = parent.toLowerCase();
+    child = child.toLowerCase();
+  }
+
   if (parent === child) return true;
 
   const prefix = parent.endsWith(sep) ? parent : parent + sep;
@@ -90,7 +131,7 @@ function isInside(parent: string, child: string): boolean {
  */
 function resolveLinks(full: string): string {
   try {
-    return realpathSync(full);
+    return realpathSync.native(full);
   } catch {
     // does not exist yet: fall through and resolve as much of it as does
   }
@@ -100,7 +141,7 @@ function resolveLinks(full: string): string {
 
   for (;;) {
     try {
-      return join(realpathSync(dir), ...tail.slice().reverse());
+      return join(realpathSync.native(dir), ...tail.slice().reverse());
     } catch {
       const parent = dirname(dir);
 
@@ -259,6 +300,13 @@ class Permissions {
     return !this.sandboxed;
   }
 
+  /** No flag narrows anything, so native code cannot widen the policy. */
+  unrestricted(): boolean {
+    return (
+      this.denied.size === 0 && PermissonKinds.every((kind) => this.query(kind))
+    );
+  }
+
   /** Throw a `PermissionError` unless `target` is permitted for `kind`. */
   check(kind: PermissionKind, target?: string, files?: string[]): void {
     if (this.query(kind, target)) return;
@@ -278,9 +326,9 @@ class Permissions {
     });
   }
 
-  /** Resolve a path the way the policy stores it, so messages and grants line up. */
-  resolve(target: string): string {
-    return isAbsolute(target) ? target : resolvePath(this.base, target);
+  /** Grants are fixed against `base`; targets follow the working directory, as the host does. */
+  resolve(target: string, from = process.cwd()): string {
+    return resolvePath(from, toLocalPath(target));
   }
 
   /**
@@ -307,7 +355,9 @@ class Permissions {
     if (entries.length === 0) return true;
 
     if (kind === "read" || kind === "write") {
-      return entries.map((entry) => resolveLinks(this.resolve(entry)));
+      return entries.map((entry) =>
+        resolveLinks(this.resolve(entry, this.base)),
+      );
     }
 
     if (kind === "net") {

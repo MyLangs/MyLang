@@ -42,17 +42,27 @@ abstract class FSMethodBuilder extends FunctionBuilder {
   /** A path argument, checked for type and for `--allow-read`. */
   protected readPath(filePath: any, argName = "path"): string {
     this.assertString(filePath, argName);
-    this.checkPermission("read", filePath);
 
-    return filePath;
+    return this.permittedPath("read", filePath);
   }
 
   /** A path argument, checked for type and for `--allow-write`. */
   protected writePath(filePath: any, argName = "path"): string {
     this.assertString(filePath, argName);
-    this.checkPermission("write", filePath);
 
-    return filePath;
+    return this.permittedPath("write", filePath);
+  }
+
+  /** `"r"` needs read, anything that can modify the file needs write. */
+  protected openPath(filePath: any, flags: any): string {
+    this.validatePath(filePath);
+
+    const mode = typeof flags === "string" ? flags : "r";
+
+    if (mode.includes("r") || mode.includes("+")) this.readPath(filePath);
+    if (/[wax+]/.test(mode)) this.writePath(filePath);
+
+    return security.permissions.resolve(filePath);
   }
 
   protected validatePath(filePath: any, argName = "path"): void {
@@ -141,9 +151,9 @@ function* fromMultiCallback(
 
 class ReadFile extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [filePath, options, callback] = this.args;
+    let [filePath, options, callback] = this.args;
 
-    this.readPath(filePath);
+    filePath = this.readPath(filePath);
 
     const [actualOptions, actualCallback] = splitOptional(
       options,
@@ -174,9 +184,9 @@ class ReadFile extends FSMethodBuilder {
 
 class WriteFile extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [filePath, data, options, callback] = this.args;
+    let [filePath, data, options, callback] = this.args;
 
-    this.writePath(filePath);
+    filePath = this.writePath(filePath);
     this.validateBuffer(data);
 
     const payload = this.processBuffer(data);
@@ -206,9 +216,9 @@ class WriteFile extends FSMethodBuilder {
 
 class AppendFile extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [filePath, data, options, callback] = this.args;
+    let [filePath, data, options, callback] = this.args;
 
-    this.writePath(filePath);
+    filePath = this.writePath(filePath);
     this.validateBuffer(data);
 
     const payload = this.processBuffer(data);
@@ -240,9 +250,9 @@ class AppendFile extends FSMethodBuilder {
 
 class ReadDir extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [dirPath, options, callback] = this.args;
+    let [dirPath, options, callback] = this.args;
 
-    this.readPath(dirPath);
+    dirPath = this.readPath(dirPath);
 
     const [actualOptions, actualCallback] = splitOptional(
       options,
@@ -268,9 +278,9 @@ class ReadDir extends FSMethodBuilder {
 
 class MakeDir extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [dirPath, options, callback] = this.args;
+    let [dirPath, options, callback] = this.args;
 
-    this.writePath(dirPath);
+    dirPath = this.writePath(dirPath);
 
     const [actualOptions, actualCallback] = splitOptional(
       options,
@@ -301,9 +311,9 @@ class MakeDir extends FSMethodBuilder {
 
 class RemoveDir extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [dirPath, options, callback] = this.args;
+    let [dirPath, options, callback] = this.args;
 
-    this.writePath(dirPath);
+    dirPath = this.writePath(dirPath);
 
     const [actualOptions, actualCallback] = splitOptional(
       options,
@@ -333,9 +343,9 @@ class RemoveDir extends FSMethodBuilder {
 
 class Stat extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [filePath, options, callback] = this.args;
+    let [filePath, options, callback] = this.args;
 
-    this.readPath(filePath);
+    filePath = this.readPath(filePath);
 
     const [actualOptions, actualCallback] = splitOptional(
       options,
@@ -371,9 +381,9 @@ class Stat extends FSMethodBuilder {
 
 class LStat extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [filePath, options, callback] = this.args;
+    let [filePath, options, callback] = this.args;
 
-    this.readPath(filePath);
+    filePath = this.readPath(filePath);
 
     const [actualOptions, actualCallback] = splitOptional(
       options,
@@ -406,9 +416,9 @@ class LStat extends FSMethodBuilder {
 
 class Unlink extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [filePath, callback] = this.args;
+    let [filePath, callback] = this.args;
 
-    this.writePath(filePath);
+    filePath = this.writePath(filePath);
 
     if (this.isCallback(callback)) {
       fs.unlink(filePath, (err) => {
@@ -430,11 +440,11 @@ class Unlink extends FSMethodBuilder {
 
 class Rename extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [oldPath, newPath, callback] = this.args;
+    let [oldPath, newPath, callback] = this.args;
 
-    this.readPath(oldPath, "oldPath");
-    this.writePath(oldPath, "oldPath");
-    this.writePath(newPath, "newPath");
+    oldPath = this.readPath(oldPath, "oldPath");
+    oldPath = this.writePath(oldPath, "oldPath");
+    newPath = this.writePath(newPath, "newPath");
 
     if (this.isCallback(callback)) {
       fs.rename(oldPath, newPath, (err) => {
@@ -456,10 +466,10 @@ class Rename extends FSMethodBuilder {
 
 class CopyFile extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [src, dest, mode, callback] = this.args;
+    let [src, dest, mode, callback] = this.args;
 
-    this.readPath(src, "src");
-    this.writePath(dest, "dest");
+    src = this.readPath(src, "src");
+    dest = this.writePath(dest, "dest");
 
     const [actualMode, actualCallback] = splitOptional(mode, callback, 0);
 
@@ -483,9 +493,9 @@ class CopyFile extends FSMethodBuilder {
 
 class Access extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [filePath, mode, callback] = this.args;
+    let [filePath, mode, callback] = this.args;
 
-    this.readPath(filePath);
+    filePath = this.readPath(filePath);
 
     const [actualMode, actualCallback] = splitOptional(
       mode,
@@ -513,9 +523,9 @@ class Access extends FSMethodBuilder {
 
 class Chmod extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [filePath, mode, callback] = this.args;
+    let [filePath, mode, callback] = this.args;
 
-    this.writePath(filePath);
+    filePath = this.writePath(filePath);
     this.validateNumber(mode, "mode");
 
     if (this.isCallback(callback)) {
@@ -538,9 +548,9 @@ class Chmod extends FSMethodBuilder {
 
 class Chown extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [filePath, uid, gid, callback] = this.args;
+    let [filePath, uid, gid, callback] = this.args;
 
-    this.writePath(filePath);
+    filePath = this.writePath(filePath);
     this.validateNumber(uid, "uid");
     this.validateNumber(gid, "gid");
 
@@ -564,10 +574,10 @@ class Chown extends FSMethodBuilder {
 
 class Symlink extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [target, linkPath, type, callback] = this.args;
+    let [target, linkPath, type, callback] = this.args;
 
     this.validatePath(target, "target");
-    this.writePath(linkPath, "path");
+    linkPath = this.writePath(linkPath, "path");
 
     const [actualType, actualCallback] = splitOptional(type, callback, "file");
 
@@ -591,9 +601,9 @@ class Symlink extends FSMethodBuilder {
 
 class ReadLink extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [linkPath, options, callback] = this.args;
+    let [linkPath, options, callback] = this.args;
 
-    this.readPath(linkPath);
+    linkPath = this.readPath(linkPath);
 
     const [actualOptions, actualCallback] = splitOptional(
       options,
@@ -619,9 +629,9 @@ class ReadLink extends FSMethodBuilder {
 
 class RealPath extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [filePath, options, callback] = this.args;
+    let [filePath, options, callback] = this.args;
 
-    this.readPath(filePath);
+    filePath = this.readPath(filePath);
 
     const [actualOptions, actualCallback] = splitOptional(
       options,
@@ -647,9 +657,9 @@ class RealPath extends FSMethodBuilder {
 
 class Truncate extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [filePath, len, callback] = this.args;
+    let [filePath, len, callback] = this.args;
 
-    this.writePath(filePath);
+    filePath = this.writePath(filePath);
 
     const [actualLen, actualCallback] = splitOptional(len, callback, 0);
 
@@ -673,9 +683,9 @@ class Truncate extends FSMethodBuilder {
 
 class Exists extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [filePath, callback] = this.args;
+    let [filePath, callback] = this.args;
 
-    this.readPath(filePath);
+    filePath = this.readPath(filePath);
 
     if (this.isCallback(callback)) {
       fs.access(filePath, fs.constants.F_OK, (err) => {
@@ -699,9 +709,9 @@ class Exists extends FSMethodBuilder {
 
 class FSWatcher extends FSMethodBuilder {
   override call() {
-    const [filename, options, listener] = this.args;
+    let [filename, options, listener] = this.args;
 
-    this.readPath(filename, "filename");
+    filename = this.readPath(filename, "filename");
 
     const [actualOptions, actualListener] = splitOptional(
       options,
@@ -782,9 +792,9 @@ class FSWatcher extends FSMethodBuilder {
 
 class WatchFile extends FSMethodBuilder {
   override call() {
-    const [filename, options, listener] = this.args;
+    let [filename, options, listener] = this.args;
 
-    this.readPath(filename, "filename");
+    filename = this.readPath(filename, "filename");
 
     const [actualOptions, actualListener] = splitOptional(options, listener, {
       persistent: true,
@@ -808,10 +818,8 @@ class WatchFile extends FSMethodBuilder {
 
 class Open extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [filePath, flags, mode, callback] = this.args;
-
-    this.validatePath(filePath);
-    this.checkFlagPermissions(filePath, flags);
+    const [target, flags, mode, callback] = this.args;
+    const filePath = this.openPath(target, flags);
 
     const [actualMode, actualCallback] = splitOptional(mode, callback, 0o666);
 
@@ -838,19 +846,6 @@ class Open extends FSMethodBuilder {
       security.release("file");
 
       throw this.throwErrorFormatters(error);
-    }
-  }
-
-  /** `"r"` needs read, anything that can modify the file needs write. */
-  protected checkFlagPermissions(filePath: string, flags: any): void {
-    const mode = typeof flags === "string" ? flags : "r";
-
-    if (mode.includes("r") || mode.includes("+")) {
-      this.checkPermission("read", filePath);
-    }
-
-    if (/[wax+]/.test(mode)) {
-      this.checkPermission("write", filePath);
     }
   }
 }
@@ -1000,19 +995,9 @@ class FStat extends FSMethodBuilder {
  */
 class OpenFile extends FSMethodBuilder {
   override *call(): Gen<any> {
-    const [filePath, flags = "r", mode = 0o666] = this.args;
-
-    this.validatePath(filePath);
-
+    const [target, flags = "r", mode = 0o666] = this.args;
+    const filePath = this.openPath(target, flags);
     const flagText = typeof flags === "string" ? flags : "r";
-
-    if (flagText.includes("r") || flagText.includes("+")) {
-      this.checkPermission("read", filePath);
-    }
-
-    if (/[wax+]/.test(flagText)) {
-      this.checkPermission("write", filePath);
-    }
 
     let handle: fsp.FileHandle;
 
@@ -1120,10 +1105,10 @@ class FSUtils extends FSMethodBuilder {
     return {
       copyDir: class extends FSMethodBuilder {
         override *call(): Gen<any> {
-          const [src, dest, options = {}] = this.args;
+          let [src, dest, options = {}] = this.args;
 
-          this.readPath(src, "src");
-          this.writePath(dest, "dest");
+          src = this.readPath(src, "src");
+          dest = this.writePath(dest, "dest");
 
           try {
             yield hostAwait(fsp.cp(src, dest, { recursive: true, ...options }));
@@ -1137,9 +1122,9 @@ class FSUtils extends FSMethodBuilder {
 
       removeDir: class extends FSMethodBuilder {
         override *call(): Gen<any> {
-          const [dirPath, options = {}] = this.args;
+          let [dirPath, options = {}] = this.args;
 
-          this.writePath(dirPath);
+          dirPath = this.writePath(dirPath);
 
           try {
             yield hostAwait(
@@ -1155,9 +1140,9 @@ class FSUtils extends FSMethodBuilder {
 
       ensureDir: class extends FSMethodBuilder {
         override *call(): Gen<any> {
-          const [dirPath] = this.args;
+          let [dirPath] = this.args;
 
-          this.writePath(dirPath);
+          dirPath = this.writePath(dirPath);
 
           try {
             yield hostAwait(fsp.mkdir(dirPath, { recursive: true }));
@@ -1171,11 +1156,11 @@ class FSUtils extends FSMethodBuilder {
 
       move: class extends FSMethodBuilder {
         override *call(): Gen<any> {
-          const [src, dest] = this.args;
+          let [src, dest] = this.args;
 
-          this.readPath(src, "src");
-          this.writePath(src, "src");
-          this.writePath(dest, "dest");
+          src = this.readPath(src, "src");
+          src = this.writePath(src, "src");
+          dest = this.writePath(dest, "dest");
 
           try {
             yield hostAwait(fsp.rename(src, dest));
@@ -1201,9 +1186,9 @@ class FSUtils extends FSMethodBuilder {
 
       getSize: class extends FSMethodBuilder {
         override *call(): Gen<any> {
-          const [target] = this.args;
+          let [target] = this.args;
 
-          this.readPath(target);
+          target = this.readPath(target);
 
           try {
             const stats = yield hostAwait(fsp.stat(target));
@@ -1239,9 +1224,9 @@ class FSUtils extends FSMethodBuilder {
 
       isEmpty: class extends FSMethodBuilder {
         override *call(): Gen<any> {
-          const [dirPath] = this.args;
+          let [dirPath] = this.args;
 
-          this.readPath(dirPath);
+          dirPath = this.readPath(dirPath);
 
           try {
             const stats = yield hostAwait(fsp.stat(dirPath));
@@ -1260,12 +1245,12 @@ class FSUtils extends FSMethodBuilder {
           const [prefix = "tmp-", suffix = "", dir] = this.args;
 
           const tmpDir = dir || os.tmpdir();
-          const tmpPath = path.join(
-            tmpDir,
-            prefix + Math.random().toString(36).slice(2) + suffix,
+          const tmpPath = this.writePath(
+            path.join(
+              tmpDir,
+              prefix + Math.random().toString(36).slice(2) + suffix,
+            ),
           );
-
-          this.writePath(tmpPath);
 
           try {
             yield hostAwait(fsp.writeFile(tmpPath, ""));
@@ -1279,9 +1264,9 @@ class FSUtils extends FSMethodBuilder {
 
       walk: class extends FSMethodBuilder {
         override *call(): Gen<any> {
-          const [dirPath, callback, options = {}] = this.args;
+          let [dirPath, callback, options = {}] = this.args;
 
-          this.readPath(dirPath);
+          dirPath = this.readPath(dirPath);
           this.validateFunction(callback);
 
           try {

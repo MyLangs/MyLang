@@ -90,6 +90,7 @@ abstract class ProcessMethodBuilder extends FunctionBuilder {
     // running through a shell turns the arguments into a command line, which is the
     // usual way an injected argument becomes an injected command: it must be asked for
     if (options["shell"] === true) {
+      this.checkPermission("shell");
       mapped["shell"] = true;
     }
 

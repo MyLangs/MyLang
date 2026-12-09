@@ -121,6 +121,56 @@ describe("permissions: resource limits", func() {
   });
 });
 
+func expectOutput(r, lines) {
+  for (var line in lines) { assert.includes(r.stdout.toString(), line); }
+}
+
+describe("permissions: closed bypasses", func() {
+  test("every kind of import obeys --allow-read, and .js needs --allow-all", func() {
+    expectOutput(runSandboxed("perm-import.ml", ["--allow-read=./test/fixtures"]), [
+      "raw: PERMISSION_DENIED",
+      "as: PERMISSION_DENIED",
+      "native: PERMISSION_DENIED",
+    ]);
+  });
+
+  test("a .js import runs under --allow-all", func() {
+    expectOutput(runSandboxed("perm-import.ml", ["--allow-all"]), ["raw: ok", "as: ok", "native: ok"]);
+  });
+
+  test("any --deny flag is enough to refuse a .js import", func() {
+    expectOutput(runSandboxed("perm-import.ml", ["--deny-net"]), ["raw: ok", "native: PERMISSION_DENIED"]);
+  });
+
+  test("another spelling of a denied path or os.chdir does not get around --deny-read", func() {
+    expectOutput(runSandboxed("perm-paths.ml", ["--deny-read=./test/fixtures"]), [
+      "case: PERMISSION_DENIED",
+      "drive: PERMISSION_DENIED",
+      "device: PERMISSION_DENIED",
+      "share: PERMISSION_DENIED",
+      "chdir: PERMISSION_DENIED",
+    ]);
+  });
+
+  test("a shell needs --allow-shell on top of --allow-process", func() {
+    expectOutput(runSandboxed("perm-shell.ml", ["--allow-process"]), [
+      "run shell: PERMISSION_DENIED",
+      "system: PERMISSION_DENIED",
+    ]);
+    expectOutput(runSandboxed("perm-shell.ml", ["--allow-process", "--allow-shell"]), [
+      "run shell: ok",
+      "system: ok",
+    ]);
+  });
+
+  test("requestOptions and import redirects cannot leave --allow-net", func() {
+    var r = runSandboxed("perm-http.ml", ["--allow-net=127.0.0.1"]);
+    if (fs.exists("mylang.lock")) { fs.unlink("mylang.lock"); }
+
+    expectOutput(r, ["options: PERMISSION_DENIED", "same host: ok", "other host: PERMISSION_DENIED"]);
+  });
+});
+
 describe("permissions: a program can ask what it may do", func() {
   test("process.permissions reports the policy", func() {
     var p = process.permissions();

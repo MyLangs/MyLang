@@ -18,11 +18,11 @@ going. Use `spawn` to run several at once.
 
 ## Permissions
 
-| Method                                                                                     | Needs             |
-| ------------------------------------------------------------------------------------------ | ----------------- |
-| `os.system`                                                                                | `--allow-process` |
-| `os.getenv`, `setenv`, `unsetenv`, `environ`                                               | `--allow-env`     |
-| `os.cpus`, `totalmem`, `freemem`, `userinfo`, `networkInterfaces`, `kill`, `chdir`, `exit` | `--allow-sys`     |
+| Method                                                                                     | Needs                                 |
+| ------------------------------------------------------------------------------------------ | ------------------------------------- |
+| `os.system`                                                                                | `--allow-process` and `--allow-shell` |
+| `os.getenv`, `setenv`, `unsetenv`, `environ`                                               | `--allow-env`                         |
+| `os.cpus`, `totalmem`, `freemem`, `userinfo`, `networkInterfaces`, `kill`, `chdir`, `exit` | `--allow-sys`                         |
 
 Each one is checked as it is called, with the variable or the operation as the target, so a
 grant may name what is allowed:

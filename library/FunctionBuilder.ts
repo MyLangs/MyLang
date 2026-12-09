@@ -111,6 +111,13 @@ abstract class FunctionBuilder {
     security.check(kind, target);
   }
 
+  /** The absolute path that was checked, so a later `chdir` cannot change what is opened. */
+  protected permittedPath(kind: "read" | "write", target: string): string {
+    security.check(kind, target);
+
+    return security.permissions.resolve(target);
+  }
+
   /** Never throws: `true` when the policy allows `target` for `kind`. */
   protected hasPermission(kind: PermissionKind, target?: string): boolean {
     return security.can(kind, target);

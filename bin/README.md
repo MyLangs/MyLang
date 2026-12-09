@@ -161,19 +161,20 @@ dependency its key and original specifier.
 
 `run`, `test` and `mylang <file>` accept the same flags. With **no** `--allow-*` flag a program
 is unrestricted. The first `--allow-*` switches it into a sandbox where everything not
-allowed is denied.
+allowed is denied. A `.js` import is native code, so it needs `--allow-all` or no flags at all.
 
-| Flag                                                                                                       | Grants                                                                     |
-| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `--allow-all`, `-A`                                                                                        | Every permission                                                           |
-| `--allow-read [paths]`                                                                                     | Reading files, optionally only these paths                                 |
-| `--allow-write [paths]`                                                                                    | Writing files, optionally only these paths                                 |
-| `--allow-net [hosts]`                                                                                      | Network access, optionally only these hosts                                |
-| `--allow-env [names]`                                                                                      | Reading and writing environment variables                                  |
-| `--allow-process [commands]`                                                                               | Starting external processes                                                |
-| `--allow-sys [operations]`                                                                                 | System introspection (cpus, memory, user)                                  |
-| `--allow-worker [paths]`                                                                                   | Starting workers                                                           |
-| `--deny-read`, `--deny-write`, `--deny-net`, `--deny-env`, `--deny-process`, `--deny-sys`, `--deny-worker` | The opposite: refuse that kind of access, optionally for the named targets |
+| Flag                                                                                                                       | Grants                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `--allow-all`, `-A`                                                                                                        | Every permission                                                           |
+| `--allow-read [paths]`                                                                                                     | Reading files, optionally only these paths                                 |
+| `--allow-write [paths]`                                                                                                    | Writing files, optionally only these paths                                 |
+| `--allow-net [hosts]`                                                                                                      | Network access, optionally only these hosts                                |
+| `--allow-env [names]`                                                                                                      | Reading and writing environment variables                                  |
+| `--allow-process [commands]`                                                                                               | Starting external processes                                                |
+| `--allow-shell`                                                                                                            | Running commands through a shell (`shell: true`, `os.system`)              |
+| `--allow-sys [operations]`                                                                                                 | System introspection (cpus, memory, user)                                  |
+| `--allow-worker [paths]`                                                                                                   | Starting workers                                                           |
+| `--deny-read`, `--deny-write`, `--deny-net`, `--deny-env`, `--deny-process`, `--deny-shell`, `--deny-sys`, `--deny-worker` | The opposite: refuse that kind of access, optionally for the named targets |
 
 Resource limits, which a program cannot catch its way out of:
 

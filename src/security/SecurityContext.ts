@@ -1,7 +1,10 @@
 import { Permissions, type PermissionKind } from "./Permissions";
 import { ResourceLimits } from "./ResourceLimits";
 import { ResourceCounters, type CountedKind } from "./ResourceCounters";
-import { type PermissionError } from "../errors/runtime/PermissionError";
+import {
+  PermissionError,
+  PermissionCodeError,
+} from "../errors/runtime/PermissionError";
 
 /**
  * The security context of the running program.
@@ -91,6 +94,21 @@ class SecurityContext {
 
   process(command?: string): void {
     this._permissions.check("process", command);
+  }
+
+  shell(command?: string): void {
+    this._permissions.check("shell", command);
+  }
+
+  /** Native JavaScript runs outside the policy, so it needs every permission. */
+  native(file: string): void {
+    if (this._permissions.unrestricted()) return;
+
+    throw new PermissionError(PermissionCodeError.PermissionDenied, {
+      kind: "all",
+      target: file,
+      hint: "",
+    });
   }
 
   sys(operation?: string): void {

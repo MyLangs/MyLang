@@ -61,6 +61,10 @@ mylang run app.ml --allow-net=api.example.com:443,127.0.0.1:8080
 
 A static file route also reads from disk, so it needs `--allow-read` for that directory.
 
+What is checked is where the request really goes: `requestOptions` that change `hostname`,
+`host`, `port` or `socketPath` are applied first, so they cannot reach a host the flags do
+not name.
+
 ## Writing a handler
 
 A handler takes **one** argument, the context, which carries both the request and the ways

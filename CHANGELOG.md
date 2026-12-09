@@ -1,5 +1,256 @@
 # Changelog
 
+## 2.4.0
+
+A package management and language release. A package can now be a command, installed
+globally and run without mentioning MyLang at all. The language gains two nullish
+operators, its precedence rules are put in order, and two modules can import each
+other without bringing the interpreter to a standstill. Much of the command line
+was rewritten, and its tests found several places where it was eating the
+program's own arguments.
+
+### Highlights
+
+| | |
+| --- | --- |
+| **Package binaries** | A `bin` field in `mylang.json` turns a package into one or more executable commands. |
+| **Global packages** | Install a tool globally and run it by name, from any directory. |
+| **`mylang link`** | Develop a package locally without reinstalling it after every change. |
+| **`??` and `??=`** | A fallback and an assignment that care about nullish values, not truthiness. |
+| **Circular imports** | Two modules may import each other. A cycle through the entry file is an error, not a hang. |
+| **`strings.graphemes`** | A character as the reader sees it, rather than as Unicode encodes it. |
+| **CLI arguments** | Permission flags no longer eat filenames, and a program receives the arguments it was given. |
+| **A tighter sandbox** | Seven ways around the permission flags are closed, and `--allow-shell` is new. |
+
+### Package binaries
+
+A package used to be something another program imported. It can now also be something
+a user runs.
+
+- **`bin` in `mylang.json`.** A package declares an executable by naming its entry file:
+
+  ```json
+  {
+    "name": "my-tool",
+    "bin": "bin/index.ml"
+  }
+  ```
+
+  The command takes its name from the package's `name`, or from the project directory
+  when no name is given. A package that provides more than one command names them
+  separately:
+
+  ```json
+  {
+    "name": "my-tools",
+    "bin": {
+      "format": "bin/format.ml",
+      "check": "bin/check.ml"
+    }
+  }
+  ```
+
+- **`mylang exec <bin> [args...]`** runs a binary provided by an installed package.
+  Sandbox options before the command name belong to MyLang; everything after the name
+  belongs to the program.
+- **Global installation.** A package installed globally exposes its binaries as
+  commands in their own right. A formatter called `my-format` can be run as
+  `my-format --write src`, rather than `mylang exec my-format --write src`.
+- **`mylang link` and `mylang unlink`.** A package being developed locally can be linked
+  instead of installed. Its binaries are made available in the same way as those of
+  an installed package, and unlinking removes them.
+- **Launchers** are generated for shell, CMD and PowerShell. Each puts a `--` between
+  the interpreter's arguments and the user's, so a flag intended for the package
+  cannot accidentally become a flag for MyLang.
+
+### Language
+
+- **Nullish coalescing (`??`).** The right-hand side supplies a value when the left-hand
+  side is nullish. Unlike `||`, it leaves `false`, `0` and an empty string alone.
+
+  ```mylang
+  var count = 0;
+  var value = count ?? 10; // 0
+  ```
+
+- **Nullish assignment (`??=`).** The assignment takes place only when the current
+  value is nullish, rather than whenever it is falsy.
+
+  ```mylang
+  var count = null;
+  count ??= 10;
+  ```
+
+- **Operator precedence.** The precedence table was revised to follow Go more closely.
+  Several operators had been binding at the wrong level, so an expression without
+  parentheses could mean something other than the order of its operators suggested.
+  Tests now exercise the precedence rules together, rather than checking each operator
+  only on its own.
+- **Exponentiation (`**`).** Fixed the parser's handling of exponentiation expressions.
+- **Strict structural equality.** The internal `deepEqual` implementation now uses
+  strict structural comparison.
+- **Missing members.** Accessing an index that does not exist on an array, or a property
+  that does not exist on an object, now reports a more explicit error naming the
+  missing member.
+
+### Circular imports
+
+Two modules that imported each other used to wait for each other to finish loading.
+Neither could finish, so neither did.
+
+- **A module being loaded is now registered before it finishes.** An import that reaches
+  it again receives a live placeholder, which is filled when the module completes.
+  An `a.ml` that imports `b.ml`, which imports `a.ml`, no longer hangs.
+- **A cycle through the entry file is still an error.** It is reported as
+  `IMPORT_CIRCULAR` rather than leaving the interpreter waiting indefinitely.
+- **Destructuring an unfinished module is an error.** The interpreter reports that the
+  module is still loading, rather than pretending that its exports do not exist.
+- **Readonly exports stay readonly.** Importing a module as a namespace no longer
+  loses the protection of its readonly exports.
+- **Duplicate exports are refused.** Naming the same value twice in an `export (...)`
+  declaration is now an error.
+
+### The command line
+
+The package commands were largely rewritten. Filesystem operations now go through
+`fs/promises`, rather than a mixture of synchronous and asynchronous calls, and the
+work shared by the commands is implemented once.
+
+- **Environment files.** The `env` field in `mylang.json` accepts either one file or
+  a list of files:
+
+  ```json
+  {
+    "env": [".env", ".env.local"]
+  }
+  ```
+
+  `--env` now reaches the environment loader. Previously the loader was given an
+  unrelated, nonexistent option instead.
+- **A project is not required to run a file.** The CLI reads `mylang.json` only when it
+  exists, so `mylang run file.ml` works outside a project directory.
+- **`NO_COLOR`** is handled correctly by the refactored commands.
+- **`mylang info --verbose`** now respects its verbose flag.
+- The refactored commands use `BaseError` instead of native `Error`, keeping their
+  diagnostics consistent with the rest of the interpreter.
+
+### Arguments, and who they belong to
+
+A command-line argument has two possible owners: the interpreter and the program it
+runs. The CLI was not always keeping the two apart.
+
+- **`run` preserves script arguments.** Everything after a named project script is
+  passed to that script. Unknown options intended for the interpreter are still
+  refused when running a file.
+- **`exec` separates its arguments at the binary name.** Permission and other
+  interpreter options belong before the name; the words after it are forwarded
+  verbatim. An unknown option before the name is an error.
+- **`--` ends interpreter option parsing.** `mylang app.ml -- --bogus` passes
+  `--bogus` to the program. Before, the interpreter could refuse it as an extra
+  argument.
+
+There was another, less obvious problem: permission flags take an optional value.
+The argument parser therefore treated the filename in `mylang --allow-read app.ml`
+as the value of `--allow-read`, leaving no file to run. The same happened with
+`run --deny-read app.ml` and `test --allow-read t`.
+
+- **Bare permission flags are normalized before parsing.** A bare `--allow-read`
+  before the target is turned into `--allow-read=`, so it acts as a switch and leaves
+  the filename alone. The same applies to the other `--allow-*` and `--deny-*` flags.
+- **`--env` before the target consumes one word**, rather than swallowing the rest
+  of the command line.
+- Arguments after the target retain their existing interpretation, and those after
+  `--` are not touched at all.
+- **`run --bogus app.ml`** now reports `unknown option '--bogus'`. Previously it could
+  report `Script not found`, which had nothing to do with the actual problem.
+
+The normalization and shared flag definitions live in `bin/package/utils/argv.ts`
+and are used by the CLI before Commander parses the arguments.
+
+One ambiguity remains: `mylang --watch app.ml` can still interpret `app.ml` as the
+watch path rather than the file to run. Changing that requires preserving the
+documented `--watch [path]` form, and is left to a separate change.
+
+### Security
+
+Package installation used to construct Git commands as strings and run them through
+a shell. A package reference could therefore contain more than a Git reference.
+
+- Git is now invoked through `execFile`, with arguments passed separately rather
+  than interpreted by a shell.
+- References are validated before they reach Git.
+- A fetch is followed by a checkout of `FETCH_HEAD`, so the revision checked out is
+  the one that was fetched.
+
+A security review of the sandbox found several ways around it. All of them are closed:
+
+- **`import` of any other extension and `import.as(path)`** read the file without
+  asking `--allow-read`. Both now ask, like every other read.
+- **A `.js` import** ran native code that the policy cannot see into, so under
+  `--allow-write=./x --allow-read=./x` a program could write a module and import its way
+  out. It now needs `--allow-all`, or no flags at all. The same import no longer fails
+  on Windows with `ERR_UNSUPPORTED_ESM_URL_SCHEME`.
+- **Paths on Windows** were compared as case-sensitive text, so `--deny-read=./secret`
+  let through `./SECRET`, a lower-case drive letter, `\\?\C:\...` and
+  `\\localhost\C$\...`. Paths are now reduced to one spelling and compared case-blind.
+- **`os.chdir`** moved files out of a refusal: the check used the directory the program
+  started in, the host the current one. Both now use the current one, and `fs` opens the
+  absolute path it checked.
+- **`--allow-shell`** is a new permission. `shell: true` in `process` and `os.system`
+  turn arguments into a command line, so `--allow-process=git` let `git --version & ...`
+  run anything.
+- **`net/http`** checked the URL before `requestOptions` were applied, so `hostname`,
+  `port` or `socketPath` there could reach any host. The final target is checked now.
+- **A remote `import`** followed redirects to any host. Every redirect is now checked
+  against `--allow-net`.
+
+Programs that relied on these now need a flag: `os.system` in a sandbox needs
+`--allow-shell`, and a `.js` import needs `--allow-all`.
+
+### Libraries
+
+- **`strings.graphemes(value)`** splits text into grapheme clusters — characters as
+  a reader sees them, rather than individual Unicode code points or UTF-16 code
+  units.
+- **`strings.graphemeCount(value)`** counts those clusters without the caller having
+  to split the string.
+
+  A letter followed by a combining accent, a flag made of two regional indicators,
+  or a family emoji made of several joined characters is one grapheme, however many
+  code points it contains.
+
+### Runtime
+
+- **Scope storage uses `Map` instead of `Record`.** The interpreter's internal
+  variable tables are now maps rather than ordinary JavaScript objects.
+- Shared CLI utilities and flag definitions have been consolidated, unused code
+  and obsolete backups removed, and parts of the parser and interpreter brought
+  into line with the project's coding style.
+
+### Tests
+
+- **Language** — nullish operators, operator precedence and exponentiation.
+- **Modules** — circular imports, unfinished modules and export diagnostics.
+- **Libraries** — Unicode grapheme segmentation and counting.
+- **Android** — cross-platform tests no longer assume that every system exposes
+  the same operating system and processor information.
+- **Timers** — fixed flaky timer and `Stopwatch` tests that failed under concurrent
+  execution.
+- **Tools** — package binaries, permission flags, argument forwarding and
+  environment configuration.
+- **Permissions** — one test per closed sandbox bypass: imports, path spellings,
+  `os.chdir`, shells, `requestOptions` and redirects.
+
+The CLI tests were particularly useful here. Of the 92 tests in
+`test/tools/bin.test.ml`, 33 were failing — not because the tests were wrong, but
+because the CLI was consuming arguments that did not belong to it.
+
+The implementation was fixed without changing the tests. All 92 binary tests now
+pass, and the whole `test/tools` directory passes 148 out of 148.
+
+The CLI, `os`, `strings`, `process`, `fs` and `net/http` documentation has been updated
+alongside the changes.
+
 ## 2.3.0
 
 A tooling and finishing release. The language gains two small pieces of syntax; the

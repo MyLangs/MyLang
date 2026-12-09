@@ -29,14 +29,7 @@ class HttpRequest extends HttpMethodBuilder {
     const isHttps = parsedUrl.protocol === "https:";
     const httpModule = isHttps ? https : http;
 
-    // Reaching a host over HTTP is a network operation: it goes through the same
-    // `--allow-net` policy as `tcp`, `udp`, `ws` and `dns`.
-    this.checkPermission(
-      "net",
-      `${parsedUrl.hostname}:${parsedUrl.port || (isHttps ? 443 : 80)}`,
-    );
-
-    const requestOptions = {
+    const requestOptions: Record<string, any> = {
       hostname: parsedUrl.hostname,
       port: parsedUrl.port || (isHttps ? 443 : 80),
       path: parsedUrl.pathname + parsedUrl.search,
@@ -52,6 +45,14 @@ class HttpRequest extends HttpMethodBuilder {
       timeout: options.timeout || 30000,
       ...options.requestOptions,
     };
+
+    // `requestOptions` may move the connection elsewhere, so the place actually reached
+    // is what goes through `--allow-net`.
+    this.checkPermission(
+      "net",
+      requestOptions["socketPath"] ??
+        `${requestOptions["hostname"] ?? requestOptions["host"]}:${requestOptions["port"]}`,
+    );
 
     let currentRequest: http.ClientRequest | null = null;
 

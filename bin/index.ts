@@ -60,6 +60,7 @@ function withSecurityOptions(command: Command): Command {
       "--allow-sys [operations]",
       "allow system introspection (cpus, memory, user)",
     )
+    .option("--allow-shell", "allow running commands through a shell")
     .option("--allow-worker [paths]", "allow starting workers")
     .option("--deny-read [paths]", "deny reading files")
     .option("--deny-write [paths]", "deny writing files")
@@ -67,6 +68,7 @@ function withSecurityOptions(command: Command): Command {
     .option("--deny-env [names]", "deny environment access")
     .option("--deny-process [commands]", "deny starting external processes")
     .option("--deny-sys [operations]", "deny system introspection")
+    .option("--deny-shell", "deny running commands through a shell")
     .option("--deny-worker [paths]", "deny starting workers")
     .option("--max-memory <size>", "abort above this memory usage (e.g. 256MB)")
     .option("--timeout <duration>", "abort after this run time (e.g. 30s)")

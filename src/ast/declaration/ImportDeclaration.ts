@@ -1,6 +1,7 @@
 import fetch from "node-fetch";
 import { readFile } from "node:fs/promises";
 import { readFileSync, existsSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { defineMember } from "../../runtime/members";
 import {
   join as joinPath,
@@ -77,6 +78,7 @@ const BuildInModule = [
 ];
 
 const CoreNamespace = "core:";
+const MaxRedirects = 10;
 
 /** `true` for `core:<name>` where `<name>` is a module that ships with the interpreter. */
 function isCoreModule(packageName: string): boolean {
@@ -223,7 +225,7 @@ class ImportDeclaration extends StmtType {
       return yield lift(score.get("import").cache[url]);
     }
 
-    const response = yield hostAwait(fetch(url));
+    const response = yield this.fetchModule(url);
 
     if (!response.ok) {
       throw new ImportFaildError(ImportFaildCodeError.ImportHttpFaild, {
@@ -353,6 +355,31 @@ class ImportDeclaration extends StmtType {
     return yield lift(resolvePackage);
   }
 
+  readRawModule(fullPath: string, score: Environment): any {
+    security.read(fullPath);
+
+    return new Bytes([readFileSync(fullPath).toString()], [], score).call();
+  }
+
+  *fetchModule(url: string): Gen<any> {
+    for (let hops = 0; ; hops++) {
+      security.net(url);
+
+      const response = yield hostAwait(fetch(url, { redirect: "manual" }));
+      const location = response.headers.get("location");
+
+      if (!location || response.status < 300 || response.status >= 400) {
+        return response;
+      }
+
+      if (hops === MaxRedirects) {
+        throw new Error(`${url}: more than ${MaxRedirects} redirects`);
+      }
+
+      url = new URL(location, url).href;
+    }
+  }
+
   *resolveFileModule(source: string, score: Environment): Gen<any> {
     const fullPath = joinPath(score.get("import").base, source);
 
@@ -375,7 +402,11 @@ class ImportDeclaration extends StmtType {
     }
 
     if (fullPath.endsWith(".js")) {
-      const { default: context } = yield hostAwait(import(fullPath));
+      security.native(fullPath);
+
+      const { default: context } = yield hostAwait(
+        import(pathToFileURL(fullPath).href),
+      );
 
       score.update("import", {
         ...score.get("import"),
@@ -722,7 +753,7 @@ class ImportDeclaration extends StmtType {
 
     if (fileExists(fullPath)) {
       return yield this.handleModuleImport(
-        new Bytes([readFileSync(fullPath).toString()], [], score).call(),
+        this.readRawModule(fullPath, score),
         this.aliases || name,
         score,
       );
@@ -807,11 +838,7 @@ class ImportDeclaration extends StmtType {
           );
         }
       } else if (fileExists(resolvePath)) {
-        packages[name] = new Bytes(
-          [readFileSync(resolvePath).toString()],
-          [],
-          score,
-        ).call();
+        packages[name] = this.readRawModule(resolvePath, score);
       } else {
         throw new ImportFaildError(
           ImportFaildCodeError.ImportFindBildInModuleFaild,

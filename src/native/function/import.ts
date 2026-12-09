@@ -10,6 +10,7 @@ import {
 } from "../../errors/runtime/ImportFaildError";
 import { Bytes } from "../../../library/bytes/Bytes";
 import { type Gen } from "../../runtime/coroutine";
+import { security } from "../../security";
 
 function fileExists(filePath: string): boolean {
   return fs.existsSync(filePath);
@@ -92,6 +93,8 @@ class asImport extends FunctionBuilder {
       )(path, this.environment);
     } else {
       const fullPath = joinPath(this.environment.get("import").base, path);
+
+      security.read(fullPath);
 
       if (
         this.environment.get("import").cache[fullPath] &&

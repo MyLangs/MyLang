@@ -1382,6 +1382,10 @@ import "./index.js";
 index.print("Hello from custom function!");
 ```
 
+A `.js` module is native code: the permission policy cannot see inside it. It is imported
+only when nothing is restricted — no flags at all, or `--allow-all`. Any `--allow-*` or
+`--deny-*` refuses it with `Permission denied: all access to "...". Run with --allow-all`.
+
 ### **Create global functions**
 
 #### **mylang.json**
@@ -3329,6 +3333,7 @@ mylang run app.ml \
 | `net`     | `tcp`, `udp`, `ws`, `dns`, `net/http`, listening and connecting | `--allow-net[=hosts]`, `--deny-net`            |
 | `env`     | reading and writing environment variables                       | `--allow-env[=names]`, `--deny-env`            |
 | `process` | starting external programs                                      | `--allow-process[=commands]`, `--deny-process` |
+| `shell`   | running a command through a shell (`shell: true`, `os.system`)  | `--allow-shell`, `--deny-shell`                |
 | `sys`     | cpus, memory, users, `exit`, `chdir`, DNS servers               | `--allow-sys`, `--deny-sys`                    |
 | `worker`  | starting worker threads                                         | `--allow-worker`, `--deny-worker`              |
 
@@ -3398,9 +3403,20 @@ A sandbox that can be stepped around is worse than none, so these paths are clos
 - **Symlinks.** A grant and a target are both resolved through their links before being
   compared, so a link inside `./data` pointing at `/etc/passwd` is refused. A grant that is
   itself a symlink still works.
-- **`import`.** Importing a file or a `.json` reads it and then runs it, so it is checked
-  against `--allow-read` like any other read. A remote `import` is checked against
-  `--allow-net`.
+- **`import`.** Every import reads a file — `.ml`, `.json`, any other extension and
+  `import.as(path)` alike — so each is checked against `--allow-read`. A `.js` import runs
+  native code and needs `--allow-all` (or no flags at all). A remote `import` is checked
+  against `--allow-net`, and so is every redirect it follows.
+- **Other spellings of a path.** On Windows a path is compared case-blind, and
+  `\\?\C:\...`, `\\.\C:\...`, `\\localhost\C$\...` and 8.3 short names are reduced to the
+  one real path first, so `--deny-read=./secret` cannot be stepped around as `./SECRET`.
+- **`os.chdir`.** A relative path is checked against the current working directory — the
+  one the file is actually opened in — so changing directory does not move a file out of
+  a refusal.
+- **Shells.** `--allow-process=git` allows `git`, not a command line. `shell: true` and
+  `os.system` turn arguments into a command line, so they also need `--allow-shell`.
+- **HTTP.** The host a request actually connects to — after `requestOptions` are applied,
+  `socketPath` included — is what goes through `--allow-net`.
 - **Workers.** A thread inherits the policy _with its scoping intact_: a program under
   `--allow-read=./data` starts a thread that can read inside `./data` and nowhere else.
 - **`os` and `os/system`.** Every environment variable read and every machine query is
@@ -3457,6 +3473,8 @@ The reference above gives the flags; this is how they behave when you actually u
 | `--allow-net`     | `net/http`, `tcp`, `tls`, `udp`, `ws`, `dns`, a remote `import`                                                                                                                              |
 | `--allow-env`     | `os.environ`, `os.getenv`, `os.setenv`, `os.unsetenv`                                                                                                                                        |
 | `--allow-sys`     | the machine queries in `os`, everything in `os/system`                                                                                                                                       |
+| `--allow-shell`   | `process.run` / `spawn` / `pipeline` with `shell: true`, `os.system`                                                                                                                         |
+| `--allow-all`     | a `.js` `import`                                                                                                                                                                             |
 | `--allow-process` | `process.run`, `process.pipeline`, `process.spawn`                                                                                                                                           |
 | `--allow-worker`  | `workers.start`, `workers.pool`                                                                                                                                                              |
 

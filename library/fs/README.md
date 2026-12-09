@@ -37,6 +37,10 @@ and calls you back later. The direct form is usually clearer.
 mylang run app.ml --allow-read=./data --allow-write=./out
 ```
 
+A relative path is checked against the current working directory, so it stays checked after
+`os.chdir`, and the call opens the very absolute path that was checked. On Windows a path is
+compared case-blind, and `\\?\`, `\\localhost\C$` and 8.3 spellings count as the same path.
+
 ## Whole files
 
 | Method                               | Suspends | Description          |

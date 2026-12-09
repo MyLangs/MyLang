@@ -272,6 +272,7 @@ class System extends OSMethodBuilder {
     const [command] = this.args;
     this.validateString(command, "command");
     this.checkPermission("process", command);
+    this.checkPermission("shell");
 
     try {
       const result = yield fromCallback<{ stdout: string; stderr: string }>(
