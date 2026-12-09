@@ -1,5 +1,6 @@
 import "core:test" as { describe, test, assert, finish, skip };
 import "os";
+import "fs";
 import "os/system";
 import "workers";
 
@@ -150,9 +151,13 @@ describe("os: working directory", func() {
   } else {
     test("chdir changes it and can be undone", func() {
       var before = os.getcwd();
-      os.chdir(os.tmpdir());
-      assert.equal(os.getcwd(), os.tmpdir());
-      os.chdir(before);
+      var target = fs.realpath(os.tmpdir());
+      try {
+        os.chdir(target);
+        assert.equal(os.getcwd(), target);
+      } finally {
+        os.chdir(before);
+      }
       assert.equal(os.getcwd(), before);
     });
 

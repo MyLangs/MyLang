@@ -1,0 +1,3 @@
+# The same bytes on every platform: the formatter writes LF and the tests compare
+# files byte for byte, so a CRLF checkout on Windows would fail them.
+* text=auto eol=lf

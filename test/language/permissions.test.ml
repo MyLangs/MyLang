@@ -3,6 +3,7 @@ import "core:process";
 import "core:path";
 import "core:fs";
 import "core:time";
+import "core:os";
 
 // The permission policy is built from the command line, so it can only be exercised by
 // running a program with those flags. Each test starts a child interpreter and reads
@@ -143,13 +144,19 @@ describe("permissions: closed bypasses", func() {
   });
 
   test("another spelling of a denied path or os.chdir does not get around --deny-read", func() {
-    expectOutput(runSandboxed("perm-paths.ml", ["--deny-read=./test/fixtures"]), [
-      "case: PERMISSION_DENIED",
-      "drive: PERMISSION_DENIED",
-      "device: PERMISSION_DENIED",
-      "share: PERMISSION_DENIED",
-      "chdir: PERMISSION_DENIED",
-    ]);
+    var r = runSandboxed("perm-paths.ml", ["--deny-read=./test/fixtures"]);
+    assert.notIncludes(r.stdout.toString(), "bypass");
+    expectOutput(r, ["chdir: PERMISSION_DENIED"]);
+
+    // elsewhere these spellings name no file at all; case matters unless the disk ignores it
+    if (fs.exists("TEST/FIXTURES/note.txt")) { expectOutput(r, ["case: PERMISSION_DENIED"]); }
+    if (os.platform() == "win32") {
+      expectOutput(r, [
+        "drive: PERMISSION_DENIED",
+        "device: PERMISSION_DENIED",
+        "share: PERMISSION_DENIED",
+      ]);
+    }
   });
 
   test("a shell needs --allow-shell on top of --allow-process", func() {

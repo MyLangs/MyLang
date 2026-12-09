@@ -570,10 +570,12 @@ describe("fs: watching", func() {
     watcher.on("change", func(type, name) { names[length(names)] = name; });
     time.Sleep(30);
     fs.writeFile(path.join(dir, "new.txt"), "x");
-    var seen = waitUntil(func() { return length(names) > 0; });
+    var seen = waitUntil(func() {
+      for (var name in names) { if (name == "new.txt") { return true; } }
+      return false;
+    });
     watcher.close();
     assert.isTrue(seen);
-    assert.includes(names, "new.txt");
   });
 
   test("watching a missing path fails", func() {
