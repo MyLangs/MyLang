@@ -23,7 +23,7 @@ const PermissionMessageError = {
     'Invalid value for ${option}: "${value}" (${reason})',
   [PermissionCodeError.IntegrityMismatch]:
     "${url} does not match ${file}: expected ${expected}, received ${actual}. " +
-    "The remote module changed; review it and update ${file} if the change is wanted",
+    "It changed since it was recorded; review it and update ${file} if the change is wanted",
   [PermissionCodeError.IntegrityMissing]:
     "${url} is not recorded in ${file} and this run is frozen. " +
     "Run once without --frozen to record ${actual}",

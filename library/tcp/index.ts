@@ -101,18 +101,14 @@ class Connect extends TCPMethodBuilder {
           socket.once("timeout", onTimeout);
         }
 
-        socket.connect(port, host);
+        socket.connect({ port, host, ...this.connectOptions(host) });
 
         return cleanup;
       });
     } catch (error: any) {
       socket.destroy();
 
-      throw this.throwErrorFormatters(
-        new Error(
-          `cannot connect to ${host}:${port}: ${error?.message ?? error}`,
-        ),
-      );
+      throw this.connectionError(`${host}:${port}`, error);
     }
 
     return makeSocket(socket, `${host}:${port}`, PKG);
@@ -416,11 +412,7 @@ class ConnectUnix extends TCPMethodBuilder {
     } catch (error: any) {
       socket.destroy();
 
-      throw this.throwErrorFormatters(
-        new Error(
-          `cannot connect to ${socketPath}: ${error?.message ?? error}`,
-        ),
-      );
+      throw this.connectionError(socketPath, error);
     }
 
     return makeSocket(socket, socketPath, PKG);

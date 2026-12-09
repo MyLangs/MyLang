@@ -8,6 +8,108 @@ import { isTypeArgs } from "../../utils/utils";
 import { HttpMethodBuilder } from "./HttpBuilder";
 import { FunctionBuilderCodeError } from "../../FunctionBuilder";
 import { unwrapBuffer } from "../../kernel/buffers";
+import { security } from "../../../src/security";
+
+const DefaultMaxResponseSize = 64 * 1024 ** 2;
+const DefaultMaxDecompressedSize = 256 * 1024 ** 2;
+
+function sizeOption(value: unknown, fallback: number): number {
+  if (value === undefined || value === null) return fallback;
+
+  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) {
+    throw new TypeError(
+      "a size limit must be a positive whole number of bytes",
+    );
+  }
+
+  return value;
+}
+
+function tooLarge(what: string, limit: number): Error {
+  return Object.assign(
+    new Error(
+      `${what} is larger than ${limit} bytes; raise the limit to accept it`,
+    ),
+    { code: "RESPONSE_TOO_LARGE" },
+  );
+}
+
+/**
+ * The body, refused as soon as it passes a limit: the declared length is checked before
+ * anything is read, and each chunk before it is kept, so a small compressed answer cannot
+ * unfold into gigabytes.
+ */
+function readBody(
+  res: http.IncomingMessage,
+  limits: { response: number; decompressed: number },
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let received = 0;
+    let kept = 0;
+    let failed = false;
+
+    const fail = (error: Error) => {
+      failed = true;
+      chunks.length = 0;
+      res.destroy();
+      reject(error);
+    };
+
+    if (Number(res.headers["content-length"]) > limits.response) {
+      return fail(tooLarge("the response", limits.response));
+    }
+
+    const encoding = res.headers["content-encoding"];
+    const decoder =
+      encoding === "gzip"
+        ? zlib.createGunzip()
+        : encoding === "deflate"
+          ? zlib.createInflate()
+          : null;
+
+    res.on("data", (chunk: Buffer) => {
+      received += chunk.length;
+
+      if (!failed && received > limits.response) {
+        fail(tooLarge("the response", limits.response));
+      }
+    });
+
+    const body: NodeJS.ReadableStream = decoder ? res.pipe(decoder) : res;
+    const limit = decoder ? limits.decompressed : limits.response;
+
+    body.on("data", (chunk: Buffer) => {
+      if (failed) return;
+
+      kept += chunk.length;
+
+      if (kept > limit) {
+        decoder?.destroy();
+        return fail(
+          tooLarge(
+            decoder ? "the decompressed response" : "the response",
+            limit,
+          ),
+        );
+      }
+
+      chunks.push(chunk);
+    });
+
+    body.on("end", () => {
+      try {
+        security.allocation(kept);
+        resolve(Buffer.concat(chunks, kept));
+      } catch (error) {
+        reject(error);
+      }
+    });
+
+    body.on("error", fail);
+    res.on("error", fail);
+  });
+}
 
 class HttpRequest extends HttpMethodBuilder {
   override call() {
@@ -54,6 +156,14 @@ class HttpRequest extends HttpMethodBuilder {
         `${requestOptions["hostname"] ?? requestOptions["host"]}:${requestOptions["port"]}`,
     );
 
+    const limits = {
+      response: sizeOption(options.maxResponseSize, DefaultMaxResponseSize),
+      decompressed: sizeOption(
+        options.maxDecompressedSize,
+        DefaultMaxDecompressedSize,
+      ),
+    };
+
     let currentRequest: http.ClientRequest | null = null;
 
     return {
@@ -63,46 +173,38 @@ class HttpRequest extends HttpMethodBuilder {
 
           return new Promise((resolve, reject) => {
             currentRequest = httpModule.request(
-              requestOptions,
+              requestOptions["socketPath"]
+                ? requestOptions
+                : {
+                    ...requestOptions,
+                    ...security.connectOptions(
+                      requestOptions["hostname"] ?? requestOptions["host"],
+                    ),
+                  },
               (res: http.IncomingMessage) => {
-                let responseData = Buffer.alloc(0);
+                readBody(res, limits).then(
+                  (responseData) => {
+                    const response = new HttpResponse(
+                      [
+                        {
+                          status: res.statusCode,
+                          statusText: res.statusMessage,
+                          headers: res.headers,
+                          data: responseData,
+                          url: url,
+                        },
+                      ],
+                      [],
+                      this.environment,
+                    ).call();
 
-                // Handle compression
-                let stream: NodeJS.ReadableStream = res;
-                const encoding = res.headers["content-encoding"];
-                if (encoding === "gzip") {
-                  const gunzip = zlib.createGunzip();
-                  res.pipe(gunzip);
-                  stream = gunzip;
-                } else if (encoding === "deflate") {
-                  const inflate = zlib.createInflate();
-                  res.pipe(inflate);
-                  stream = inflate;
-                }
-
-                stream.on("data", (chunk: Buffer) => {
-                  responseData = Buffer.concat([responseData, chunk]);
-                });
-
-                stream.on("end", () => {
-                  const response = new HttpResponse(
-                    [
-                      {
-                        status: res.statusCode,
-                        statusText: res.statusMessage,
-                        headers: res.headers,
-                        data: responseData,
-                        url: url,
-                      },
-                    ],
-                    [],
-                    this.environment,
-                  ).call();
-
-                  resolve(response);
-                });
-
-                stream.on("error", reject);
+                    resolve(response);
+                  },
+                  (error) => {
+                    currentRequest?.destroy();
+                    reject(this.throwErrorFormatters(error));
+                  },
+                );
               },
             );
 
@@ -111,7 +213,13 @@ class HttpRequest extends HttpMethodBuilder {
               if (currentRequest) {
                 currentRequest.destroy();
               }
-              reject(this.throwErrorFormatters(new Error("Request timeout")));
+              reject(
+                this.throwErrorFormatters(
+                  Object.assign(new Error("Request timeout"), {
+                    code: "ETIMEDOUT",
+                  }),
+                ),
+              );
             });
 
             if (data) {

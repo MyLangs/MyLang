@@ -118,6 +118,21 @@ abstract class FunctionBuilder {
     return security.permissions.resolve(target);
   }
 
+  /** A failed connection named by its target, keeping the cause's code (`PERMISSION_DENIED`, `ECONNREFUSED`). */
+  protected connectionError(target: string, error: any): any {
+    return this.throwErrorFormatters(
+      Object.assign(
+        new Error(`cannot connect to ${target}: ${error?.message ?? error}`),
+        { code: error?.code },
+      ),
+    );
+  }
+
+  /** Socket options that check the addresses `host` resolves to before connecting. */
+  protected connectOptions(host: string) {
+    return security.connectOptions(host);
+  }
+
   /** Never throws: `true` when the policy allows `target` for `kind`. */
   protected hasPermission(kind: PermissionKind, target?: string): boolean {
     return security.can(kind, target);

@@ -171,6 +171,47 @@ describe("permissions: closed bypasses", func() {
   });
 });
 
+describe("permissions: networks and limits", func() {
+  test("the http client refuses a body or an unpacked body over its limit", func() {
+    expectOutput(runSandboxed("http-limits.ml", ["--timeout=30s"]), [
+      "small enough: ok 4096",
+      "too large: RESPONSE_TOO_LARGE",
+      "bomb: RESPONSE_TOO_LARGE",
+      "bomb allowed: ok 1048576",
+    ]);
+  });
+
+  test("--deny-private-net checks the address a name resolves to", func() {
+    expectOutput(runSandboxed("perm-private-net.ml", ["--allow-net=localhost,127.0.0.1", "--deny-private-net", "--timeout=30s"]), [
+      "by name: PERMISSION_DENIED",
+      "by address: ok",
+      "http by name: PERMISSION_DENIED",
+    ]);
+  });
+
+  test("without --deny-private-net a private address is reachable", func() {
+    expectOutput(runSandboxed("perm-private-net.ml", ["--allow-net=localhost,127.0.0.1", "--timeout=30s"]), [
+      "by name: ok",
+      "by address: ok",
+    ]);
+  });
+
+  test("unbounded recursion is a StackOverflowError the program can catch", func() {
+    expectOutput(runSandboxed("deep-recursion.ml", []), ["caught: STACK_OVERFLOW", "still running: 500"]);
+  });
+
+  test("--max-depth sets how deep calls may go", func() {
+    var r = runSandboxed("deep-recursion.ml", ["--max-depth=100"]);
+
+    assert.includes(r.stdout.toString(), "caught: STACK_OVERFLOW");
+    assert.includes(r.stderr.toString(), "Maximum call depth of 100 exceeded");
+  });
+
+  test("an invalid --max-depth is reported", func() {
+    assert.includes(runSandboxed("deep-recursion.ml", ["--max-depth=0"]).stderr.toString(), "--max-depth");
+  });
+});
+
 describe("permissions: a program can ask what it may do", func() {
   test("process.permissions reports the policy", func() {
     var p = process.permissions();

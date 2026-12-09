@@ -63,7 +63,23 @@ A static file route also reads from disk, so it needs `--allow-read` for that di
 
 What is checked is where the request really goes: `requestOptions` that change `hostname`,
 `host`, `port` or `socketPath` are applied first, so they cannot reach a host the flags do
-not name.
+not name. The name is resolved once and each address is checked against `--deny-net` and
+`--deny-private-net` before connecting.
+
+## Response size
+
+A response is read up to a limit, and refused with `RESPONSE_TOO_LARGE` as soon as it
+passes it — before the rest is held in memory. Both limits go in the request or client
+options:
+
+| Option                | Default | Limits                                           |
+| --------------------- | ------- | ------------------------------------------------ |
+| `maxResponseSize`     | 64 MB   | the body as it arrives, and its `Content-Length` |
+| `maxDecompressedSize` | 256 MB  | a gzip or deflate body after unpacking           |
+
+```ml
+var client = http.Client({ baseURL: "https://api.example.com", maxResponseSize: 1048576 });
+```
 
 ## Writing a handler
 

@@ -126,6 +126,8 @@ mylang install owner:repo        # latest default branch
 mylang install owner:repo@v1.2   # a tag, branch or commit
 mylang install -D owner:repo     # save to devDependencies
 mylang install -g owner:repo     # for every project
+mylang install --frozen          # only the commits already in mylang.lock
+mylang install --verify-signatures  # only commits signed by a key git trusts
 
 mylang uninstall owner:repo      # or just: mylang uninstall repo
 mylang uninstall -g owner:repo
@@ -137,6 +139,12 @@ mylang uninstall -g owner:repo
   linked again.
 - Up to six packages are cloned at once.
 - A failed install removes the half-cloned directory and the launchers it created.
+- The commit each package was checked out at is recorded in `mylang.lock` under `packages`.
+  A later install that gets another commit for the same reference, or finds local edits in
+  an installed package, is refused; `--frozen` also refuses a package that is not recorded.
+- `--verify-signatures` runs `git verify-commit` on every package, so it needs the signing
+  keys configured in git (`gpg.ssh.allowedSignersFile` or a GPG keyring).
+- `MYLANG_REGISTRY` replaces `https://github.com` as the place packages are cloned from.
 - `--verbose` prints full error stacks.
 
 ### `info`
@@ -171,6 +179,7 @@ allowed is denied. A `.js` import is native code, so it needs `--allow-all` or n
 | `--allow-net [hosts]`                                                                                                      | Network access, optionally only these hosts                                |
 | `--allow-env [names]`                                                                                                      | Reading and writing environment variables                                  |
 | `--allow-process [commands]`                                                                                               | Starting external processes                                                |
+| `--deny-private-net`                                                                                                       | Refuse loopback, private and link-local addresses, checked after DNS       |
 | `--allow-shell`                                                                                                            | Running commands through a shell (`shell: true`, `os.system`)              |
 | `--allow-sys [operations]`                                                                                                 | System introspection (cpus, memory, user)                                  |
 | `--allow-worker [paths]`                                                                                                   | Starting workers                                                           |
@@ -186,6 +195,7 @@ Resource limits, which a program cannot catch its way out of:
 | `--max-connections <n>` | Most sockets and servers held at once          |
 | `--max-tasks <n>`       | Most tasks and child processes running at once |
 | `--max-workers <n>`     | Most worker threads running at once            |
+| `--max-depth <n>`       | Deepest call nesting, default 10000; catchable |
 
 `--frozen` refuses any remote import that is not already recorded in `mylang.lock`. Without
 it, remote imports used during a run are recorded in `mylang.lock` when the program ends.

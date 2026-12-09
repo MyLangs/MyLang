@@ -19,8 +19,14 @@ import {
  *     {
  *       "remote": {
  *         "https://example.com/mod.ml": "sha256-6c9a…"
+ *       },
+ *       "packages": {
+ *         "owner:repo@v1.2.0": "git-4f1e…"
  *       }
  *     }
+ *
+ * `packages` holds the commit each `mylang install` dependency was checked out at, so a
+ * later install that gets a different commit for the same reference is refused.
  *
  * On the first fetch the hash is recorded. On every later fetch it is compared, and a
  * mismatch refuses the import rather than running the new code. `--frozen` refuses
@@ -29,8 +35,14 @@ import {
  * No syntax is involved: the lock file is data, and the program that uses it is unchanged.
  */
 
-interface LockData {
-  remote: Record<string, string>;
+type LockSection = "remote" | "packages";
+
+type LockData = Record<LockSection, Record<string, string>>;
+
+const LockSections: readonly LockSection[] = ["remote", "packages"];
+
+function emptyLock(): LockData {
+  return { remote: {}, packages: {} };
 }
 
 const LockFile = "mylang.lock";
@@ -41,7 +53,7 @@ function hashOf(content: string | Buffer): string {
 
 class Integrity {
   private root: string | null = null;
-  private data: LockData = { remote: {} };
+  private data: LockData = emptyLock();
   private frozen = false;
   private dirty = false;
   private loaded = false;
@@ -50,7 +62,7 @@ class Integrity {
   configure(root: string | null, frozen = false): void {
     this.root = root;
     this.frozen = frozen;
-    this.data = { remote: {} };
+    this.data = emptyLock();
     this.dirty = false;
     this.loaded = false;
   }
@@ -77,8 +89,10 @@ class Integrity {
     try {
       const parsed = JSON.parse(readFileSync(this.path, "utf8"));
 
-      if (parsed && typeof parsed.remote === "object" && parsed.remote) {
-        this.data.remote = { ...parsed.remote };
+      for (const section of LockSections) {
+        if (parsed && typeof parsed[section] === "object" && parsed[section]) {
+          this.data[section] = { ...parsed[section] };
+        }
       }
     } catch {
       // a damaged lock file is treated as empty rather than stopping the program;
@@ -100,12 +114,20 @@ class Integrity {
    * and the run is frozen. Records the hash when the URL is new.
    */
   verify(url: string, content: string | Buffer): void {
+    this.check("remote", url, hashOf(content));
+  }
+
+  /** The same, for the commit a `mylang install` dependency was checked out at. */
+  verifyPackage(ref: string, commit: string): void {
+    this.check("packages", ref, `git-${commit}`);
+  }
+
+  private check(section: LockSection, url: string, actual: string): void {
     if (this.root === null) return;
 
     this.load();
 
-    const actual = hashOf(content);
-    const expected = this.data.remote[url];
+    const expected = this.data[section][url];
 
     if (expected === undefined) {
       if (this.frozen) {
@@ -116,7 +138,7 @@ class Integrity {
         });
       }
 
-      this.data.remote[url] = actual;
+      this.data[section][url] = actual;
       this.dirty = true;
 
       return;
@@ -139,18 +161,14 @@ class Integrity {
   flush(): string | null {
     if (this.root === null || !this.dirty) return null;
 
-    const ordered = Object.keys(this.data.remote)
-      .sort()
-      .reduce<Record<string, string>>((all, key) => {
-        all[key] = this.data.remote[key]!;
-        return all;
-      }, {});
-
-    writeFileSync(
-      this.path,
-      JSON.stringify({ remote: ordered }, null, 2) + "\n",
-      "utf8",
+    const ordered = Object.fromEntries(
+      LockSections.map((section) => [
+        section,
+        Object.fromEntries(Object.entries(this.data[section]).sort()),
+      ]),
     );
+
+    writeFileSync(this.path, JSON.stringify(ordered, null, 2) + "\n", "utf8");
 
     this.dirty = false;
 
@@ -164,6 +182,7 @@ class Integrity {
       lockFile: this.root === null ? "disabled" : this.path,
       frozen: this.frozen ? "yes" : "no",
       recorded: String(Object.keys(this.data.remote).length),
+      packages: String(Object.keys(this.data.packages).length),
     };
   }
 }

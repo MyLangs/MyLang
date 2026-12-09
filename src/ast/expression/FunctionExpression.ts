@@ -89,6 +89,8 @@ class FunctionExpression extends StmtType {
 
     const insideStruct = this.ownerStruct !== null;
 
+    runtime.enterCall();
+
     if (insideStruct) runtime.enterStruct(this.ownerStruct);
 
     try {
@@ -111,6 +113,7 @@ class FunctionExpression extends StmtType {
       );
     } finally {
       if (insideStruct) runtime.leaveStruct();
+      runtime.leaveCall();
     }
   }
 

@@ -763,7 +763,9 @@ class HttpServer extends HttpMethodBuilder {
                 res.setHeader(key, value as string);
               });
             }
-            res.status(status).send(body);
+            res
+              .status(status)
+              .send(unwrapBuffer(body) ? this.toBuffer(body) : body);
             return null;
           }
         },

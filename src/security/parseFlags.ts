@@ -103,9 +103,16 @@ function parseSecurityFlags(
     }
   }
 
+  const denyPrivateNet = Boolean(
+    options["denyPrivateNet"] ?? options["deny-private-net"],
+  );
+
+  if (denyPrivateNet) used.push("--deny-private-net");
+
   const permissions = new Permissions({
     allow,
     deny,
+    denyPrivateNet,
     ...(init.base !== undefined && { base: init.base }),
   });
 
@@ -147,32 +154,44 @@ function parseSecurityFlags(
   const counts: ResourceCountLimits = {};
 
   for (const kind of CountedKinds) {
-    const flag = Descriptions[kind].flag;
-    const key = camel(flag.slice(2));
-    const raw = options[key] ?? options[flag.slice(2)];
+    const parsed = wholeNumber(options, Descriptions[kind].flag, used);
 
-    if (raw === undefined || raw === false || raw === null) continue;
-
-    const parsed = Number(raw);
-
-    if (!Number.isInteger(parsed) || parsed <= 0) {
-      throw new PermissionError(PermissionCodeError.InvalidPermissionValue, {
-        option: flag,
-        value: String(raw),
-        reason: "expected a positive whole number",
-      });
-    }
-
-    counts[kind] = parsed;
-    used.push(`${flag}=${parsed}`);
+    if (parsed !== null) counts[kind] = parsed;
   }
+
+  const maxDepth = wholeNumber(options, "--max-depth", used);
 
   return {
     permissions,
-    limits: new ResourceLimits({ maxMemory, timeout }),
+    limits: new ResourceLimits({ maxMemory, timeout, maxDepth }),
     counters: new ResourceCounters(counts),
     used,
   };
+}
+
+/** A positive whole number given as `flag`, or `null` when it was not given. */
+function wholeNumber(
+  options: Record<string, any>,
+  flag: string,
+  used: string[],
+): number | null {
+  const raw = options[camel(flag.slice(2))] ?? options[flag.slice(2)];
+
+  if (raw === undefined || raw === false || raw === null) return null;
+
+  const parsed = Number(raw);
+
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    throw new PermissionError(PermissionCodeError.InvalidPermissionValue, {
+      option: flag,
+      value: String(raw),
+      reason: "expected a positive whole number",
+    });
+  }
+
+  used.push(`${flag}=${parsed}`);
+
+  return parsed;
 }
 
 function toGrantText(grant: Grant): string {
@@ -193,8 +212,8 @@ function collectSecurityArgs(argv: string[]): Record<string, any> {
     const name = equals === -1 ? arg.slice(2) : arg.slice(2, equals);
     const value = equals === -1 ? true : arg.slice(equals + 1);
 
-    if (name === "allow-all") {
-      options["allowAll"] = true;
+    if (name === "allow-all" || name === "deny-private-net") {
+      options[camel(name)] = true;
       continue;
     }
 

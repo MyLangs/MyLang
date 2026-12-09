@@ -2,6 +2,8 @@ import fetch from "node-fetch";
 import { readFile } from "node:fs/promises";
 import { readFileSync, existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { Agent as HttpAgent } from "node:http";
+import { Agent as HttpsAgent } from "node:https";
 import { defineMember } from "../../runtime/members";
 import {
   join as joinPath,
@@ -365,7 +367,14 @@ class ImportDeclaration extends StmtType {
     for (let hops = 0; ; hops++) {
       security.net(url);
 
-      const response = yield hostAwait(fetch(url, { redirect: "manual" }));
+      const guard = security.connectOptions(new URL(url).hostname);
+      const response = yield hostAwait(
+        fetch(url, {
+          redirect: "manual",
+          agent: (target: URL) =>
+            new (target.protocol === "https:" ? HttpsAgent : HttpAgent)(guard),
+        }),
+      );
       const location = response.headers.get("location");
 
       if (!location || response.status < 300 || response.status >= 400) {

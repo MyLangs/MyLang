@@ -1,3 +1,5 @@
+import { lookup as dnsLookup, type LookupOptions } from "node:dns";
+import { isIP } from "node:net";
 import { Permissions, type PermissionKind } from "./Permissions";
 import { ResourceLimits } from "./ResourceLimits";
 import { ResourceCounters, type CountedKind } from "./ResourceCounters";
@@ -87,6 +89,39 @@ class SecurityContext {
   net(target: string): void {
     this._permissions.check("net", target);
   }
+
+  /**
+   * Socket options for a connection to `host`: the name is resolved once, every address
+   * it resolved to is checked, and the socket connects to exactly what was checked, so a
+   * name that rebinds between a check and a connect has nothing to rebind.
+   */
+  connectOptions(host: string): { lookup: SecurityContext["lookup"] } {
+    if (isIP(host.replace(/^\[|\]$/g, "")))
+      this._permissions.checkAddress(host);
+
+    return { lookup: this.lookup };
+  }
+
+  readonly lookup = (
+    hostname: string,
+    options: LookupOptions,
+    callback: (...result: any[]) => void,
+  ): void => {
+    dnsLookup(hostname, options, (error, address, family) => {
+      if (error) return callback(error);
+
+      try {
+        const found = Array.isArray(address) ? address : [{ address }];
+
+        for (const entry of found)
+          this._permissions.checkAddress(entry.address);
+      } catch (refused) {
+        return callback(refused as Error);
+      }
+
+      callback(null, address, family);
+    });
+  };
 
   env(name?: string): void {
     this._permissions.check("env", name);

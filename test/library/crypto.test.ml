@@ -400,29 +400,37 @@ describe("crypto: key derivation", func() {
 });
 
 describe("crypto: password hashing", func() {
+  var h = crypto.hashPassword("secret");
+
   test("hashPassword and verifyPassword", func() {
-    var h = crypto.hashPassword("secret", { saltRounds: 4 });
     assert.isTrue(crypto.verifyPassword("secret", h));
     assert.isFalse(crypto.verifyPassword("wrong", h));
   });
 
-  test("the stored hash is self-describing", func() {
-    var h = crypto.hashPassword("secret", { saltRounds: 4 });
-    assert.equal(h[0], "$");
-    assert.isTrue(strings.startsWith(h, "$pbkdf2$16$"));
+  test("the stored hash names scrypt and its cost", func() {
+    assert.isTrue(strings.startsWith(h, "$scrypt$ln=15,r=8,p=3$"));
+    assert.isFalse(crypto.needsRehash(h));
   });
 
   test("the same password hashes differently each time (random salt)", func() {
-    assert.notEqual(
-      crypto.hashPassword("s", { saltRounds: 2 }),
-      crypto.hashPassword("s", { saltRounds: 2 })
-    );
+    assert.notEqual(h, crypto.hashPassword("secret"));
   });
 
-  test("another digest algorithm still verifies", func() {
-    var h = crypto.hashPassword("secret", { saltRounds: 3, algorithm: "sha512" });
-    assert.isTrue(crypto.verifyPassword("secret", h));
-    assert.isFalse(crypto.verifyPassword("nope", h));
+  test("the cost cannot be chosen by the caller", func() {
+    assert.throws(func() { crypto.hashPassword("secret", { saltRounds: 4 }); }, "takes no options");
+  });
+
+  test("an older pbkdf2 hash still verifies and asks to be rehashed", func() {
+    var old = "$pbkdf2$16$" + crypto.base64Encode("salt") + "$" +
+      crypto.base64Encode(crypto.hexDecode(crypto.pbkdf2("secret", "salt", 16, 64, "sha256")));
+
+    assert.isTrue(crypto.verifyPassword("secret", old));
+    assert.isFalse(crypto.verifyPassword("nope", old));
+    assert.isTrue(crypto.needsRehash(old));
+  });
+
+  test("a stored hash cannot ask for an unbounded cost", func() {
+    assert.throws(func() { crypto.verifyPassword("x", "$scrypt$ln=40,r=8,p=1$c2FsdA==$aGFzaA=="); }, "Invalid hash format");
   });
 
   test("malformed hashes are rejected", func() {

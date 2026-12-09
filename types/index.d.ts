@@ -81,6 +81,8 @@ declare global {
     dev?: boolean;
     concurrency?: number;
     global?: boolean;
+    frozen?: boolean;
+    verifySignatures?: boolean;
   }
   interface Target {
     global: boolean;

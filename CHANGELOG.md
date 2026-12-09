@@ -21,6 +21,7 @@ program's own arguments.
 | **`strings.graphemes`** | A character as the reader sees it, rather than as Unicode encodes it. |
 | **CLI arguments** | Permission flags no longer eat filenames, and a program receives the arguments it was given. |
 | **A tighter sandbox** | Seven ways around the permission flags are closed, and `--allow-shell` is new. |
+| **Limits that hold** | `--deny-private-net`, `--max-depth`, HTTP response limits and locked package commits. |
 
 ### Package binaries
 
@@ -207,6 +208,35 @@ A security review of the sandbox found several ways around it. All of them are c
 Programs that relied on these now need a flag: `os.system` in a sandbox needs
 `--allow-shell`, and a `.js` import needs `--allow-all`.
 
+The same review found limits that only held after the damage was done:
+
+- **HTTP responses** were gathered without a bound, and gzip or deflate bodies unpacked
+  without one, so a small answer could unfold into gigabytes before `--max-memory` noticed.
+  `maxResponseSize` (64 MB) and `maxDecompressedSize` (256 MB) now refuse a body with
+  `RESPONSE_TOO_LARGE` as soon as it passes them, and a declared `Content-Length` over the
+  limit before anything is read.
+- **`--allow-net` judged names, not addresses.** Every connection — `net/http`, `tcp`,
+  `tls`, `ws`, `udp` and remote imports — now resolves a name once, checks each address,
+  and connects to exactly what was checked. `--deny-net` applies to the addresses too, and
+  the new `--deny-private-net` refuses loopback, private, link-local and cloud-metadata
+  ranges, which closes DNS rebinding. An address `--allow-net` names exactly stays allowed.
+- **Recursion** was bounded only by memory. `--max-depth` (default 10000) ends it with a
+  `StackOverflowError` (`STACK_OVERFLOW`) that a program can catch and survive.
+- **`crypto.hashPassword`** used PBKDF2 with 1024 iterations and let the caller lower it.
+  It now always uses scrypt (`N=2^15, r=8, p=3`) with a fresh salt and takes no options.
+  Older hashes still verify, and `crypto.needsRehash` says when to replace one. `md5`,
+  `sha1` and `hmacMd5` are documented as unsafe for passwords and signatures.
+- **`mylang install`** records the commit of every package in `mylang.lock` and refuses
+  another commit for the same reference or an edited checkout. `--frozen` refuses
+  unrecorded packages, `--verify-signatures` runs `git verify-commit`, and
+  `MYLANG_REGISTRY` points installs at a mirror.
+
+Also fixed on the way: `ctx.send` sends a `bytes` value as binary instead of text, a
+failed `tcp`/`tls`/`ws` connection keeps the cause's error code, and an HTTP timeout has
+the code `ETIMEDOUT`.
+
+`crypto.hashPassword(password, options)` now refuses options.
+
 ### Libraries
 
 - **`strings.graphemes(value)`** splits text into grapheme clusters — characters as
@@ -239,7 +269,11 @@ Programs that relied on these now need a flag: `os.system` in a sandbox needs
 - **Tools** — package binaries, permission flags, argument forwarding and
   environment configuration.
 - **Permissions** — one test per closed sandbox bypass: imports, path spellings,
-  `os.chdir`, shells, `requestOptions` and redirects.
+  `os.chdir`, shells, `requestOptions` and redirects; response limits and zip bombs,
+  `--deny-private-net`, `--max-depth`.
+- **Install** — `mylang.lock` for packages, against a local git registry: recording,
+  a changed commit, local edits, `--frozen` and `--verify-signatures`.
+- **Crypto** — scrypt password hashes, older hashes, `needsRehash` and bounded costs.
 
 The CLI tests were particularly useful here. Of the 92 tests in
 `test/tools/bin.test.ml`, 33 were failing — not because the tests were wrong, but
@@ -248,8 +282,8 @@ because the CLI was consuming arguments that did not belong to it.
 The implementation was fixed without changing the tests. All 92 binary tests now
 pass, and the whole `test/tools` directory passes 148 out of 148.
 
-The CLI, `os`, `strings`, `process`, `fs` and `net/http` documentation has been updated
-alongside the changes.
+The CLI, `os`, `strings`, `process`, `fs`, `net/http` and `crypto` documentation has been
+updated alongside the changes.
 
 ## 2.3.0
 

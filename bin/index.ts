@@ -65,6 +65,10 @@ function withSecurityOptions(command: Command): Command {
     .option("--deny-read [paths]", "deny reading files")
     .option("--deny-write [paths]", "deny writing files")
     .option("--deny-net [hosts]", "deny network access")
+    .option(
+      "--deny-private-net",
+      "deny connecting to loopback, private and link-local addresses, checked after DNS",
+    )
     .option("--deny-env [names]", "deny environment access")
     .option("--deny-process [commands]", "deny starting external processes")
     .option("--deny-sys [operations]", "deny system introspection")
@@ -72,6 +76,10 @@ function withSecurityOptions(command: Command): Command {
     .option("--deny-worker [paths]", "deny starting workers")
     .option("--max-memory <size>", "abort above this memory usage (e.g. 256MB)")
     .option("--timeout <duration>", "abort after this run time (e.g. 30s)")
+    .option(
+      "--max-depth <n>",
+      "deepest nesting of calls before a StackOverflowError (default 10000)",
+    )
     .option("--max-open-files <n>", "most files and watchers held at once")
     .option("--max-connections <n>", "most sockets and servers held at once")
     .option("--max-tasks <n>", "most tasks and child processes running at once")
@@ -448,12 +456,22 @@ program
     "install for every project (commands go to the global bin directory)",
   )
   .option("-D, --dev", "save to devDependencies")
+  .option(
+    "--frozen",
+    "refuse any package whose commit is not recorded in mylang.lock",
+  )
+  .option(
+    "--verify-signatures",
+    "refuse a package whose commit is not signed by a key git trusts",
+  )
   .option("--verbose", "print full error stacks")
   .action(async (pkgName, options) => {
     try {
       await installPackage(pkgName, {
         global: options.global,
         dev: options.dev,
+        frozen: options.frozen,
+        verifySignatures: options.verifySignatures,
       });
     } catch (err) {
       logError(err, options.verbose);

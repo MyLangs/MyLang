@@ -19,6 +19,7 @@
 
 import dgram from "node:dgram";
 import { FunctionBuilder } from "../FunctionBuilder";
+import { security } from "../../src/security";
 import { Environment } from "../../src/Environment";
 import { type StmtType } from "../../src/ast/StmtType";
 import { type Gen, park } from "../../src/runtime/coroutine";
@@ -124,6 +125,7 @@ class Open extends UDPMethodBuilder {
     const socket = dgram.createSocket({
       type,
       reuseAddr: config["reuseAddr"] === true,
+      lookup: security.lookup,
     });
 
     const state = new SocketState(socket);
@@ -200,6 +202,7 @@ class Open extends UDPMethodBuilder {
             this.assertString(host, "host");
             this.assertPort(targetPort, "port");
             this.checkPermission("net", `${host}:${targetPort}`);
+            this.connectOptions(host);
 
             const payload = this.toBuffer(data);
 

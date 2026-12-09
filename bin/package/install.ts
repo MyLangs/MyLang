@@ -14,6 +14,7 @@ import {
   unlinkPackageBins,
 } from "./bin";
 import { BaseError } from "../../src/errors/BaseError";
+import { Integrity } from "../../src/security/Integrity";
 
 const DefaultConcurrency = 6;
 const execFileAsync = promisify(execFile);
@@ -22,6 +23,50 @@ const GitRefPattern = /^\w[\w./-]*$/;
 
 function git(args: string[]) {
   return execFileAsync("git", args);
+}
+
+/** Where `owner/repository` is cloned from; a mirror or a test can point elsewhere. */
+function registry(): string {
+  return (process.env["MYLANG_REGISTRY"] ?? "https://github.com").replace(
+    /\/+$/,
+    "",
+  );
+}
+
+/**
+ * Hold an installed checkout to what `mylang.lock` recorded: the same commit, no local
+ * edits, and - with `--verify-signatures` - a commit signed by a key git trusts.
+ */
+async function verifyCheckout(
+  modulePath: string,
+  ref: string,
+  lock: Integrity,
+  verifySignatures: boolean,
+): Promise<void> {
+  const { stdout: head } = await git(["-C", modulePath, "rev-parse", "HEAD"]);
+  const commit = head.trim();
+  const { stdout: changes } = await git([
+    "-C",
+    modulePath,
+    "status",
+    "--porcelain",
+  ]);
+
+  if (changes.trim()) {
+    throw new Error(
+      `${modulePath} has local changes; remove it and install again`,
+    );
+  }
+
+  if (verifySignatures) {
+    await git(["-C", modulePath, "verify-commit", commit]).catch(() => {
+      throw new Error(
+        `the signature of commit ${commit} could not be verified`,
+      );
+    });
+  }
+
+  lock.verifyPackage(ref, commit);
 }
 
 function parsePackageRef(ref: string): {
@@ -71,6 +116,8 @@ function resolveTarget(options: InstallOptions): Target {
 async function cloneOne(
   rawRef: string,
   target: Target,
+  lock: Integrity,
+  options: InstallOptions,
 ): Promise<{
   owner: string;
   packageName: string;
@@ -82,6 +129,15 @@ async function cloneOne(
   const modulePath = path.join(target.root, ModulesDir, owner, packageName);
 
   if (await fileExists(modulePath)) {
+    if (!(await fs.lstat(modulePath)).isSymbolicLink()) {
+      await verifyCheckout(
+        modulePath,
+        rawRef,
+        lock,
+        Boolean(options.verifySignatures),
+      );
+    }
+
     const bins = await linkPackageBins(modulePath, label, target.binDir);
 
     return { owner, packageName, skipped: true, bins };
@@ -95,7 +151,7 @@ async function cloneOne(
       "--quiet",
       "--depth",
       "1",
-      `https://github.com/${owner}/${packageName}`,
+      `${registry()}/${owner}/${packageName}`,
       modulePath,
     ]);
     if (gitRef) {
@@ -111,6 +167,13 @@ async function cloneOne(
       ]);
       await git(["-C", modulePath, "checkout", "--quiet", "FETCH_HEAD"]);
     }
+
+    await verifyCheckout(
+      modulePath,
+      rawRef,
+      lock,
+      Boolean(options.verifySignatures),
+    );
 
     const bins = await linkPackageBins(modulePath, label, target.binDir);
 
@@ -201,14 +264,41 @@ async function installPackage(
   const filePath = path.join(target.root, "mylang.json");
   const config = await readConfig(filePath, target);
   const concurrency = options.concurrency ?? DefaultConcurrency;
+  const lock = new Integrity();
 
+  lock.configure(target.root, Boolean(options.frozen));
+
+  try {
+    await installAll(
+      name,
+      options,
+      target,
+      filePath,
+      config,
+      lock,
+      concurrency,
+    );
+  } finally {
+    lock.flush();
+  }
+}
+
+async function installAll(
+  name: string | undefined,
+  options: InstallOptions,
+  target: Target,
+  filePath: string,
+  config: MyLangJSON,
+  lock: Integrity,
+  concurrency: number,
+): Promise<void> {
   if (name) {
     const { owner, packageName } = parsePackageRef(name);
     console.log(
       `Installing ${owner}/${packageName}${target.global ? " globally" : ""}...`,
     );
 
-    const result = await cloneOne(name, target);
+    const result = await cloneOne(name, target, lock, options);
 
     const bucket = options.dev ? "devDependencies" : "dependencies";
     config[bucket] = { ...(config[bucket] || {}), [result.packageName]: name };
@@ -255,7 +345,7 @@ async function installPackage(
     allPackages,
     async (ref) => {
       try {
-        const result = await cloneOne(ref, target);
+        const result = await cloneOne(ref, target, lock, options);
         const label = `${result.owner}/${result.packageName}`;
 
         (result.skipped ? skipped : installed).push(label);

@@ -6,6 +6,7 @@ import { ContinueStatement } from "../ast/statement/ContinueStatement";
 import { Scheduler } from "./Scheduler";
 import { TaskContext } from "./TaskContext";
 import { security } from "../security";
+import { StackOverflowError } from "../errors/runtime/StackOverflowError";
 
 /** How often memory is sampled while no task is running. */
 const MemorySampleIntervalMs = 50;
@@ -190,6 +191,19 @@ class Runtime {
     this.ctx.isReturn = flags.isReturn;
     this.ctx.isContinue = flags.isContinue;
     this.ctx.lastExecutionResult = flags.result;
+  }
+
+  /** Count a call in; past `--max-depth` it is refused with a catchable `StackOverflowError`. */
+  enterCall(): void {
+    if (this.ctx.depth >= security.limits.maxDepth) {
+      throw new StackOverflowError(security.limits.maxDepth);
+    }
+
+    this.ctx.depth++;
+  }
+
+  leaveCall(): void {
+    this.ctx.depth--;
   }
 
   markFunctionCallPosition() {

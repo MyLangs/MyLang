@@ -41,11 +41,6 @@ interface PasswordOptions {
   exclude?: string;
 }
 
-interface HashPasswordOptions {
-  saltRounds?: number;
-  algorithm?: string;
-}
-
 interface DeriveKeyOptions {
   iterations?: number;
   keyLength?: number;
@@ -1245,78 +1240,163 @@ class GetCurves extends CryptoMethodBuilder {
   }
 }
 
+/** OWASP's scrypt setting with 32 MiB of memory: chosen here so a caller cannot weaken it. */
+const PasswordCost = { ln: 15, r: 8, p: 3 };
+const PasswordKeyLength = 32;
+
+interface StoredPassword {
+  salt: Buffer;
+  hash: Buffer;
+  scrypt?: crypto.ScryptOptions;
+  pbkdf2?: { iterations: number; digest: string };
+  strong: boolean;
+}
+
+function scryptOptions(ln: number, r: number, p: number): crypto.ScryptOptions {
+  return { N: 2 ** ln, r, p, maxmem: 256 * 2 ** ln * r };
+}
+
+/**
+ * `$scrypt$ln=15,r=8,p=3$salt$hash`, or the older `$pbkdf2[-digest]$iterations$salt$hash`.
+ * Costs are bounded, so a hash from storage cannot make one check take minutes.
+ */
+function parseStoredPassword(stored: string): StoredPassword {
+  const [empty, tag, params, saltText, hashText, extra] = stored.split("$");
+
+  if (
+    empty !== "" ||
+    !tag ||
+    !params ||
+    !saltText ||
+    !hashText ||
+    extra !== undefined
+  ) {
+    throw new Error("Invalid hash format");
+  }
+
+  const salt = Buffer.from(saltText, "base64");
+  const hash = Buffer.from(hashText, "base64");
+
+  if (tag === "scrypt") {
+    const cost = Object.fromEntries(
+      params.split(",").map((pair) => pair.split("=")),
+    );
+    const [ln, r, p] = [cost.ln, cost.r, cost.p].map(Number) as [
+      number,
+      number,
+      number,
+    ];
+
+    if (
+      ![ln, r, p].every((n) => Number.isInteger(n) && n >= 1) ||
+      ln > 20 ||
+      r > 32 ||
+      p > 16
+    ) {
+      throw new Error("Invalid hash format");
+    }
+
+    return {
+      salt,
+      hash,
+      scrypt: scryptOptions(ln, r, p),
+      strong:
+        2 ** ln * r * p >=
+        2 ** PasswordCost.ln * PasswordCost.r * PasswordCost.p,
+    };
+  }
+
+  if (tag === "pbkdf2" || tag.startsWith("pbkdf2-")) {
+    const iterations = Number(params);
+
+    if (
+      !Number.isInteger(iterations) ||
+      iterations < 1 ||
+      iterations > 10_000_000
+    ) {
+      throw new Error("Invalid hash format");
+    }
+
+    const digest = tag === "pbkdf2" ? "sha256" : tag.slice("pbkdf2-".length);
+
+    return {
+      salt,
+      hash,
+      pbkdf2: { iterations, digest },
+      strong: false,
+    };
+  }
+
+  throw new Error("Invalid hash format");
+}
+
 class HashPassword extends CryptoMethodBuilder {
   override *call(): Gen<any> {
-    const [password, options = {}] = this.args;
+    const [password, options] = this.args;
     this.validateBuffer(password, "password");
 
-    const opts = options as HashPasswordOptions;
-    const { saltRounds = 10, algorithm = "sha256" } = opts;
+    if (options !== undefined) {
+      throw this.throwErrorFormatters(
+        new Error(
+          "crypto.hashPassword takes no options: it chooses the salt and the cost itself",
+        ),
+      );
+    }
 
-    const iterations = Math.pow(2, saltRounds);
+    const { ln, r, p } = PasswordCost;
     const salt = crypto.randomBytes(16);
-    const hash = yield this.pbkdf2(
+    const hash = yield this.scrypt(
       this.toBuffer(password),
       salt,
-      iterations,
-      64,
-      algorithm,
+      PasswordKeyLength,
+      scryptOptions(ln, r, p),
     );
 
-    // the default algorithm keeps the short tag; any other one is named in the tag,
-    // so that verifyPassword can recompute the hash with the same digest
-    const tag = algorithm === "sha256" ? "pbkdf2" : `pbkdf2-${algorithm}`;
-
-    return `$${tag}$${iterations}$${salt.toString("base64")}$${hash.toString("base64")}`;
+    return `$scrypt$ln=${ln},r=${r},p=${p}$${salt.toString("base64")}$${hash.toString("base64")}`;
   }
 }
 
 class VerifyPassword extends CryptoMethodBuilder {
   override *call(): Gen<any> {
-    const [password, hash] = this.args;
+    const [password, stored] = this.args;
     this.validateBuffer(password, "password");
-    this.validateString(hash, "hash");
+    this.validateString(stored, "hash");
 
     try {
-      const parts = hash.split("$");
-      if (
-        parts.length !== 5 ||
-        parts[0] !== "" ||
-        !parts[1]?.startsWith("pbkdf2")
-      ) {
-        throw new Error("Invalid hash format");
-      }
+      const entry = parseStoredPassword(stored);
+      const secret = this.toBuffer(password);
+      const computed: Buffer = entry.scrypt
+        ? yield this.scrypt(secret, entry.salt, entry.hash.length, entry.scrypt)
+        : yield this.pbkdf2(
+            secret,
+            entry.salt,
+            entry.pbkdf2!.iterations,
+            entry.hash.length,
+            entry.pbkdf2!.digest,
+          );
 
-      const digest =
-        parts[1] === "pbkdf2" ? "sha256" : parts[1].slice("pbkdf2-".length);
-
-      const iterationsStr = parts[2];
-      const saltStr = parts[3];
-      const storedHash = parts[4];
-
-      if (!iterationsStr || !saltStr || !storedHash) {
-        throw new Error("Invalid hash format");
-      }
-
-      const iterations = parseInt(iterationsStr, 10);
-      const salt = Buffer.from(saltStr, "base64");
-
-      const computed = yield this.pbkdf2(
-        this.toBuffer(password),
-        salt,
-        iterations,
-        64,
-        digest,
-      );
-
-      return crypto.timingSafeEqual(
-        Buffer.from(storedHash, "base64"),
-        computed,
+      return (
+        computed.length === entry.hash.length &&
+        crypto.timingSafeEqual(entry.hash, computed)
       );
     } catch (error: any) {
       throw this.throwErrorFormatters(
         new Error(`Password verification error: ${error.message}`),
       );
+    }
+  }
+}
+
+/** `true` when a stored hash is weaker than what `hashPassword` makes today. */
+class NeedsRehash extends CryptoMethodBuilder {
+  override call() {
+    const [stored] = this.args;
+    this.validateString(stored, "hash");
+
+    try {
+      return !parseStoredPassword(stored).strong;
+    } catch (error: any) {
+      throw this.throwErrorFormatters(error);
     }
   }
 }
@@ -1389,6 +1469,7 @@ module.exports = {
 
   hashPassword: HashPassword,
   verifyPassword: VerifyPassword,
+  needsRehash: NeedsRehash,
 
   crc32: Crc32,
 

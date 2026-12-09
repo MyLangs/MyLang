@@ -12,6 +12,8 @@ class TaskContext {
   isReturn = false;
   isContinue = false;
   functionStack: number[] = [];
+  /** Language calls in progress, for `--max-depth`. */
+  depth = 0;
   iterationStack: number[] = [];
   lastExecutionResult: any = null;
   /**

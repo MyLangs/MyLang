@@ -457,6 +457,7 @@ class Connect extends WSMethodBuilder {
           host: parsed.host,
           port: parsed.port,
           servername: net.isIP(sniHost) ? "" : sniHost,
+          ...this.connectOptions(parsed.host),
         })
       : new net.Socket();
 
@@ -497,18 +498,20 @@ class Connect extends WSMethodBuilder {
           socket.once("timeout", onTimeout);
         }
 
-        if (!parsed.secure) socket.connect(parsed.port, parsed.host);
+        if (!parsed.secure) {
+          socket.connect({
+            port: parsed.port,
+            host: parsed.host,
+            ...this.connectOptions(parsed.host),
+          });
+        }
 
         return cleanup;
       });
     } catch (error: any) {
       socket.destroy();
 
-      throw this.throwErrorFormatters(
-        new Error(
-          `cannot connect to ${parsed.host}:${parsed.port}: ${error?.message ?? error}`,
-        ),
-      );
+      throw this.connectionError(`${parsed.host}:${parsed.port}`, error);
     }
 
     if (

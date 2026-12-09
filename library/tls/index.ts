@@ -198,6 +198,7 @@ class Connect extends TLSMethodBuilder {
       port,
       servername: material["servername"] ?? host,
       ...material,
+      ...this.connectOptions(host),
     });
 
     try {
@@ -242,11 +243,7 @@ class Connect extends TLSMethodBuilder {
     } catch (error: any) {
       socket.destroy();
 
-      throw this.throwErrorFormatters(
-        new Error(
-          `cannot connect to ${host}:${port} over TLS: ${error?.message ?? error}`,
-        ),
-      );
+      throw this.connectionError(`${host}:${port} over TLS`, error);
     }
 
     // the certificate was already verified by the handshake unless that was turned off

@@ -14,11 +14,11 @@ slow and a synchronous version would freeze every task in the program.
 
 | Method                                                      | Suspends | Description                                   |
 | ----------------------------------------------------------- | -------- | --------------------------------------------- |
-| `crypto.md5` / `sha1` / `sha256` / `sha384` / `sha512`      | —        | hash a value                                  |
+| `crypto.md5` / `sha1` / `sha256` / `sha384` / `sha512`      | —        | hash a value; `md5` and `sha1` are **broken** |
 | `crypto.hash(algorithm, data, encoding)`                    | —        | hash with any supported algorithm             |
 | `crypto.hashFile(path, algorithm, encoding)`                | yes      | hash a file, reading it in pieces             |
 | `crypto.hmac(algorithm, data, key)`                         | —        | keyed hash                                    |
-| `crypto.hmacMd5` / `hmacSha256` / `hmacSha512`              | —        | the common ones                               |
+| `crypto.hmacMd5` / `hmacSha256` / `hmacSha512`              | —        | the common ones; avoid `hmacMd5` in new code  |
 | `crypto.crc32(data)`                                        | —        | checksum                                      |
 | `crypto.base64Encode(data)`                                 | —        | base64 text from binary or text               |
 | `crypto.base64Decode(text)`                                 | —        | **`bytes`** back; call `.toString()` for text |
@@ -37,8 +37,9 @@ slow and a synchronous version would freeze every task in the program.
 | `crypto.scrypt(password, salt, keylen, options)`            | **yes**  | key derivation                                |
 | `crypto.hkdf(hash, ikm, salt, info, keylen)`                | **yes**  | key derivation                                |
 | `crypto.deriveKey(password, salt, options)`                 | **yes**  | `{ key, salt, iterations, algorithm }`        |
-| `crypto.hashPassword(password, options)`                    | **yes**  | a storable password hash                      |
+| `crypto.hashPassword(password)`                             | **yes**  | a storable password hash (scrypt)             |
 | `crypto.verifyPassword(password, hash)`                     | **yes**  | check one                                     |
+| `crypto.needsRehash(hash)`                                  | —        | `true` for a hash weaker than today's         |
 | `crypto.generateKeyPair(type, options)`                     | **yes**  | a public/private key pair                     |
 | `crypto.sign` / `crypto.verify`                             | —        | signatures                                    |
 | `crypto.timingSafeEqual` / `constantTimeCompare`            | —        | comparison without a timing leak              |
@@ -88,7 +89,16 @@ if (!crypto.verifyPassword(attempt, stored)) {
 }
 ```
 
-The hash carries its own salt and iteration count, so nothing else has to be stored.
+The hash carries its own salt and cost, so nothing else has to be stored. `hashPassword`
+takes no options: it always uses scrypt with OWASP's setting (`N=2^15, r=8, p=3`, 32 MB)
+and a fresh 16-byte salt, so it cannot be called with a weak setting. Hashes made by
+earlier versions (`$pbkdf2$...`) still verify; `needsRehash` says when to store a new one:
+
+```ml
+if (crypto.verifyPassword(attempt, stored) && crypto.needsRehash(stored)) {
+  stored = crypto.hashPassword(attempt);   // save it in place of the old one
+}
+```
 
 ### Encrypting with a password
 
@@ -141,7 +151,9 @@ both stay text.
 
 - Input may be a string, a `bytes` value, a buffer or a byte array; hashes come back as
   text in the encoding you ask for (`"hex"` by default).
-- `md5` and `sha1` are there for compatibility with existing formats; use `sha256` or
-  better for anything new.
+- **`md5`, `sha1` and `hmacMd5` are not safe** for passwords, signatures, certificates or
+  anything an attacker may choose: collisions for both are practical. They are kept only
+  for compatibility with existing formats and checksums. Use `sha256` or better for anything
+  new, and `hashPassword` — never a plain hash — for passwords.
 - Never compare secrets with `==` — a plain comparison leaks how much of the value matched
   through how long it took. `timingSafeEqual` does not.

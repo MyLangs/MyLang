@@ -7,7 +7,7 @@ import {
 } from "node:path";
 import { realpathSync } from "node:fs";
 import { hostname } from "node:os";
-import { isIP } from "node:net";
+import { BlockList, isIP } from "node:net";
 import {
   PermissionError,
   PermissionCodeError,
@@ -55,6 +55,52 @@ interface PermissionsInit {
   deny?: Partial<Record<PermissionKind, Grant>>;
   /** Directory that relative path grants are resolved against (defaults to cwd). */
   base?: string;
+  /** `--deny-private-net`: loopback, private, link-local and similar addresses are refused. */
+  denyPrivateNet?: boolean;
+}
+
+const PrivateAddresses = new BlockList();
+
+for (const [network, prefix] of [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["224.0.0.0", 3],
+] as const) {
+  PrivateAddresses.addSubnet(network, prefix, "ipv4");
+}
+
+for (const [network, prefix] of [
+  ["::", 127],
+  ["64:ff9b::", 96],
+  ["fc00::", 7],
+  ["fe80::", 10],
+  ["ff00::", 8],
+] as const) {
+  PrivateAddresses.addSubnet(network, prefix, "ipv6");
+}
+
+/** `[::1]` -> `::1`, `::ffff:10.0.0.1` -> `10.0.0.1`. */
+function plainAddress(address: string): string {
+  const bare = address.replace(/^\[|\]$/g, "");
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(bare);
+
+  return mapped ? mapped[1]! : bare;
+}
+
+function isPrivateAddress(address: string): boolean {
+  const ip = plainAddress(address);
+  const family = isIP(ip);
+
+  return (
+    family !== 0 && PrivateAddresses.check(ip, family === 4 ? "ipv4" : "ipv6")
+  );
 }
 
 function isPermissionKind(value: string): value is PermissionKind {
@@ -206,6 +252,7 @@ function parseNetTarget(target: string): { host: string; port: string | null } {
 
 class Permissions {
   public readonly sandboxed: boolean;
+  public readonly denyPrivateNet: boolean;
 
   private readonly allow: Map<PermissionKind, Grant> = new Map();
   private readonly denied: Map<PermissionKind, Grant> = new Map();
@@ -225,6 +272,7 @@ class Permissions {
     }
 
     this.sandboxed = this.allow.size > 0;
+    this.denyPrivateNet = init.denyPrivateNet === true;
   }
 
   /** A policy that permits everything: used when no security flags were given at all. */
@@ -255,6 +303,8 @@ class Permissions {
       }
     }
 
+    if (this.denyPrivateNet) summary["net"] += " (no private addresses)";
+
     return summary;
   }
 
@@ -278,7 +328,12 @@ class Permissions {
       deny[kind] = Array.isArray(grant) ? grant.slice() : grant;
     }
 
-    return { base: this.base, allow, deny };
+    return {
+      base: this.base,
+      allow,
+      deny,
+      denyPrivateNet: this.denyPrivateNet,
+    };
   }
 
   /** Is `target` permitted for `kind`? Never throws. */
@@ -303,7 +358,9 @@ class Permissions {
   /** No flag narrows anything, so native code cannot widen the policy. */
   unrestricted(): boolean {
     return (
-      this.denied.size === 0 && PermissonKinds.every((kind) => this.query(kind))
+      this.denied.size === 0 &&
+      !this.denyPrivateNet &&
+      PermissonKinds.every((kind) => this.query(kind))
     );
   }
 
@@ -311,8 +368,35 @@ class Permissions {
   check(kind: PermissionKind, target?: string, files?: string[]): void {
     if (this.query(kind, target)) return;
 
-    const shown = target === undefined ? kind : this.display(kind, target);
+    this.refuse(
+      kind,
+      target === undefined ? kind : this.display(kind, target),
+      files,
+    );
+  }
 
+  /**
+   * An address a host name resolved to, checked before it is connected to: `--deny-net`
+   * names it, or `--deny-private-net` refuses it unless `--allow-net` names it exactly.
+   */
+  checkAddress(address: string): void {
+    const ip = plainAddress(address);
+    const refusal = this.denied.get("net");
+    const names = (entries: Grant | undefined) =>
+      Array.isArray(entries) && this.matches("net", entries, ip);
+
+    if (
+      refusal === true ||
+      names(refusal) ||
+      (this.denyPrivateNet &&
+        isPrivateAddress(ip) &&
+        !names(this.allow.get("net")))
+    ) {
+      this.refuse("net", ip);
+    }
+  }
+
+  private refuse(kind: PermissionKind, shown: string, files?: string[]): never {
     throw new PermissionError(PermissionCodeError.PermissionDenied, {
       kind,
       target: shown,

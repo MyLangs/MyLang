@@ -94,6 +94,7 @@ abstract class WorkersMethodBuilder extends FunctionBuilder {
           limits: {
             maxMemory: limits.maxMemory,
             timeout: limits.timeout,
+            maxDepth: limits.maxDepth,
           },
         },
       });

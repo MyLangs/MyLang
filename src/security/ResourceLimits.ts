@@ -16,6 +16,7 @@ import {
  */
 
 const SampleIntervalMs = 20;
+const DefaultMaxDepth = 10_000;
 
 /**
  * How much memory the program is using.
@@ -104,11 +105,14 @@ interface ResourceLimitsInit {
   maxMemory?: number | null;
   /** Maximum wall-clock run time, in milliseconds. */
   timeout?: number | null;
+  /** Deepest nesting of language calls. */
+  maxDepth?: number | null;
 }
 
 class ResourceLimits {
   public readonly maxMemory: number | null;
   public readonly timeout: number | null;
+  public readonly maxDepth: number;
 
   private startedAt = 0;
   private lastSampleAt = 0;
@@ -117,6 +121,7 @@ class ResourceLimits {
   constructor(init: ResourceLimitsInit = {}) {
     this.maxMemory = init.maxMemory ?? null;
     this.timeout = init.timeout ?? null;
+    this.maxDepth = init.maxDepth ?? DefaultMaxDepth;
   }
 
   /** True when neither limit is set, so callers can skip the checks entirely. */
@@ -210,6 +215,7 @@ class ResourceLimits {
         this.maxMemory === null ? "unlimited" : formatBytes(this.maxMemory),
       timeout:
         this.timeout === null ? "unlimited" : formatDuration(this.timeout),
+      maxDepth: String(this.maxDepth),
     };
   }
 }

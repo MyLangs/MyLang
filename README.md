@@ -2490,21 +2490,21 @@ coreio.print("first row back:", compress.gunzip(packed).toString("utf8", 0, 6));
 import "core:crypto";
 ```
 
-| Call                                                                 | Suspends | Needs | Description                     |
-| -------------------------------------------------------------------- | -------- | ----- | ------------------------------- |
-| `crypto.hash(algorithm, data, encoding)`                             | —        | —     | one of `getHashes()`            |
-| `crypto.md5` / `sha1` / `sha256` / `sha384` / `sha512`               | —        | —     | named shortcuts                 |
-| `crypto.hashFile(path, algorithm)`                                   | yes      | read  | a file, read in pieces          |
-| `crypto.hmac(algorithm, key, data)`                                  | —        | —     | keyed hashing                   |
-| `crypto.randomBytes(n)` / `randomInt(a, b)` / `randomUUID()`         | —        | —     | unguessable values              |
-| `crypto.randomString(n)` / `randomPassword(n)`                       | —        | —     | tokens and passwords            |
-| `crypto.hashPassword(p)` / `verifyPassword(p, h)`                    | yes      | —     | for storing a password          |
-| `crypto.pbkdf2` / `scrypt` / `hkdf` / `deriveKey`                    | yes      | —     | a key from a password           |
-| `crypto.encrypt(data, key)` / `decrypt(data, key)`                   | yes      | —     | symmetric encryption            |
-| `crypto.sign` / `verify` / `generateKeyPair`                         | yes      | —     | signatures                      |
-| `crypto.timingSafeEqual(a, b)`                                       | —        | —     | comparison that leaks no timing |
-| `crypto.base64Encode` / `hexEncode` / `urlEncode` and their decoders | —        | —     | encodings                       |
-| `crypto.crc32(data)`                                                 | —        | —     | a checksum, not a hash          |
+| Call                                                                 | Suspends | Needs | Description                          |
+| -------------------------------------------------------------------- | -------- | ----- | ------------------------------------ |
+| `crypto.hash(algorithm, data, encoding)`                             | —        | —     | one of `getHashes()`                 |
+| `crypto.md5` / `sha1` / `sha256` / `sha384` / `sha512`               | —        | —     | named shortcuts; `md5`/`sha1` unsafe |
+| `crypto.hashFile(path, algorithm)`                                   | yes      | read  | a file, read in pieces               |
+| `crypto.hmac(algorithm, key, data)`                                  | —        | —     | keyed hashing                        |
+| `crypto.randomBytes(n)` / `randomInt(a, b)` / `randomUUID()`         | —        | —     | unguessable values                   |
+| `crypto.randomString(n)` / `randomPassword(n)`                       | —        | —     | tokens and passwords                 |
+| `crypto.hashPassword(p)` / `verifyPassword(p, h)`                    | yes      | —     | for storing a password               |
+| `crypto.pbkdf2` / `scrypt` / `hkdf` / `deriveKey`                    | yes      | —     | a key from a password                |
+| `crypto.encrypt(data, key)` / `decrypt(data, key)`                   | yes      | —     | symmetric encryption                 |
+| `crypto.sign` / `verify` / `generateKeyPair`                         | yes      | —     | signatures                           |
+| `crypto.timingSafeEqual(a, b)`                                       | —        | —     | comparison that leaks no timing      |
+| `crypto.base64Encode` / `hexEncode` / `urlEncode` and their decoders | —        | —     | encodings                            |
+| `crypto.crc32(data)`                                                 | —        | —     | a checksum, not a hash               |
 
 ```mylang2
 import "core:coreio";
@@ -3362,6 +3362,11 @@ Permission denied: read access to "/etc/passwd". Run with --allow-read=/etc/pass
 | `--max-connections=<n>` | how many sockets and servers may be open at once                 |
 | `--max-tasks=<n>`       | how many tasks may be alive at once                              |
 | `--max-workers=<n>`     | how many worker threads may run at once                          |
+| `--max-depth=<n>`       | how deeply calls may nest (default `10000`)                      |
+
+`--max-depth` is the one limit a program can catch: past it a call throws a
+`StackOverflowError` (code `STACK_OVERFLOW`), so runaway recursion is an ordinary error
+instead of a program that eats memory until `--max-memory` or the machine stops it.
 
 `--max-memory` counts the memory a program actually holds, including binary buffers, which
 live outside the heap — a program holding 400 MB of `bytes` is over a 256 MB limit, as it
@@ -3416,7 +3421,15 @@ A sandbox that can be stepped around is worse than none, so these paths are clos
 - **Shells.** `--allow-process=git` allows `git`, not a command line. `shell: true` and
   `os.system` turn arguments into a command line, so they also need `--allow-shell`.
 - **HTTP.** The host a request actually connects to — after `requestOptions` are applied,
-  `socketPath` included — is what goes through `--allow-net`.
+  `socketPath` included — is what goes through `--allow-net`. A response is refused once it
+  passes `maxResponseSize` (64 MB by default), and a gzip or deflate body once it unpacks
+  past `maxDecompressedSize` (256 MB), so a small compressed answer cannot become gigabytes.
+- **Addresses, not only names.** `--allow-net=api.example.com` says nothing about where that
+  name points. Every connection resolves the name once, checks each address against
+  `--deny-net`, and connects to exactly that address. `--deny-private-net` also refuses
+  loopback, private (`10.x`, `172.16.x`, `192.168.x`), link-local (`169.254.x`, cloud
+  metadata) and similar ranges, so a name that resolves or rebinds to the inside is refused.
+  An address `--allow-net` names exactly stays reachable.
 - **Workers.** A thread inherits the policy _with its scoping intact_: a program under
   `--allow-read=./data` starts a thread that can read inside `./data` and nowhere else.
 - **`os` and `os/system`.** Every environment variable read and every machine query is
@@ -3593,6 +3606,7 @@ A permission says _whether_; a limit says _how much_.
 | `--max-connections=<n>` | sockets and servers open at once                       |
 | `--max-tasks=<n>`       | tasks alive at once                                    |
 | `--max-workers=<n>`     | worker threads running at once                         |
+| `--max-depth=<n>`       | how deeply calls nest; catchable (default `10000`)     |
 
 The four counting limits are about exhaustion rather than size: a program can open ten
 thousand sockets while using almost no memory, and that runs the machine out of something
@@ -3671,6 +3685,12 @@ mylang run app.ml --allow-net --frozen       # refuses any url not already recor
 If a url's contents change, the import is refused rather than quietly running something
 else. `--frozen` is for a build or a deployment, where a new dependency appearing is a
 problem rather than a convenience.
+
+`mylang install` uses the same file for packages: it records the commit each dependency
+was checked out at, and refuses a later install that gets another commit for the same
+reference, or finds local edits in `.module`. `mylang install --frozen` refuses a package
+that is not recorded, and `--verify-signatures` refuses a commit that is not signed by a
+key `git verify-commit` trusts.
 
 ### Seeing the policy a program is running under
 
