@@ -1,11 +1,15 @@
 import {
   basename,
+  delimiter,
   dirname,
+  extname,
+  isAbsolute,
   join,
+  relative,
   resolve as resolvePath,
   sep,
 } from "node:path";
-import { realpathSync } from "node:fs";
+import { accessSync, constants, realpathSync, statSync } from "node:fs";
 import { hostname } from "node:os";
 import { BlockList, isIP } from "node:net";
 import {
@@ -25,8 +29,9 @@ import {
  *   unrestricted - no `--allow-*` flag was given: everything is permitted except the kinds
  *                  explicitly denied with `--deny-*`. This is the default, so existing
  *                  programs keep working unchanged.
- *   sandbox      - at least one `--allow-*` flag was given: every kind is denied unless it
- *                  was explicitly allowed. `--deny-*` always wins over `--allow-*`.
+ *   sandbox      - at least one `--allow-*` flag was given, or `mylang.json` has a
+ *                  `permissions` section: every kind is denied unless it was explicitly
+ *                  allowed. `--deny-*` always wins over `--allow-*`.
  *
  * A kind may be allowed wholesale (`--allow-read`) or narrowed to a list
  * (`--allow-read=./data,./tmp`, `--allow-net=api.telegram.org`).
@@ -57,6 +62,10 @@ interface PermissionsInit {
   base?: string;
   /** `--deny-private-net`: loopback, private, link-local and similar addresses are refused. */
   denyPrivateNet?: boolean;
+  /** Deny every kind not allowed, even with no allow list (a `permissions` section). */
+  sandbox?: boolean;
+  /** `--trace-permissions`: print every check and remember what was asked for. */
+  trace?: boolean;
 }
 
 const PrivateAddresses = new BlockList();
@@ -149,14 +158,64 @@ function toLocalPath(target: string): string {
   return path;
 }
 
+const CommandExtensions = windows
+  ? (process.env["PATHEXT"] ?? ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean)
+  : [];
+
+function isExecutable(file: string): boolean {
+  try {
+    if (!statSync(file).isFile()) return false;
+    if (!windows) accessSync(file, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The program `command` names, as an absolute real path, or `null`.
+ *
+ * A bare name is looked up only in the absolute directories of `PATH`: not in the working
+ * directory, which Windows would search first, so a program cannot drop its own `git.exe`
+ * next to itself and have it run as the allowed `git`.
+ */
+function findCommand(command: string, from = process.cwd()): string | null {
+  const local = toLocalPath(command);
+  const candidates =
+    isAbsolute(local) || /[\\/]/.test(local)
+      ? [resolvePath(from, local)]
+      : (process.env["PATH"] ?? "")
+          .split(delimiter)
+          .filter((dir) => isAbsolute(dir))
+          .map((dir) => join(dir, local));
+
+  for (const candidate of candidates) {
+    const spellings = windows
+      ? [
+          ...(extname(candidate) ? [candidate] : []),
+          ...CommandExtensions.map((ext) => candidate + ext),
+        ]
+      : [candidate];
+    const found = spellings.find(isExecutable);
+
+    if (found) return realpathSync.native(found);
+  }
+
+  return null;
+}
+
+function samePath(a: string, b: string): boolean {
+  return windows ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
 /** `/a/b` contains `/a/b` and `/a/b/c`, but not `/a/bc`; case-blind on Windows. */
 function isInside(parent: string, child: string): boolean {
+  if (samePath(parent, child)) return true;
+
   if (windows) {
     parent = parent.toLowerCase();
     child = child.toLowerCase();
   }
-
-  if (parent === child) return true;
 
   const prefix = parent.endsWith(sep) ? parent : parent + sep;
 
@@ -250,13 +309,23 @@ function parseNetTarget(target: string): { host: string; port: string | null } {
   return { host: value.toLowerCase(), port: null };
 }
 
+/** `host` or `host:port`, the form a net grant is kept in. */
+function netEntry(target: string): string {
+  const { host, port } = parseNetTarget(target);
+
+  return port ? `${host}:${port}` : host;
+}
+
 class Permissions {
   public readonly sandboxed: boolean;
   public readonly denyPrivateNet: boolean;
+  public readonly trace: boolean;
 
   private readonly allow: Map<PermissionKind, Grant> = new Map();
   private readonly denied: Map<PermissionKind, Grant> = new Map();
   private readonly base: string;
+  /** What the program asked for under `--trace-permissions`; `true` is a whole kind. */
+  private readonly asked: Map<PermissionKind, Set<string> | true> = new Map();
 
   constructor(init: PermissionsInit = {}) {
     this.base = init.base ?? process.cwd();
@@ -271,8 +340,9 @@ class Permissions {
         this.denied.set(kind, this.normalize(kind, refusal));
     }
 
-    this.sandboxed = this.allow.size > 0;
+    this.sandboxed = init.sandbox === true || this.allow.size > 0;
     this.denyPrivateNet = init.denyPrivateNet === true;
+    this.trace = init.trace === true;
   }
 
   /** A policy that permits everything: used when no security flags were given at all. */
@@ -333,18 +403,14 @@ class Permissions {
       allow,
       deny,
       denyPrivateNet: this.denyPrivateNet,
+      sandbox: this.sandboxed,
+      trace: this.trace,
     };
   }
 
   /** Is `target` permitted for `kind`? Never throws. */
   query(kind: PermissionKind, target?: string): boolean {
-    const refusal = this.denied.get(kind);
-
-    if (refusal === true) return false;
-
-    if (Array.isArray(refusal) && this.matches(kind, refusal, target)) {
-      return false;
-    }
+    if (this.refuses(kind, target)) return false;
 
     const grant = this.allow.get(kind);
 
@@ -353,6 +419,34 @@ class Permissions {
     if (Array.isArray(grant)) return this.matches(kind, grant, target);
 
     return !this.sandboxed;
+  }
+
+  /** A `--deny-*` names `target`, or the whole kind. */
+  refuses(kind: PermissionKind, target?: string): boolean {
+    const refusal = this.denied.get(kind);
+
+    return (
+      refusal === true ||
+      (Array.isArray(refusal) && this.matches(kind, refusal, target))
+    );
+  }
+
+  /** The whole kind is permitted: no list narrows it either way. */
+  allowsAll(kind: PermissionKind): boolean {
+    const grant = this.allow.get(kind);
+
+    return (
+      !this.denied.has(kind) &&
+      (grant === true || (!this.sandboxed && grant === undefined))
+    );
+  }
+
+  /** A process list is in force, so commands are found by their real path, not their name. */
+  pinsCommands(): boolean {
+    return (
+      Array.isArray(this.allow.get("process")) ||
+      Array.isArray(this.denied.get("process"))
+    );
   }
 
   /** No flag narrows anything, so native code cannot widen the policy. */
@@ -366,7 +460,11 @@ class Permissions {
 
   /** Throw a `PermissionError` unless `target` is permitted for `kind`. */
   check(kind: PermissionKind, target?: string, files?: string[]): void {
-    if (this.query(kind, target)) return;
+    const allowed = this.query(kind, target);
+
+    if (this.trace) this.record(kind, target, allowed);
+
+    if (allowed) return;
 
     this.refuse(
       kind,
@@ -394,6 +492,55 @@ class Permissions {
     ) {
       this.refuse("net", ip);
     }
+  }
+
+  private record(
+    kind: PermissionKind,
+    target: string | undefined,
+    allowed: boolean,
+  ) {
+    const shown = target === undefined ? "" : this.display(kind, target);
+
+    process.stderr.write(
+      `\x1b[90mpermission ${kind}${shown && ` ${shown}`}: ${allowed ? "allowed" : "denied"}\x1b[0m\n`,
+    );
+
+    const seen = this.asked.get(kind);
+
+    if (seen === true) return;
+
+    if (target === undefined) {
+      this.asked.set(kind, true);
+      return;
+    }
+
+    const entry =
+      kind === "read" || kind === "write"
+        ? this.relativeToBase(shown)
+        : kind === "net"
+          ? netEntry(target)
+          : target;
+
+    if (seen === undefined) this.asked.set(kind, new Set([entry]));
+    else seen.add(entry);
+  }
+
+  private relativeToBase(full: string): string {
+    const base = resolveLinks(this.base);
+
+    return isInside(base, full) ? `.${sep}${relative(base, full)}` : full;
+  }
+
+  /** The flags that grant exactly what the program asked for under `--trace-permissions`. */
+  usedFlags(): string[] {
+    return PermissonKinds.flatMap((kind) => {
+      const seen = this.asked.get(kind);
+
+      if (seen === undefined) return [];
+      if (seen === true) return [`--allow-${kind}`];
+
+      return [`--allow-${kind}=${[...seen].join(",")}`];
+    });
   }
 
   private refuse(kind: PermissionKind, shown: string, files?: string[]): never {
@@ -444,11 +591,12 @@ class Permissions {
       );
     }
 
-    if (kind === "net") {
-      return entries.map((entry) => {
-        const { host, port } = parseNetTarget(entry);
-        return port ? `${host}:${port}` : host;
-      });
+    if (kind === "net") return entries.map(netEntry);
+
+    if (kind === "process") {
+      return entries.map((entry) =>
+        entry === "*" ? entry : (findCommand(entry, this.base) ?? entry),
+      );
     }
 
     return entries.map((entry) => entry.toLowerCase());
@@ -479,6 +627,14 @@ class Permissions {
       });
     }
 
+    if (kind === "process") {
+      const found = findCommand(String(target));
+
+      return entries.some(
+        (entry) => entry === "*" || (found !== null && samePath(entry, found)),
+      );
+    }
+
     const asked = String(target).toLowerCase();
 
     return entries.some((entry) => entry === asked || entry === "*");
@@ -488,6 +644,7 @@ class Permissions {
 export {
   Permissions,
   resolveLinks,
+  findCommand,
   PermissonKinds,
   isPermissionKind,
   parseNetTarget,

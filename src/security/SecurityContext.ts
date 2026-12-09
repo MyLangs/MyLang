@@ -1,12 +1,30 @@
 import { lookup as dnsLookup, type LookupOptions } from "node:dns";
 import { isIP } from "node:net";
-import { Permissions, type PermissionKind } from "./Permissions";
+import { Permissions, findCommand, type PermissionKind } from "./Permissions";
 import { ResourceLimits } from "./ResourceLimits";
 import { ResourceCounters, type CountedKind } from "./ResourceCounters";
 import {
   PermissionError,
   PermissionCodeError,
 } from "../errors/runtime/PermissionError";
+import { BaseError } from "../errors/BaseError";
+
+/** What a child needs to start at all, passed on even when the program may not read it. */
+const ChildEssentials = new Set([
+  "PATH",
+  "PATHEXT",
+  "SYSTEMROOT",
+  "SYSTEMDRIVE",
+  "WINDIR",
+  "COMSPEC",
+  "TEMP",
+  "TMP",
+  "TMPDIR",
+  "HOME",
+  "USERPROFILE",
+  "LANG",
+  "TERM",
+]);
 
 /**
  * The security context of the running program.
@@ -129,6 +147,45 @@ class SecurityContext {
 
   process(command?: string): void {
     this._permissions.check("process", command);
+  }
+
+  /**
+   * The file to start for `command`. Under a process list it is the real path the check
+   * matched, so neither the working directory nor a child's `PATH` can swap the program.
+   */
+  command(command: string): string {
+    this._permissions.check("process", command);
+
+    if (!this._permissions.pinsCommands()) return command;
+
+    const found = findCommand(command);
+
+    if (found === null) {
+      throw new BaseError(`command not found in PATH: ${command}`, {
+        code: "ENOENT",
+      });
+    }
+
+    return found;
+  }
+
+  /**
+   * The environment a child starts with: what the program may read itself, the few
+   * variables a program needs to start, and `extra` on top.
+   */
+  childEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
+    const own = this._permissions.allowsAll("env")
+      ? process.env
+      : Object.fromEntries(
+          Object.entries(process.env).filter(
+            ([name]) =>
+              this.can("env", name) ||
+              (ChildEssentials.has(name.toUpperCase()) &&
+                !this._permissions.refuses("env", name)),
+          ),
+        );
+
+    return { ...own, ...extra };
   }
 
   shell(command?: string): void {

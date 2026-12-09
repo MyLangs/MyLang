@@ -4,6 +4,7 @@ import "core:path";
 import "core:fs";
 import "core:time";
 import "core:os";
+import "core:json";
 
 // The permission policy is built from the command line, so it can only be exercised by
 // running a program with those flags. Each test starts a child interpreter and reads
@@ -19,6 +20,40 @@ func runSandboxed(file, flags) {
   for (var flag in flags) { args[length(args)] = flag; }
 
   return process.run("node", args, { timeout: 30000 });
+}
+
+// The CLI started with `options` of its own: an environment, or another working directory.
+var cliPath = fs.realpath("dist/bin/index.js");
+
+func runCli(args, options) {
+  var argv = [cliPath];
+  for (var arg in args) { argv[length(argv)] = arg; }
+
+  return process.run("node", argv, options);
+}
+
+func runProcesses(flags) {
+  var args = ["run", path.join(fixtures, "perm-child.ml")];
+  for (var flag in flags) { args[length(args)] = flag; }
+
+  return runCli(args, { timeout: 30000, env: { MYLANG_TEST_SECRET: "x" } });
+}
+
+var project = path.join(os.tmpdir(), "mylang-perm-project");
+
+// `perm-project.ml` run from a fresh project with this `mylang.json`.
+func runInProject(config, flags) {
+  var utils = fs.FSUtils();
+  utils.removeDir(project);
+  utils.ensureDir(path.join(project, "data"));
+  fs.writeFile(path.join(project, "data", "a.txt"), "a");
+  fs.writeFile(path.join(project, "b.txt"), "b");
+  fs.writeFile(path.join(project, "mylang.json"), json.stringify(config));
+
+  var args = ["run", fs.realpath(path.join(fixtures, "perm-project.ml"))];
+  for (var flag in flags) { args[length(args)] = flag; }
+
+  return runCli(args, { timeout: 30000, cwd: project });
 }
 
 describe("permissions: file access", func() {
@@ -233,6 +268,68 @@ describe("permissions: a program can ask what it may do", func() {
     assert.typeOf(process.can("net"), "boolean");
     assert.typeOf(process.can("read", "/etc/hosts"), "boolean");
     assert.throws(func() { process.can("nonsense"); }, "unknown permission");
+  });
+});
+
+describe("permissions: processes", func() {
+  test("an allowed command starts from PATH, and its child gets none of the environment", func() {
+    expectOutput(runProcesses(["--allow-process=node"]), [
+      "node: ok",
+      "git: PERMISSION_DENIED",
+      "own PATH: PERMISSION_DENIED",
+      "secret: none",
+    ]);
+  });
+
+  test("the checked program is what starts, whatever PATH the child is given", func() {
+    expectOutput(runProcesses(["--allow-process=node", "--allow-env"]), ["own PATH: ok", "secret: x"]);
+  });
+
+  test("a child gets the variables the program may read", func() {
+    expectOutput(runProcesses(["--allow-process=node", "--allow-env=MYLANG_TEST_SECRET"]), ["secret: x"]);
+  });
+});
+
+describe("permissions: mylang.json", func() {
+  test("a permissions section makes a sandbox", func() {
+    expectOutput(runInProject({ name: "p", permissions: { "allow-read": ["./data"] } }, []), [
+      "inside: ok",
+      "outside: PERMISSION_DENIED",
+      "env: PERMISSION_DENIED",
+    ]);
+  });
+
+  test("an empty section denies everything", func() {
+    expectOutput(runInProject({ name: "p", permissions: {} }, []), ["inside: PERMISSION_DENIED"]);
+  });
+
+  test("flags on the command line add to the section", func() {
+    expectOutput(runInProject({ name: "p", permissions: { "allow-read": ["./data"] } }, ["--allow-read", "--allow-env"]), [
+      "outside: ok",
+      "env: ok",
+    ]);
+  });
+
+  test("without a section nothing is restricted", func() {
+    expectOutput(runInProject({ name: "p" }, []), ["inside: ok", "outside: ok", "env: ok"]);
+  });
+
+  test("a misspelt key is an error, not a weaker policy", func() {
+    var r = runInProject({ name: "p", permissions: { "allow_read": true } }, []);
+
+    assert.notEqual(r.code, 0);
+    assert.includes(r.stderr.toString(), "not a security flag");
+    assert.notIncludes(r.stdout.toString(), "inside");
+  });
+
+  test("--trace-permissions prints each check and the flags that grant what was used", func() {
+    var r = runInProject({ name: "p", permissions: { "allow-read": ["./data"] } }, ["--trace-permissions"]);
+    var err = r.stderr.toString();
+
+    assert.includes(err, "permission read");
+    assert.includes(err, "b.txt: denied");
+    assert.includes(err, "permissions used: --allow-read=");
+    assert.includes(err, "a.txt");
   });
 });
 

@@ -1,4 +1,7 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { PermissionCodeError } from "../../../src/errors/runtime/PermissionError";
+import { BaseError } from "../../../src/errors/BaseError";
 import { security, integrity, parseSecurityFlags } from "../../../src/security";
 
 function isResourceLimit(err: unknown): boolean {
@@ -28,13 +31,41 @@ function isResourceLimit(err: unknown): boolean {
   return false;
 }
 
-/** Install the policy described by the flags. Called once per execution. */
+/** The `permissions` section of `base`'s `mylang.json`, if it has one. */
+function projectPermissions(base: string): unknown {
+  const file = path.join(base, "mylang.json");
+
+  if (!existsSync(file)) return undefined;
+
+  try {
+    return JSON.parse(readFileSync(file, "utf8"))?.permissions;
+  } catch (error) {
+    // a policy that cannot be read must not quietly become no policy
+    throw new BaseError(`cannot read ${file}: ${(error as Error).message}`, {
+      code: "INVALID_CONFIG",
+      files: [file],
+    });
+  }
+}
+
+/** Install the policy described by `mylang.json` and the flags. Called once per execution. */
 function applySecurity(base: string, options: Record<string, any>) {
   const { permissions, limits, counters, used } = parseSecurityFlags(options, {
     base,
+    project: projectPermissions(base),
   });
 
   security.configure(permissions, limits, counters);
+
+  if (permissions.trace) {
+    process.once("exit", () => {
+      const flags = permissions.usedFlags();
+
+      console.error(
+        `[90mpermissions used: ${flags.length > 0 ? flags.join(" ") : "none"}[0m`,
+      );
+    });
+  }
 
   integrity.configure(base, Boolean(options.frozen));
 

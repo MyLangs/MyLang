@@ -168,8 +168,9 @@ dependency its key and original specifier.
 ## Security flags
 
 `run`, `test` and `mylang <file>` accept the same flags. With **no** `--allow-*` flag a program
-is unrestricted. The first `--allow-*` switches it into a sandbox where everything not
-allowed is denied. A `.js` import is native code, so it needs `--allow-all` or no flags at all.
+is unrestricted. The first `--allow-*`, or a `permissions` section in
+[`mylang.json`](#mylangjson), switches it into a sandbox where everything not allowed is
+denied. A `.js` import is native code, so it needs `--allow-all` or no flags at all.
 
 | Flag                                                                                                                       | Grants                                                                     |
 | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -199,6 +200,10 @@ Resource limits, which a program cannot catch its way out of:
 
 `--frozen` refuses any remote import that is not already recorded in `mylang.lock`. Without
 it, remote imports used during a run are recorded in `mylang.lock` when the program ends.
+
+`--trace-permissions` prints every permission check to stderr and, when the program ends,
+the flags that grant exactly what it used:
+`permissions used: --allow-read=./data/users.json --allow-net=api.telegram.org`.
 
 ```bash
 mylang server.ml --allow-net=localhost --allow-read=./public --max-memory 256MB --timeout 1m
@@ -264,7 +269,8 @@ mylang app.ml --env ./config/env
   },
   "dependencies": { "x": "owner:repo@v1.0" },
   "devDependencies": {},
-  "prettier": {}
+  "prettier": {},
+  "permissions": { "allow-read": ["./data"], "allow-net": ["api.example.com"] }
 }
 ```
 
@@ -276,6 +282,7 @@ mylang app.ml --env ./config/env
 | `env`                             | Default [environment files](#environment-files); a string or an array |
 | `dependencies`, `devDependencies` | `mylang install` with no name                                         |
 | `prettier`                        | `mylang prettier`                                                     |
+| `permissions`                     | The project's sandbox: [security flags](#security-flags) without `--` |
 
 `mylang.lock` is a separate file, written when a run records remote imports.
 

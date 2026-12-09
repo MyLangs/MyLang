@@ -67,6 +67,12 @@ killed and an error raised), `cwd`, `env`, `shell`.
 mylang run build.ml --allow-process=git,npm
 ```
 
+Under a list like this, `git` is found once in the absolute directories of `PATH`, and that
+file is what starts: not a `git.exe` in the working directory, and not whatever a child's
+own `PATH` would find. A child gets only the environment the program may read, plus the
+variables it needs to start (`PATH`, `HOME`, `SYSTEMROOT`, `TEMP`, ...); `options.env` adds
+to that.
+
 Asking what is allowed never needs a permission: a program that knows it cannot reach the
 network can say so instead of failing halfway through.
 

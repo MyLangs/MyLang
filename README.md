@@ -3321,8 +3321,53 @@ mylang run app.ml \
 | none            | **unrestricted** — everything is permitted                |
 | only `--deny-*` | permissive, minus the kinds you denied                    |
 | any `--allow-*` | **sandbox** — every kind not explicitly allowed is denied |
+| `permissions` in `mylang.json` | **sandbox**, even when the section is empty         |
 
 `--deny-*` always beats `--allow-*`. `--allow-all` (or `-A`) grants everything.
+
+### A project's own sandbox: `mylang.json`
+
+Flags are easy to forget, and a program run without them can do anything. A project can
+write its policy down instead, under `permissions`, with the flag names without `--`:
+
+```json
+{
+  "name": "bot",
+  "permissions": {
+    "allow-read": ["./data"],
+    "allow-net": ["api.telegram.org"],
+    "allow-process": ["git"],
+    "deny-private-net": true,
+    "max-memory": "256MB",
+    "timeout": "1m"
+  }
+}
+```
+
+- The section alone makes a sandbox: `"permissions": {}` denies everything.
+- It is read from the directory `mylang` runs in, and its paths are relative to it.
+- A flag on the command line adds to it, and wins over the same key in the file:
+  `--allow-env` grants the environment on top of the section.
+- A key that is not a flag, or a value that is not `true`, a string, a number or a list of
+  strings, is an error. A misspelt `allow_read` must not quietly become a weaker policy.
+
+### Finding the flags a program needs: `--trace-permissions`
+
+```bash
+mylang run app.ml --trace-permissions
+```
+
+prints every check as it happens, and when the program ends, the flags that grant exactly
+what it used:
+
+```
+permission read /home/me/app/data/users.json: allowed
+permission net api.telegram.org: allowed
+permissions used: --allow-read=./data/users.json --allow-net=api.telegram.org
+```
+
+Run it once unrestricted, look over the list, widen what should be wider (a directory
+instead of a file), and put the result in `mylang.json`.
 
 ### The kinds
 
@@ -3420,6 +3465,15 @@ A sandbox that can be stepped around is worse than none, so these paths are clos
   a refusal.
 - **Shells.** `--allow-process=git` allows `git`, not a command line. `shell: true` and
   `os.system` turn arguments into a command line, so they also need `--allow-shell`.
+- **Which program starts.** Under a process list, `git` is looked up once in the absolute
+  directories of `PATH` — never in the working directory, which Windows searches first —
+  and that file is what starts, whatever `PATH` the child is given. A `git.exe` the program
+  wrote next to itself is a different file and is refused.
+- **A child's environment.** A child starts with what the program may read itself
+  (`--allow-env`, or the names it lists) and the few variables a program needs to start
+  (`PATH`, `HOME`, `SYSTEMROOT`, `TEMP`, ...). Tokens the program could not read do not
+  reach it through a child. A child is still a program of its own, outside the sandbox:
+  `--allow-process` is a grant of trust in that program.
 - **HTTP.** The host a request actually connects to — after `requestOptions` are applied,
   `socketPath` included — is what goes through `--allow-net`. A response is refused once it
   passes `maxResponseSize` (64 MB by default), and a gzip or deflate body once it unpacks

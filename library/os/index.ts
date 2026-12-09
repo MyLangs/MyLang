@@ -7,6 +7,7 @@ import { exec } from "node:child_process";
 import { isMainThread } from "node:worker_threads";
 import { type Gen } from "../../src/runtime/coroutine";
 import { fromCallback } from "../kernel/async";
+import { security } from "../../src/security";
 
 abstract class OSMethodBuilder extends FunctionBuilder {
   constructor(args: any[], astArgs: StmtType[], environment: Environment) {
@@ -277,18 +278,22 @@ class System extends OSMethodBuilder {
     try {
       const result = yield fromCallback<{ stdout: string; stderr: string }>(
         (done) => {
-          exec(command, { encoding: "utf8" }, (error, stdout, stderr) => {
-            // a non-zero exit is reported in the result, not as a failure; when the
-            // command said nothing on stderr, the host's description of the failure is
-            // the only explanation there is
-            const text = String(stderr ?? "");
+          exec(
+            command,
+            { encoding: "utf8", env: security.childEnv() },
+            (error, stdout, stderr) => {
+              // a non-zero exit is reported in the result, not as a failure; when the
+              // command said nothing on stderr, the host's description of the failure is
+              // the only explanation there is
+              const text = String(stderr ?? "");
 
-            done(null, {
-              stdout: String(stdout ?? ""),
-              stderr: error && text === "" ? error.message : text,
-              ...(error ? { code: (error as any).code ?? 1 } : {}),
-            } as any);
-          });
+              done(null, {
+                stdout: String(stdout ?? ""),
+                stderr: error && text === "" ? error.message : text,
+                ...(error ? { code: (error as any).code ?? 1 } : {}),
+              } as any);
+            },
+          );
         },
       );
 

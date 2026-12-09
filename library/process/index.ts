@@ -40,13 +40,21 @@ abstract class ProcessMethodBuilder extends FunctionBuilder {
     return PKG;
   }
 
-  /** The command and arguments, checked for type and for `--allow-process`. */
+  /**
+   * The command and arguments, checked for type and for `--allow-process`. A shell reads
+   * the name itself, so then it is only checked; otherwise the checked file is what starts.
+   */
   protected command(
-    command: any,
+    name: any,
     args: any,
+    options?: any,
   ): { command: string; args: string[] } {
-    this.assertString(command, "command");
-    this.checkPermission("process", command);
+    this.assertString(name, "command");
+
+    let command = name;
+
+    if (options?.["shell"] === true) this.checkPermission("process", name);
+    else command = this.permittedCommand(name);
 
     if (args === undefined || args === null) {
       return { command, args: [] };
@@ -69,11 +77,13 @@ abstract class ProcessMethodBuilder extends FunctionBuilder {
 
   /** `{ cwd, env, shell }` as the host's spawn options. */
   protected spawnOptions(options: any): Record<string, any> {
-    if (options === undefined || options === null) return {};
+    if (options === undefined || options === null) {
+      return { env: security.childEnv() };
+    }
 
     this.assertObject(options, "options");
 
-    const mapped: Record<string, any> = {};
+    const mapped: Record<string, any> = { env: security.childEnv() };
 
     if (typeof options["cwd"] === "string") {
       this.checkPermission("read", options["cwd"]);
@@ -84,7 +94,7 @@ abstract class ProcessMethodBuilder extends FunctionBuilder {
       this.assertObject(options["env"], "options.env");
       this.checkPermission("env");
 
-      mapped["env"] = { ...process.env, ...options["env"] };
+      mapped["env"] = security.childEnv(options["env"]);
     }
 
     // running through a shell turns the arguments into a command line, which is the
@@ -191,7 +201,7 @@ class Run extends ProcessMethodBuilder {
   override *call(): Gen<any> {
     const [commandName, args, options] = this.args;
 
-    const { command, args: argv } = this.command(commandName, args);
+    const { command, args: argv } = this.command(commandName, args, options);
     const spawnOptions = this.spawnOptions(options);
 
     const input = options?.["input"];
@@ -276,7 +286,7 @@ class Spawn extends ProcessMethodBuilder {
   override *call(): Gen<any> {
     const [commandName, args, options] = this.args;
 
-    const { command, args: argv } = this.command(commandName, args);
+    const { command, args: argv } = this.command(commandName, args, options);
     const spawnOptions = this.spawnOptions(options);
 
     let child: ChildProcess;
@@ -550,7 +560,7 @@ class Pipeline extends ProcessMethodBuilder {
     for (const stage of stages) {
       const [name, args] = Array.isArray(stage) ? stage : [stage, []];
 
-      prepared.push(this.command(name, args));
+      prepared.push(this.command(name, args, options));
     }
 
     const children: ChildProcess[] = [];

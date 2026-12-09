@@ -32,8 +32,9 @@ const program = new Command();
 
 /**
  * Attach the security flags that every command running MyLang code understands.
- * Without any `--allow-*` flag a program is unrestricted; the first `--allow-*`
- * switches it into a sandbox where everything else is denied.
+ * Without any `--allow-*` flag a program is unrestricted; the first `--allow-*`, or a
+ * `permissions` section in `mylang.json`, switches it into a sandbox where everything
+ * else is denied.
  */
 function withSecurityOptions(command: Command): Command {
   return command
@@ -91,6 +92,10 @@ function withSecurityOptions(command: Command): Command {
     .option(
       "--frozen",
       "refuse any remote import that is not already recorded in mylang.lock",
+    )
+    .option(
+      "--trace-permissions",
+      "print every permission check, then the flags that grant what was used",
     );
 }
 

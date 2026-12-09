@@ -231,6 +231,21 @@ The same review found limits that only held after the damage was done:
   unrecorded packages, `--verify-signatures` runs `git verify-commit`, and
   `MYLANG_REGISTRY` points installs at a mirror.
 
+A last pass over the flags themselves:
+
+- **`permissions` in `mylang.json`** writes a project's sandbox down, with the flag names
+  without `--`. The section alone makes a sandbox, flags on the command line add to it, and
+  an unknown key is an error rather than a weaker policy.
+- **`--allow-process=git`** compared a name, and Windows looks in the working directory
+  first, so a program allowed to write there could drop its own `git.exe`; `options.env`
+  could point `PATH` elsewhere too. Under a process list the command is now found in the
+  absolute directories of `PATH` and that file is what starts.
+- **A child process** inherited the whole environment, so a token the program could not
+  read reached a child. A child now gets what the program may read, plus `PATH`, `HOME`,
+  `SYSTEMROOT`, `TEMP` and the like.
+- **`--trace-permissions`** prints every check and, at the end, the flags that grant
+  exactly what the program used.
+
 Also fixed on the way: `ctx.send` sends a `bytes` value as binary instead of text, a
 failed `tcp`/`tls`/`ws` connection keeps the cause's error code, and an HTTP timeout has
 the code `ETIMEDOUT`.
@@ -270,7 +285,8 @@ the code `ETIMEDOUT`.
   environment configuration.
 - **Permissions** — one test per closed sandbox bypass: imports, path spellings,
   `os.chdir`, shells, `requestOptions` and redirects; response limits and zip bombs,
-  `--deny-private-net`, `--max-depth`.
+  `--deny-private-net`, `--max-depth`; `mylang.json` permissions, which program a
+  process list starts, a child's environment, `--trace-permissions`.
 - **Install** — `mylang.lock` for packages, against a local git registry: recording,
   a changed commit, local edits, `--frozen` and `--verify-signatures`.
 - **Crypto** — scrypt password hashes, older hashes, `needsRehash` and bounded costs.

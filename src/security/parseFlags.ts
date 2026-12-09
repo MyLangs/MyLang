@@ -37,6 +37,67 @@ interface SecurityOptions {
 
 interface ParseFlagsInit {
   base?: string;
+  /** The `permissions` section of `mylang.json`: its presence alone makes a sandbox. */
+  project?: unknown;
+}
+
+/** Every flag a `permissions` section may hold, without its `--`. */
+const ProjectFlags = new Set([
+  "allow-all",
+  "deny-private-net",
+  "max-memory",
+  "timeout",
+  "max-depth",
+  ...PermissonKinds.flatMap((kind) => [`allow-${kind}`, `deny-${kind}`]),
+  ...CountedKinds.map((kind) => Descriptions[kind].flag.slice(2)),
+]);
+
+/**
+ * The section's entries as flag options, checked: a misspelt key would otherwise leave
+ * the program with less protection than its author wrote down.
+ */
+function projectOptions(section: unknown): Record<string, unknown> {
+  const invalid = (option: string, value: unknown, reason: string) =>
+    new PermissionError(PermissionCodeError.InvalidPermissionValue, {
+      option: `mylang.json permissions${option}`,
+      value: JSON.stringify(value),
+      reason,
+    });
+
+  if (
+    typeof section !== "object" ||
+    section === null ||
+    Array.isArray(section)
+  ) {
+    throw invalid(
+      "",
+      section,
+      'expected an object of flags, such as { "allow-read": ["./data"] }',
+    );
+  }
+
+  for (const [key, value] of Object.entries(section)) {
+    if (!ProjectFlags.has(key)) {
+      throw invalid(`.${key}`, value, "not a security flag");
+    }
+
+    const fits =
+      typeof value === "boolean" ||
+      typeof value === "string" ||
+      typeof value === "number" ||
+      (Array.isArray(value) &&
+        value.every((entry) => typeof entry === "string"));
+
+    if (!fits) {
+      throw invalid(
+        `.${key}`,
+        value,
+        "expected true, a string, a number or a list of strings",
+      );
+    }
+  }
+
+  return section as Record<string, unknown>;
 }
 
 /** Commander turns `--allow-read` into `allowRead`; accept both shapes. */
@@ -69,6 +130,17 @@ function parseSecurityFlags(
   const allow: Partial<Record<PermissionKind, Grant>> = {};
   const deny: Partial<Record<PermissionKind, Grant>> = {};
   const used: string[] = [];
+  const sandbox = init.project !== undefined;
+
+  // a flag on the command line is camelCase and is read first, so it wins over the file
+  if (sandbox) {
+    const given = Object.entries(options).filter(
+      ([, value]) => value !== undefined,
+    );
+
+    options = { ...projectOptions(init.project), ...Object.fromEntries(given) };
+    used.push("mylang.json");
+  }
 
   const allowAll = options["allowAll"] ?? options["allow-all"] ?? options["A"];
 
@@ -109,10 +181,16 @@ function parseSecurityFlags(
 
   if (denyPrivateNet) used.push("--deny-private-net");
 
+  const trace = Boolean(
+    options["tracePermissions"] ?? options["trace-permissions"],
+  );
+
   const permissions = new Permissions({
     allow,
     deny,
     denyPrivateNet,
+    sandbox,
+    trace,
     ...(init.base !== undefined && { base: init.base }),
   });
 
@@ -212,7 +290,11 @@ function collectSecurityArgs(argv: string[]): Record<string, any> {
     const name = equals === -1 ? arg.slice(2) : arg.slice(2, equals);
     const value = equals === -1 ? true : arg.slice(equals + 1);
 
-    if (name === "allow-all" || name === "deny-private-net") {
+    if (
+      name === "allow-all" ||
+      name === "deny-private-net" ||
+      name === "trace-permissions"
+    ) {
       options[camel(name)] = true;
       continue;
     }

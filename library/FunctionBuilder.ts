@@ -111,6 +111,11 @@ abstract class FunctionBuilder {
     security.check(kind, target);
   }
 
+  /** The program to start for `command`, as the check found it (see `security.command`). */
+  protected permittedCommand(command: string): string {
+    return security.command(command);
+  }
+
   /** The absolute path that was checked, so a later `chdir` cannot change what is opened. */
   protected permittedPath(kind: "read" | "write", target: string): string {
     security.check(kind, target);
