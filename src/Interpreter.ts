@@ -10,6 +10,7 @@ import { BaseError } from "./errors/BaseError";
 import { BlockStatement } from "./ast/statement/BlockStatement";
 import { Environment } from "./Environment";
 import { runtime } from "./runtime/Runtime";
+import { hardenIntrinsics } from "./security";
 import { type Gen } from "./runtime/coroutine";
 
 // @ts-ignore
@@ -138,6 +139,7 @@ class Interpreter {
    * (the Node.js process stays alive until their timers / host operations are done).
    */
   start(done: (error: unknown, result?: any) => void): void {
+    hardenIntrinsics();
     runtime.beginLimits();
 
     const main = runtime.scheduler.spawn(() => this.exec(), { name: "main" });

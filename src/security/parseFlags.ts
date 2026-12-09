@@ -41,16 +41,30 @@ interface ParseFlagsInit {
   project?: unknown;
 }
 
-/** Every flag a `permissions` section may hold, without its `--`. */
-const ProjectFlags = new Set([
+/** The flags that say what a program may do, without their `--`. */
+const PermissionFlags = new Set([
   "allow-all",
   "deny-private-net",
+  ...PermissonKinds.flatMap((kind) => [`allow-${kind}`, `deny-${kind}`]),
+]);
+
+/** Every flag a `permissions` section may hold: the permissions and the limits. */
+const ProjectFlags = new Set([
+  ...PermissionFlags,
   "max-memory",
   "timeout",
   "max-depth",
-  ...PermissonKinds.flatMap((kind) => [`allow-${kind}`, `deny-${kind}`]),
   ...CountedKinds.map((kind) => Descriptions[kind].flag.slice(2)),
 ]);
+
+/** The value `flag` was given, in either of the shapes an options bag uses. */
+function flagValue(options: Record<string, any>, flag: string): unknown {
+  return options[camel(flag)] ?? options[flag];
+}
+
+function isGiven(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== false;
+}
 
 /**
  * The section's entries as flag options, checked: a misspelt key would otherwise leave
@@ -81,20 +95,25 @@ function projectOptions(section: unknown): Record<string, unknown> {
       throw invalid(`.${key}`, value, "not a security flag");
     }
 
-    const fits =
-      typeof value === "boolean" ||
-      typeof value === "string" ||
-      typeof value === "number" ||
-      (Array.isArray(value) &&
-        value.every((entry) => typeof entry === "string"));
+    // "false" in quotes is a string, and a string grants: only a real boolean will do
+    const [fits, expected] =
+      key === "allow-all" || key === "deny-private-net"
+        ? [typeof value === "boolean", "expected true or false"]
+        : PermissionFlags.has(key)
+          ? [
+              typeof value === "boolean" ||
+                (typeof value === "string" && value.trim() !== "") ||
+                (Array.isArray(value) &&
+                  value.length > 0 &&
+                  value.every((entry) => typeof entry === "string")),
+              "expected true, false or a list of strings, which cannot be empty",
+            ]
+          : [
+              typeof value === "string" || typeof value === "number",
+              "expected a number or a string such as 256MB or 30s",
+            ];
 
-    if (!fits) {
-      throw invalid(
-        `.${key}`,
-        value,
-        "expected true, a string, a number or a list of strings",
-      );
-    }
+    if (!fits) throw invalid(`.${key}`, value, expected);
   }
 
   return section as Record<string, unknown>;
@@ -130,19 +149,28 @@ function parseSecurityFlags(
   const allow: Partial<Record<PermissionKind, Grant>> = {};
   const deny: Partial<Record<PermissionKind, Grant>> = {};
   const used: string[] = [];
-  const sandbox = init.project !== undefined;
 
-  // a flag on the command line is camelCase and is read first, so it wins over the file
-  if (sandbox) {
+  // Permissions on the command line are the whole answer, never added to the file's: a
+  // cloned project's mylang.json must not hand `--allow-process` to someone who ran it
+  // with `--allow-read=.`. Its limits still apply, as they only ever narrow.
+  const commandLine =
+    isGiven(options["A"]) ||
+    [...PermissionFlags].some((flag) => isGiven(flagValue(options, flag)));
+  const sandbox = init.project !== undefined && !commandLine;
+
+  if (init.project !== undefined) {
+    const section = Object.entries(projectOptions(init.project)).filter(
+      ([key]) => !commandLine || !PermissionFlags.has(key),
+    );
     const given = Object.entries(options).filter(
       ([, value]) => value !== undefined,
     );
 
-    options = { ...projectOptions(init.project), ...Object.fromEntries(given) };
+    options = { ...Object.fromEntries(section), ...Object.fromEntries(given) };
     used.push("mylang.json");
   }
 
-  const allowAll = options["allowAll"] ?? options["allow-all"] ?? options["A"];
+  const allowAll = flagValue(options, "allow-all") ?? options["A"];
 
   if (allowAll) {
     used.push("--allow-all");
@@ -150,14 +178,22 @@ function parseSecurityFlags(
   }
 
   for (const kind of PermissonKinds) {
-    const allowKey = camel(`allow-${kind}`);
-    const denyKey = camel(`deny-${kind}`);
+    const allowValue = flagValue(options, `allow-${kind}`);
+    const denyValue = flagValue(options, `deny-${kind}`);
 
-    const allowValue = options[allowKey] ?? options[`allow-${kind}`];
-    const denyValue = options[denyKey] ?? options[`deny-${kind}`];
-
-    if (allowValue !== undefined && allowValue !== false) {
+    if (isGiven(allowValue)) {
       allow[kind] = toGrant(allowValue);
+
+      // `--allow-read=` is the bare switch, but a list of nothing (`--allow-net=,`) is a
+      // mistake that must not turn into `--allow-net`
+      if (allowValue !== true && allowValue !== "" && allow[kind] === true) {
+        throw new PermissionError(PermissionCodeError.InvalidPermissionValue, {
+          option: `--allow-${kind}`,
+          value: String(allowValue),
+          reason: `an empty list would allow everything; give --allow-${kind} alone for that`,
+        });
+      }
+
       used.push(
         allowValue === true
           ? `--allow-${kind}`
@@ -165,7 +201,7 @@ function parseSecurityFlags(
       );
     }
 
-    if (denyValue !== undefined && denyValue !== false) {
+    if (isGiven(denyValue)) {
       deny[kind] = toGrant(denyValue);
       used.push(
         denyValue === true
@@ -175,15 +211,11 @@ function parseSecurityFlags(
     }
   }
 
-  const denyPrivateNet = Boolean(
-    options["denyPrivateNet"] ?? options["deny-private-net"],
-  );
+  const denyPrivateNet = isGiven(flagValue(options, "deny-private-net"));
 
   if (denyPrivateNet) used.push("--deny-private-net");
 
-  const trace = Boolean(
-    options["tracePermissions"] ?? options["trace-permissions"],
-  );
+  const trace = isGiven(flagValue(options, "trace-permissions"));
 
   const permissions = new Permissions({
     allow,
@@ -194,13 +226,13 @@ function parseSecurityFlags(
     ...(init.base !== undefined && { base: init.base }),
   });
 
-  const rawMemory = options["maxMemory"] ?? options["max-memory"];
+  const rawMemory = flagValue(options, "max-memory");
   const rawTimeout = options["timeout"];
 
   let maxMemory: number | null = null;
   let timeout: number | null = null;
 
-  if (rawMemory !== undefined && rawMemory !== false && rawMemory !== null) {
+  if (isGiven(rawMemory)) {
     maxMemory = parseSize(String(rawMemory));
 
     if (maxMemory === null) {
@@ -214,7 +246,7 @@ function parseSecurityFlags(
     used.push(`--max-memory=${rawMemory}`);
   }
 
-  if (rawTimeout !== undefined && rawTimeout !== false && rawTimeout !== null) {
+  if (isGiven(rawTimeout)) {
     timeout = parseDuration(String(rawTimeout));
 
     if (timeout === null) {
@@ -253,9 +285,9 @@ function wholeNumber(
   flag: string,
   used: string[],
 ): number | null {
-  const raw = options[camel(flag.slice(2))] ?? options[flag.slice(2)];
+  const raw = flagValue(options, flag.slice(2));
 
-  if (raw === undefined || raw === false || raw === null) return null;
+  if (!isGiven(raw)) return null;
 
   const parsed = Number(raw);
 

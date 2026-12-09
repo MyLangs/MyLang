@@ -18,6 +18,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import crypto from "node:crypto";
 import { FunctionBuilder } from "../FunctionBuilder";
 import { Environment } from "../../src/Environment";
 import { type StmtType } from "../../src/ast/StmtType";
@@ -154,6 +155,18 @@ class ReadFile extends FSMethodBuilder {
     let [filePath, options, callback] = this.args;
 
     filePath = this.readPath(filePath);
+
+    // the whole file becomes one buffer, so its size is known before a byte is read
+    if (this.memoryLimited) {
+      this.checkAllocation(
+        yield hostAwait(
+          fsp.stat(filePath).then(
+            (stat) => stat.size,
+            () => 0,
+          ),
+        ),
+      );
+    }
 
     const [actualOptions, actualCallback] = splitOptional(
       options,
@@ -581,8 +594,27 @@ class Symlink extends FSMethodBuilder {
 
     const [actualType, actualCallback] = splitOptional(type, callback, "file");
 
+    // A link may lead only where the program could go both ways itself: a link checked as
+    // a file and swapped for one to /etc between a check and an open would otherwise reach
+    // whatever it pointed at. A junction's target is taken from the working directory.
+    const leadsTo =
+      actualType === "junction"
+        ? target
+        : path.resolve(path.dirname(linkPath), target);
+
+    this.checkPermission("read", leadsTo);
+    this.checkPermission("write", leadsTo);
+
+    // A relative link means something else once it is moved: `../../x` checked deep in
+    // `./data` leads out of it after a rename. Under a path grant it is stored absolute.
+    const { permissions } = security;
+    const stored =
+      permissions.allowsAll("read") && permissions.allowsAll("write")
+        ? target
+        : path.resolve(leadsTo);
+
     if (this.isCallback(actualCallback)) {
-      fs.symlink(target, linkPath, actualType, (err) => {
+      fs.symlink(stored, linkPath, actualType, (err) => {
         this.fireCallback(actualCallback, err ? [err] : [null]);
       });
 
@@ -590,7 +622,7 @@ class Symlink extends FSMethodBuilder {
     }
 
     try {
-      yield hostAwait(fsp.symlink(target, linkPath, actualType));
+      yield hostAwait(fsp.symlink(stored, linkPath, actualType));
 
       return null;
     } catch (error: any) {
@@ -1111,7 +1143,15 @@ class FSUtils extends FSMethodBuilder {
           dest = this.writePath(dest, "dest");
 
           try {
-            yield hostAwait(fsp.cp(src, dest, { recursive: true, ...options }));
+            // a link is copied as a link, never followed out of what `src` was checked for
+            yield hostAwait(
+              fsp.cp(src, dest, {
+                ...options,
+                recursive: true,
+                dereference: false,
+                verbatimSymlinks: false,
+              }),
+            );
 
             return null;
           } catch (error: any) {
@@ -1211,6 +1251,9 @@ class FSUtils extends FSMethodBuilder {
           for (const entry of entries) {
             const full = path.join(dirPath, entry.name);
 
+            // a link is not followed: it may lead out of what was checked, or back up
+            if (entry.isSymbolicLink()) continue;
+
             if (entry.isDirectory()) {
               total += yield this.directorySize(full);
             } else {
@@ -1248,12 +1291,16 @@ class FSUtils extends FSMethodBuilder {
           const tmpPath = this.writePath(
             path.join(
               tmpDir,
-              prefix + Math.random().toString(36).slice(2) + suffix,
+              prefix + crypto.randomBytes(12).toString("hex") + suffix,
             ),
           );
 
           try {
-            yield hostAwait(fsp.writeFile(tmpPath, ""));
+            // a name nobody can guess, created only if nothing is there: in a shared
+            // /tmp another user's link of that name would otherwise be written through
+            yield hostAwait(
+              fsp.writeFile(tmpPath, "", { flag: "wx", mode: 0o600 }),
+            );
 
             return tmpPath;
           } catch (error: any) {
@@ -1287,7 +1334,16 @@ class FSUtils extends FSMethodBuilder {
 
           for (const file of files) {
             const fullPath = path.join(dirPath, file);
-            const stats = yield hostAwait(fsp.stat(fullPath));
+            const own = yield hostAwait(fsp.lstat(fullPath));
+            const link = own.isSymbolicLink();
+
+            // a link is reported where it may be read, and never walked into: it may lead
+            // out of what was checked, or back up into a loop
+            if (link && !this.hasPermission("read", fullPath)) continue;
+
+            const stats = link
+              ? yield hostAwait(fsp.stat(fullPath).catch(() => own))
+              : own;
 
             const continueWalk = yield lift(
               this.executeCallback(callback, [
@@ -1297,6 +1353,7 @@ class FSUtils extends FSMethodBuilder {
             );
 
             if (
+              !link &&
               stats.isDirectory() &&
               continueWalk !== false &&
               !options.shallow

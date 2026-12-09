@@ -234,8 +234,10 @@ The same review found limits that only held after the damage was done:
 A last pass over the flags themselves:
 
 - **`permissions` in `mylang.json`** writes a project's sandbox down, with the flag names
-  without `--`. The section alone makes a sandbox, flags on the command line add to it, and
-  an unknown key is an error rather than a weaker policy.
+  without `--`. The section alone makes a sandbox. Permissions on the command line replace
+  it rather than add to it, so a cloned project cannot widen what its runner allowed; its
+  limits still apply. An unknown key, a quoted `"false"` or an empty list is an error
+  rather than a different policy.
 - **`--allow-process=git`** compared a name, and Windows looks in the working directory
   first, so a program allowed to write there could drop its own `git.exe`; `options.env`
   could point `PATH` elsewhere too. Under a process list the command is now found in the
@@ -245,6 +247,57 @@ A last pass over the flags themselves:
   `SYSTEMROOT`, `TEMP` and the like.
 - **`--trace-permissions`** prints every check and, at the end, the flags that grant
   exactly what the program used.
+
+And a hard pass over how the libraries meet the flags, each found by a program that got
+out:
+
+- **`http.Server`** served `static` files and `ctx.sendFile` without `--allow-read`, so
+  `--allow-net` alone could publish `/etc/passwd`. A file outside the grant answers `403`.
+- **A request's `socketPath`** was checked as a host, so `--allow-net` reached the Docker
+  daemon's socket. It is a file and needs `--allow-read`, as in `tcp.connectUnix`.
+- **`fs.symlink`** could point anywhere, and **`copyDir`** with `dereference: true` followed
+  a junction out of the source. A link may now only lead where the program can read and
+  write, and `copyDir` copies links as links.
+- **Workers** got no counting limits and a fresh `--timeout`, so a worker could start
+  workers past `--max-workers=1` and run longer than the program. They now get the time
+  left and the same counts, may not nest under `--max-workers`, and have a heap cap.
+- **`--max-memory`** was checked after `strings.repeat`, `padStart`/`padEnd`, `fs.readFile`
+  and unpacking had already taken the memory: a 1 MB gzip made 1 GB first. They are refused
+  up front, and `compress`/`archive` stop unpacking at the limit.
+- **`--deny-net=evil.com`** did not cover `evil.com.`, the same host.
+- **`uuid.v1()`** put the machine's MAC address into every id without `--allow-sys`; it now
+  uses a random node unless the program may read the network interfaces.
+
+A second pass, harder:
+
+- **`import "owner:name"`** joined the name into a path and read without any check, so
+  `import "../../elsewhere:dep"` ran a module from anywhere. It takes two plain names, its
+  `main` stays inside the package, and every file goes through `--allow-read`.
+- **`--timeout`** did not stop a program stuck in one host call: a backtracking regular
+  expression in `validation` ran on with `--timeout=1s`. A watchdog thread now ends it.
+- **Windows paths**: `\\host\share` connected to the network under `--deny-net`, and
+  `\\.\pipe\docker_engine` was read as a relative path inside `--allow-read=.`. A share now
+  needs `--allow-net` too and a device is matched as itself, neither opened before the check.
+- **Linux**: `/proc/self/environ` needs `--allow-env`, `/proc/self/mem` and `/dev/mem`
+  need `--allow-all`.
+- **Socket files** need `--allow-write` as well as `--allow-read`.
+- **`requestOptions: { hostname: "" }`** checked an empty host and connected to `host`.
+- **`walk` and `getSize`** followed links out of the directory and into loops; `createTemp`
+  used `Math.random` names and wrote through whatever was already there; a relative link
+  could lead out once renamed, so under a path grant links are stored absolute.
+
+And a third:
+
+- **Prototype pollution**: `objects.merge`, `groupBy` and the like wrote a `"__proto__"`
+  key the program chose into `Object.prototype`, and every host option bag inherited it -
+  a `path` there sent `tcp.connect` to a named pipe. The shared prototypes take no new
+  members once a program starts.
+- **`archive.extract`** checked only the destination, so a link already in it carried
+  entries out; every entry is now checked.
+- **`static`** served `package.json` as `PACKAGE.JSON` or `PACKAG~1.JSO` on Windows; hidden
+  names are matched case-blind and again on the file actually found. A malformed `%`
+  escape answers `400` instead of `500`.
+- **`bigint.random`** used `Math.random`; it takes the system's generator now.
 
 Also fixed on the way: `ctx.send` sends a `bytes` value as binary instead of text, a
 failed `tcp`/`tls`/`ws` connection keeps the cause's error code, and an HTTP timeout has
@@ -283,6 +336,9 @@ the code `ETIMEDOUT`.
   execution.
 - **Tools** — package binaries, permission flags, argument forwarding and
   environment configuration.
+- **Sandbox** — each way out above has a fixture that tries it: `perm-escape.ml`,
+  `perm-repeat.ml`, `perm-bomb.ml`, `perm-nest.ml`, `perm-reach.ml`, `perm-special.ml`,
+  `perm-redos.ml` and `perm-third.ml`.
 - **Permissions** — one test per closed sandbox bypass: imports, path spellings,
   `os.chdir`, shells, `requestOptions` and redirects; response limits and zip bombs,
   `--deny-private-net`, `--max-depth`; `mylang.json` permissions, which program a

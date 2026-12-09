@@ -113,6 +113,7 @@ class Repeat extends StringMethodBuilder {
     const [str, count] = this.args;
     this.validateString(str);
     this.validateNumber(count, "count");
+    this.checkAllocation(str.length * count);
     return str.repeat(count);
   }
 }
@@ -273,6 +274,7 @@ class PadStart extends StringMethodBuilder {
     const [str, targetLength, padString] = this.args;
     this.validateString(str);
     this.validateNumber(targetLength, "targetLength");
+    this.checkAllocation(targetLength - str.length);
     return str.padStart(targetLength, padString);
   }
 }
@@ -282,6 +284,7 @@ class PadEnd extends StringMethodBuilder {
     const [str, targetLength, padString] = this.args;
     this.validateString(str);
     this.validateNumber(targetLength, "targetLength");
+    this.checkAllocation(targetLength - str.length);
     return str.padEnd(targetLength, padString);
   }
 }

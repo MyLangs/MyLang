@@ -353,7 +353,8 @@ class IsPortFree extends TCPMethodBuilder {
  * servers and service managers offer locally, and it is faster than a loopback
  * connection because nothing is routed.
  *
- * It is a file, so it needs `--allow-read` for the path rather than `--allow-net`.
+ * It is a file, so it needs file permissions for the path rather than `--allow-net`: both,
+ * as what is sent down it is written to whatever listens there.
  * Everything the returned socket can do is what `tcp.connect` returns.
  */
 class ConnectUnix extends TCPMethodBuilder {
@@ -362,6 +363,7 @@ class ConnectUnix extends TCPMethodBuilder {
 
     this.assertString(socketPath, "path");
     this.checkPermission("read", socketPath);
+    this.checkPermission("write", socketPath);
 
     const timeout =
       options && typeof options["timeout"] === "number"

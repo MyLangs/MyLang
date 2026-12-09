@@ -103,7 +103,11 @@ class V1 extends UUIDMethodBuilder {
         );
       }
     } else {
-      const interfaces = os.networkInterfaces();
+      // the MAC address identifies the machine, so it is used only where the program may
+      // read it itself; otherwise the random node RFC 9562 allows
+      const interfaces = this.hasPermission("sys", "network-interfaces")
+        ? os.networkInterfaces()
+        : {};
       let macAddress: string | null = null;
 
       for (const nets of Object.values(interfaces)) {

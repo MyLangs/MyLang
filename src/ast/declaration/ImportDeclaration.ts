@@ -9,6 +9,8 @@ import {
   join as joinPath,
   parse as parsePath,
   resolve as resolveAbsPath,
+  relative as relativePath,
+  isAbsolute as isAbsolutePath,
 } from "node:path";
 import { StmtType } from "../StmtType";
 import { type Position } from "../../lexer/token/Position";
@@ -80,6 +82,8 @@ const BuildInModule = [
 ];
 
 const CoreNamespace = "core:";
+/** `owner:name` of an installed package: two plain names. */
+const PackageSource = /^[\w.@-]+:[\w.@-]+$/;
 const MaxRedirects = 10;
 
 /** `true` for `core:<name>` where `<name>` is a module that ships with the interpreter. */
@@ -526,43 +530,55 @@ class ImportDeclaration extends StmtType {
     )
       return yield lift(score.get("import").cache[source]);
 
-    const myLangJSON = JSON.parse(
-      readFileSync(
-        joinPath(score.get("import").base, "mylang.json"),
-      ).toString(),
-    );
-
-    const dependenciesSource = myLangJSON.dependencies[source.split(":")[1]!];
-
-    if (!dependenciesSource) {
-      throw new ImportFaildError(ImportFaildCodeError.ImportSourceModuleFaild, {
+    const base = score.get("import").base;
+    const [owner = "", packageName = ""] = source.split(":");
+    const moduleDir = joinPath(base, ".module", owner, packageName);
+    const notFound = () =>
+      new ImportFaildError(ImportFaildCodeError.ImportSourceModuleFaild, {
         source,
-        cause: {
-          packageName: source,
-        },
+        cause: { packageName: source },
         files: score.get("import").paths,
       });
+
+    // `owner:name` is two names, never a path: `../../elsewhere:name` used to run a module
+    // from anywhere on disk, read without a single permission check
+    if (
+      !PackageSource.test(source) ||
+      [owner, packageName].some((part) => /^\.+$/.test(part))
+    ) {
+      throw notFound();
     }
 
+    const projectFile = joinPath(base, "mylang.json");
+
+    security.read(projectFile);
+
+    const myLangJSON = JSON.parse(readFileSync(projectFile).toString());
+
+    const dependenciesSource = myLangJSON.dependencies?.[packageName];
+
+    if (!dependenciesSource) throw notFound();
+
+    const moduleFile = joinPath(moduleDir, "mylang.json");
+
+    security.read(moduleFile);
+
     const moduleMyLangJSON = JSON.parse(
-      (yield hostAwait(
-        readFile(
-          joinPath(
-            score.get("import").base,
-            ".module",
-            source.replace(":", "/"),
-            "mylang.json",
-          ),
-        ),
-      )).toString(),
+      (yield hostAwait(readFile(moduleFile))).toString(),
     );
 
-    const runFileSource = joinPath(
-      score.get("import").base,
-      ".module",
-      source.replace(":", "/"),
-      moduleMyLangJSON.main,
+    const runFileSource = resolveAbsPath(
+      moduleDir,
+      String(moduleMyLangJSON.main),
     );
+    const inside = relativePath(moduleDir, runFileSource);
+
+    // a package's `main` is one of its own files
+    if (inside === "" || inside.startsWith("..") || isAbsolutePath(inside)) {
+      throw notFound();
+    }
+
+    security.read(runFileSource);
 
     if (!fileExists(runFileSource)) {
       throw new ImportFaildError(ImportFaildCodeError.ImportMainNotFound, {
@@ -574,13 +590,9 @@ class ImportDeclaration extends StmtType {
       });
     }
 
-    const runLibSource = joinPath(score.get("import").base, ".module", source);
+    const runLibSource = joinPath(base, ".module", source);
     const context = yield runInTask(readFileSync(runFileSource).toString(), {
-      base: joinPath(
-        score.get("import").base,
-        ".module",
-        source.replace(":", "/"),
-      ),
+      base: moduleDir,
       main: runLibSource,
       ...(!score.get("#options").disableCache && {
         cache: {

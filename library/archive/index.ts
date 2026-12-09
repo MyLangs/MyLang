@@ -96,6 +96,38 @@ abstract class ArchiveMethodBuilder extends FunctionBuilder {
     };
   }
 
+  /** Write one entry, refusing a name that would leave the destination. */
+  protected *writeEntry(
+    root: string,
+    name: string,
+    data: Buffer,
+    directory: boolean,
+    written: string[],
+  ): Gen<void> {
+    const safe = normalizeName(name);
+
+    if (safe === null) {
+      throw new Error(
+        `refusing to extract "${name}": it escapes the destination`,
+      );
+    }
+
+    const target = path.join(root, safe);
+
+    // a link already inside the destination would carry the entry out of it
+    this.checkPermission("write", target);
+
+    if (directory) {
+      yield hostAwait(fsp.mkdir(target, { recursive: true }));
+      return;
+    }
+
+    yield hostAwait(fsp.mkdir(path.dirname(target), { recursive: true }));
+    yield hostAwait(fsp.writeFile(target, data));
+
+    written.push(safe);
+  }
+
   call(): any {
     throw new Error("Call is not implemented");
   }
@@ -835,9 +867,12 @@ class Unzip extends ArchiveMethodBuilder {
       } else if (method === 0) {
         content = Buffer.from(stored);
       } else if (method === 8) {
-        content = yield fromCallback<Buffer>((done) => {
-          zlib.inflateRaw(stored, done as any);
-        });
+        content = yield this.unpack(
+          zlib.inflateRaw,
+          stored,
+          {},
+          originalSize + 1,
+        );
       } else {
         throw this.throwErrorFormatters(
           new Error(`zip entry "${name}" uses unsupported method ${method}`),
@@ -904,9 +939,7 @@ class ReadArchive extends ArchiveMethodBuilder {
     let format = detectFormat(buffer);
 
     if (format === "gzip") {
-      buffer = yield fromCallback<Buffer>((done) => {
-        zlib.gunzip(buffer, done as any);
-      });
+      buffer = yield this.unpack(zlib.gunzip, buffer);
 
       format = detectFormat(buffer);
 
@@ -956,25 +989,13 @@ class Extract extends ArchiveMethodBuilder {
       yield hostAwait(fsp.mkdir(root, { recursive: true }));
 
       for (const entry of entries) {
-        const safe = normalizeName(entry.name);
-
-        if (safe === null) {
-          throw new Error(
-            `refusing to extract "${entry.name}": it escapes the destination`,
-          );
-        }
-
-        const target = path.join(root, safe);
-
-        if (entry.directory) {
-          yield hostAwait(fsp.mkdir(target, { recursive: true }));
-          continue;
-        }
-
-        yield hostAwait(fsp.mkdir(path.dirname(target), { recursive: true }));
-        yield hostAwait(fsp.writeFile(target, this.toBuffer(entry.data)));
-
-        written.push(safe);
+        yield this.writeEntry(
+          root,
+          entry.name,
+          this.toBuffer(entry.data),
+          entry.directory,
+          written,
+        );
       }
     } catch (error: any) {
       throw this.throwErrorFormatters(error);
@@ -1099,35 +1120,6 @@ class ExtractFile extends ArchiveMethodBuilder {
     }
 
     return written;
-  }
-
-  /** Write one entry, refusing a name that would leave the destination. */
-  private *writeEntry(
-    root: string,
-    name: string,
-    data: Buffer,
-    directory: boolean,
-    written: string[],
-  ): Gen<void> {
-    const safe = normalizeName(name);
-
-    if (safe === null) {
-      throw new Error(
-        `refusing to extract "${name}": it escapes the destination`,
-      );
-    }
-
-    const target = path.join(root, safe);
-
-    if (directory) {
-      yield hostAwait(fsp.mkdir(target, { recursive: true }));
-      return;
-    }
-
-    yield hostAwait(fsp.mkdir(path.dirname(target), { recursive: true }));
-    yield hostAwait(fsp.writeFile(target, data));
-
-    written.push(safe);
   }
 
   /** Walk a tar one header block at a time. */
@@ -1303,9 +1295,12 @@ class ExtractFile extends ArchiveMethodBuilder {
       if (method === 0) {
         content = stored;
       } else if (method === 8) {
-        content = yield fromCallback<Buffer>((done) => {
-          zlib.inflateRaw(stored, done as any);
-        });
+        content = yield this.unpack(
+          zlib.inflateRaw,
+          stored,
+          {},
+          originalSize + 1,
+        );
       } else {
         throw new Error(
           `zip entry "${name}" uses unsupported method ${method}`,

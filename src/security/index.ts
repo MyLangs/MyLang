@@ -16,3 +16,4 @@ export { integrity, hashOf, LockFile } from "./Integrity";
 export { parseSecurityFlags, collectSecurityArgs } from "./parseFlags";
 export type { SecurityOptions } from "./parseFlags";
 export { security, SecurityContext } from "./SecurityContext";
+export { hardenIntrinsics } from "./intrinsics";

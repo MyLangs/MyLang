@@ -41,19 +41,28 @@ func runProcesses(flags) {
 
 var project = path.join(os.tmpdir(), "mylang-perm-project");
 
-// `perm-project.ml` run from a fresh project with this `mylang.json`.
-func runInProject(config, flags) {
+// A fresh project: `data/a.txt` inside, `b.txt` outside, and this `mylang.json`.
+func makeProject(config) {
   var utils = fs.FSUtils();
   utils.removeDir(project);
-  utils.ensureDir(path.join(project, "data"));
+  utils.ensureDir(path.join(project, "data", "sub"));
   fs.writeFile(path.join(project, "data", "a.txt"), "a");
   fs.writeFile(path.join(project, "b.txt"), "b");
   fs.writeFile(path.join(project, "mylang.json"), json.stringify(config));
+}
 
-  var args = ["run", fs.realpath(path.join(fixtures, "perm-project.ml"))];
+func runFromProject(file, flags) {
+  var args = ["run", fs.realpath(path.join(fixtures, file))];
   for (var flag in flags) { args[length(args)] = flag; }
 
   return runCli(args, { timeout: 30000, cwd: project });
+}
+
+// `perm-project.ml` run from a fresh project with this `mylang.json`.
+func runInProject(config, flags) {
+  makeProject(config);
+
+  return runFromProject("perm-project.ml", flags);
 }
 
 describe("permissions: file access", func() {
@@ -303,11 +312,28 @@ describe("permissions: mylang.json", func() {
     expectOutput(runInProject({ name: "p", permissions: {} }, []), ["inside: PERMISSION_DENIED"]);
   });
 
-  test("flags on the command line add to the section", func() {
-    expectOutput(runInProject({ name: "p", permissions: { "allow-read": ["./data"] } }, ["--allow-read", "--allow-env"]), [
+  test("permissions on the command line replace the section, never add to it", func() {
+    var section = { "allow-read": ["./data"], "allow-env": true };
+
+    expectOutput(runInProject({ name: "p", permissions: section }, ["--allow-read"]), [
       "outside: ok",
-      "env: ok",
+      "env: PERMISSION_DENIED",
     ]);
+  });
+
+  test("the section's limits still hold under command-line permissions", func() {
+    var r = runInProject({ name: "p", permissions: { timeout: "1ms" } }, ["--allow-read"]);
+
+    assert.includes(r.stderr.toString(), "timed out");
+  });
+
+  test("a quoted false or an empty list is an error, not a grant", func() {
+    for (var section in [{ "allow-all": "false" }, { "allow-net": [] }, { "allow-read": "" }]) {
+      var r = runInProject({ name: "p", permissions: section }, []);
+
+      assert.notEqual(r.code, 0);
+      assert.notIncludes(r.stdout.toString(), "inside");
+    }
   });
 
   test("without a section nothing is restricted", func() {
@@ -330,6 +356,137 @@ describe("permissions: mylang.json", func() {
     assert.includes(err, "b.txt: denied");
     assert.includes(err, "permissions used: --allow-read=");
     assert.includes(err, "a.txt");
+  });
+});
+
+describe("permissions: ways out that libraries offered", func() {
+  test("http, sockets, links, copies, uuid and host spellings stay inside the policy", func() {
+    makeProject({ name: "p" });
+    fs.symlink(project, path.join(project, "data", "sub", "up"), "junction");
+
+    var r = runFromProject("perm-escape.ml", [
+      "--allow-read=./data",
+      "--allow-write=./data",
+      "--allow-net",
+      "--deny-net=evil.com",
+    ]);
+
+    expectOutput(r, [
+      "static inside: a",
+      "static outside: 403",
+      "sendFile outside: 500",
+      "socket file: PERMISSION_DENIED",
+      "link out: PERMISSION_DENIED",
+      "uuid node random: true",
+      "evil.com. is evil.com: false",
+    ]);
+    assert.notIncludes(r.stdout.toString(), "copy through a link: b");
+  });
+
+  test("one huge string is refused before it is built", func() {
+    var r = runSandboxed("perm-repeat.ml", ["--max-memory=64MB"]);
+
+    assert.notIncludes(r.stdout.toString(), "built");
+    assert.includes(r.stderr.toString(), "Memory limit exceeded");
+  });
+
+  test("unpacking stops at --max-memory instead of after it", func() {
+    makeProject({ name: "p" });
+    process.run("node", ["-e", "require('fs').writeFileSync(process.argv[1], require('zlib').gzipSync(Buffer.alloc(256 * 2 ** 20)))", path.join(project, "data", "bomb.gz")]);
+
+    var r = runFromProject("perm-bomb.ml", ["--allow-read=./data", "--max-memory=64MB"]);
+
+    assert.notIncludes(r.stdout.toString(), "unpacked");
+    // refused as an allocation: the output stopped at the limit, not a sample taken after
+    assert.includes(r.stderr.toString(), "allocation");
+  });
+
+  test("a file larger than --max-memory allows is refused before it is read", func() {
+    makeProject({ name: "p" });
+    process.run("node", ["-e", "const fs = require('fs'); fs.writeFileSync(process.argv[1], ''); fs.truncateSync(process.argv[1], 200 * 2 ** 20)", path.join(project, "data", "bomb.gz")]);
+
+    var r = runFromProject("perm-bomb.ml", ["--allow-read=./data", "--max-memory=64MB"]);
+
+    assert.includes(r.stderr.toString(), "after a 200.00MB allocation");
+  });
+
+  test("a worker gets the time left and cannot start workers past --max-workers", func() {
+    var r = runSandboxed("perm-nest.ml", ["--allow-read=./test/fixtures", "--allow-worker", "--max-workers=1", "--timeout=20s"]);
+
+    assert.includes(r.stdout.toString(), "nested: RESOURCE_LIMIT_EXCEEDED");
+    assert.notIncludes(r.stdout.toString(), "timeout 20.00s");
+  });
+});
+
+describe("permissions: second pass", func() {
+  test("a walk, a temp file, a package name and an empty hostname stay inside", func() {
+    makeProject({ name: "p" });
+    fs.symlink(project, path.join(project, "data", "sub", "up"), "junction");
+
+    var r = runFromProject("perm-reach.ml", [
+      "--allow-read=./data",
+      "--allow-write=./data",
+      "--allow-net=127.0.0.1",
+      "--deny-net=evil.example",
+    ]);
+
+    expectOutput(r, [
+      "walk: a.txt,sub",
+      "temp: true",
+      "package path: IMPORT_SOURCE_MODULE_FAILD",
+      "empty hostname: PERMISSION_DENIED",
+    ]);
+  });
+
+  test("a share, a pipe or a process's memory needs what it reaches", func() {
+    makeProject({ name: "p" });
+
+    var whole = runFromProject("perm-special.ml", ["--allow-read", "--allow-write"]).stdout.toString();
+    var here = runFromProject("perm-special.ml", ["--allow-read=.", "--allow-write=."]).stdout.toString();
+    var platform = os.platform();
+
+    if (platform == "win32") {
+      assert.includes(whole, "//mylang-probe.invalid/share/x: false");
+      assert.includes(here, "//./pipe/mylang-probe: false");
+    }
+
+    if (platform == "linux") {
+      assert.includes(whole, "/proc/self/environ: false");
+      assert.includes(whole, "/proc/self/mem: false");
+    }
+
+    assert.includes(runFromProject("perm-special.ml", ["--allow-all"]).stdout.toString(), "/proc/self/mem: true");
+  });
+
+  test("--timeout ends a program stuck in one call", func() {
+    var watch = time.Stopwatch();
+
+    watch.start();
+    var r = runSandboxed("perm-redos.ml", ["--timeout=1s"]);
+    watch.stop();
+
+    assert.notIncludes(r.stdout.toString(), "finished");
+    assert.includes(r.stderr.toString(), "stuck in one call");
+    assert.less(watch.elapsed(), 15000);
+  });
+});
+
+describe("permissions: third pass", func() {
+  test("a library cannot add to shared prototypes or unpack through a link", func() {
+    makeProject({ name: "p" });
+    fs.FSUtils().ensureDir(path.join(project, "data", "out"));
+    fs.FSUtils().ensureDir(path.join(project, "outside"));
+    fs.symlink(path.join(project, "outside"), path.join(project, "data", "out", "link"), "junction");
+
+    var r = runFromProject("perm-third.ml", ["--allow-read=.", "--allow-write=./data/out"]);
+
+    expectOutput(r, [
+      "merge __proto__: refused",
+      "groupBy __proto__: refused",
+      "fresh object: false",
+      "extract through a link: refused",
+    ]);
+    assert.isFalse(fs.exists(path.join(project, "outside", "pwn.txt")));
   });
 });
 

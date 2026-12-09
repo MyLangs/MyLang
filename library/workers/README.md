@@ -116,6 +116,11 @@ Each thread takes a slot counted against `--max-workers`, so the limit counts th
 rather than pools. A pool that cannot have all of its threads ends the ones it did start
 before reporting, so a refusal leaves nothing running.
 
+A worker is held to the program's limits: the time it has left under `--timeout`, not a
+fresh one, and the same counting limits. Under `--max-workers` a worker starts no workers
+of its own, so nesting cannot multiply the limit. `--max-memory` holds for each thread,
+which has its own heap and a hard cap at that size.
+
 ## Resources
 
 A worker carries `symbol.dispose`, so `defer` guarantees the thread is not left running:

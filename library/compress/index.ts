@@ -20,7 +20,6 @@ import { FunctionBuilder } from "../FunctionBuilder";
 import { Environment } from "../../src/Environment";
 import { type StmtType } from "../../src/ast/StmtType";
 import { type Gen } from "../../src/runtime/coroutine";
-import { fromCallback } from "../kernel/async";
 import { createResource, type ResourceState } from "../kernel/resource";
 import { park } from "../../src/runtime/coroutine";
 
@@ -55,11 +54,7 @@ abstract class CompressMethodBuilder extends FunctionBuilder {
     const zlibOptions = this.toZlibOptions(options);
 
     try {
-      const result = yield fromCallback<Buffer>((done) => {
-        operation(buffer, zlibOptions, done as any);
-      });
-
-      return this.toBytes(result);
+      return this.toBytes(yield this.unpack(operation, buffer, zlibOptions));
     } catch (error: any) {
       throw this.throwErrorFormatters(error);
     }
@@ -183,11 +178,9 @@ class BrotliCompress extends CompressMethodBuilder {
     const brotliOptions = this.toBrotliOptions(options);
 
     try {
-      const result = yield fromCallback<Buffer>((done) => {
-        zlib.brotliCompress(buffer, brotliOptions, done as any);
-      });
-
-      return this.toBytes(result);
+      return this.toBytes(
+        yield this.unpack(zlib.brotliCompress, buffer, brotliOptions),
+      );
     } catch (error: any) {
       throw this.throwErrorFormatters(error);
     }
@@ -203,11 +196,7 @@ class BrotliDecompress extends CompressMethodBuilder {
     const buffer = this.toBuffer(data);
 
     try {
-      const result = yield fromCallback<Buffer>((done) => {
-        zlib.brotliDecompress(buffer, {}, done as any);
-      });
-
-      return this.toBytes(result);
+      return this.toBytes(yield this.unpack(zlib.brotliDecompress, buffer));
     } catch (error: any) {
       throw this.throwErrorFormatters(error);
     }

@@ -253,6 +253,17 @@ const asTask =
     });
   };
 
+/** Never served by `static`, whatever the case or spelling the request uses. */
+const SensitivePatterns = [
+  /\.env/i,
+  /\.git/i,
+  /node_modules/i,
+  /package\.json/i,
+  /yarn\.lock/i,
+  /\.DS_Store/i,
+  /Thumbs\.db/i,
+];
+
 class HttpServer extends HttpMethodBuilder {
   private static readonly DEFAULT_MIME_TYPES: Record<string, string> = {
     ".html": "text/html; charset=utf-8",
@@ -319,6 +330,9 @@ class HttpServer extends HttpMethodBuilder {
       const resolved = path.resolve(pathStr);
       return resolved;
     };
+
+    /** A static file is served only where the program could read it itself. */
+    const canRead = (target: string) => this.hasPermission("read", target);
 
     /**
      * Check the directory static files are served from.
@@ -834,6 +848,11 @@ class HttpServer extends HttpMethodBuilder {
                 }
               }
             } else if (typeof filePathOrBuffer === "string") {
+              this.checkPermission(
+                "read",
+                path.resolve(options?.root ?? "", filePathOrBuffer),
+              );
+
               res.sendFile(filePathOrBuffer, options, (err) => {
                 if (err && !res.headersSent) {
                   res
@@ -1022,37 +1041,41 @@ class HttpServer extends HttpMethodBuilder {
             return next();
           }
 
-          const urlPath = decodeURIComponent(req.path);
-          const sensitivePatterns = [
-            /\.env/,
-            /\.git/,
-            /node_modules/,
-            /package\.json/,
-            /yarn\.lock/,
-            /\.DS_Store/,
-            /Thumbs\.db/,
-          ];
+          let urlPath: string;
 
-          if (sensitivePatterns.some((pattern) => pattern.test(urlPath))) {
-            return next();
+          try {
+            urlPath = decodeURIComponent(req.path);
+          } catch {
+            return res.status(400).send("Bad Request");
           }
 
-          // `dotfiles`: "ignore" (default) answers 404, "deny" answers 403,
-          // "allow" serves them. `.` / `..` segments are handled below.
-          const hasDotSegment = urlPath
-            .split("/")
-            .some(
-              (segment) =>
-                segment.startsWith(".") && segment !== "." && segment !== "..",
-            );
-
-          if (hasDotSegment && staticOptions.dotfiles !== "allow") {
-            if (staticOptions.dotfiles === "deny") {
-              return res.status(403).send("Forbidden");
+          // a hidden name is judged twice: as asked for, and as the file actually found, since
+          // Windows also answers to `PACKAGE.JSON` and to the short name `PACKAG~1.JSO`
+          const refusal = (relative: string): number | null => {
+            if (SensitivePatterns.some((pattern) => pattern.test(relative))) {
+              return 404;
             }
 
-            return next();
-          }
+            const dotted = relative
+              .split(/[\\/]/)
+              .some(
+                (segment) =>
+                  segment.startsWith(".") &&
+                  segment !== "." &&
+                  segment !== "..",
+              );
+
+            if (!dotted || staticOptions.dotfiles === "allow") return null;
+
+            return staticOptions.dotfiles === "deny" ? 403 : 404;
+          };
+
+          const answer = (status: number) =>
+            status === 403 ? res.status(403).send("Forbidden") : next();
+
+          const asked = refusal(urlPath);
+
+          if (asked !== null) return answer(asked);
 
           let targetPath = path.join(
             staticOptions.root,
@@ -1077,6 +1100,17 @@ class HttpServer extends HttpMethodBuilder {
               targetPath = path.join(targetPath, staticOptions.index);
               yield hostAwait(fs.promises.access(targetPath));
             }
+
+            const found = refusal(
+              path.relative(
+                yield hostAwait(fs.promises.realpath(rootDir)),
+                yield hostAwait(fs.promises.realpath(targetPath)),
+              ),
+            );
+
+            if (found !== null) return answer(found);
+
+            if (!canRead(targetPath)) return res.status(403).send("Forbidden");
 
             const cacheKey = `file:${targetPath}`;
             const cached = HttpServer.cache.get(cacheKey);
@@ -1170,6 +1204,8 @@ class HttpServer extends HttpMethodBuilder {
                 staticOptions.index,
               );
               try {
+                if (!canRead(indexPath)) return next();
+
                 yield hostAwait(fs.promises.access(indexPath));
                 return res.sendFile(indexPath);
               } catch (spaErr) {

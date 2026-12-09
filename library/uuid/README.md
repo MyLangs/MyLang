@@ -78,4 +78,5 @@ coreio.print(uuid.fromBytes(packed) == id);   // true
 - `v3` and `v5` are deterministic: the same namespace and name always produce the same
   UUID, which is how you derive a stable id from something you already have.
 - `v1` encodes a timestamp and a machine identifier, so it leaks a little about where and
-  when it was made.
+  when it was made. The identifier is the network card's address only under `--allow-sys`;
+  in any other sandbox it is a random node, as RFC 9562 allows.

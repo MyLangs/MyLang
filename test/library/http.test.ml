@@ -4,6 +4,7 @@ import "tcp";
 import "crypto";
 import "path";
 import "time";
+import "os";
 
 // Every group talks to a real server on the loopback interface. The ports are
 // picked at random so that parallel runs and leftovers do not collide.
@@ -313,6 +314,20 @@ describe("http: static files", func() {
     var strict = http.Client({ baseURL: "http://127.0.0.1:" + denyPort });
     assert.equal(strict.get("/.hidden").status(), 403);
     assert.equal(strict.get("/index.html").status(), 200);
+  });
+
+  test("a hidden name stays hidden in any case or short spelling", func() {
+    assert.equal(assets.get("/package.json").status(), 404);
+
+    if (os.platform() == "win32") {
+      assert.equal(assets.get("/PACKAGE.JSON").status(), 404);
+      assert.equal(assets.get("/.HIDDEN").status(), 404);
+    }
+  });
+
+  test("a malformed escape answers 400 instead of failing", func() {
+    assert.equal(assets.get("/%E0%A4%A").status(), 400);
+    assert.equal(assets.get("/index.html").status(), 200);
   });
 
   test("dot segments inside the root are resolved", func() {

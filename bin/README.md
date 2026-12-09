@@ -170,7 +170,9 @@ dependency its key and original specifier.
 `run`, `test` and `mylang <file>` accept the same flags. With **no** `--allow-*` flag a program
 is unrestricted. The first `--allow-*`, or a `permissions` section in
 [`mylang.json`](#mylangjson), switches it into a sandbox where everything not allowed is
-denied. A `.js` import is native code, so it needs `--allow-all` or no flags at all.
+denied. Permissions given on the command line replace that section rather than add to it;
+its limits still apply. A `.js` import is native code, so it needs `--allow-all` or no
+flags at all.
 
 | Flag                                                                                                                       | Grants                                                                     |
 | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |

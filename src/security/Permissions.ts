@@ -140,12 +140,15 @@ function isLocalHost(host: string): boolean {
 /**
  * Windows reaches one file under many spellings: `\\?\C:\x`, `\\.\C:\x`,
  * `\\?\UNC\localhost\C$\x` and `\\localhost\C$\x` are all `C:\x`.
+ *
+ * Only a drive or a share is unwrapped: `\\.\pipe\docker_engine` is a device, and read as
+ * a relative `pipe\docker_engine` it fell inside `--allow-read=.`.
  */
 function toLocalPath(target: string): string {
   if (!windows) return target;
 
   let path = target.replace(/\//g, "\\");
-  const device = /^\\\\[?.]\\(unc\\)?/i.exec(path);
+  const device = /^\\\\[?.]\\(?:(unc)\\|(?=[a-z]:))/i.exec(path);
 
   if (device) path = (device[1] ? "\\\\" : "") + path.slice(device[0].length);
 
@@ -156,6 +159,42 @@ function toLocalPath(target: string): string {
   }
 
   return path;
+}
+
+/**
+ * The machine a `\\server\share\...` path is on, or `null` for this one: opening it is a
+ * network connection, and resolving its name a DNS query, so it needs `--allow-net` too.
+ */
+function remoteHost(path: string): string | null {
+  const unc = windows ? /^\\\\([^\\]+)\\/.exec(path) : null;
+
+  if (!unc) return null;
+
+  const host = unc[1]!;
+
+  return host === "." || host === "?" || isLocalHost(host)
+    ? null
+    : host.toLowerCase();
+}
+
+/**
+ * What a special file on Linux hands out beyond its bytes: a process's environment is the
+ * environment, and its memory - or the machine's - is everything, as code written there
+ * runs outside the policy.
+ */
+function specialFile(path: string): "env" | "all" | null {
+  if (process.platform !== "linux") return null;
+
+  const full = resolveLinks(path);
+
+  const proc =
+    /^\/proc\/(?:\d+|self|thread-self)(?:\/task\/\d+)?\/(environ|mem)$/.exec(
+      full,
+    );
+
+  if (proc) return proc[1] === "environ" ? "env" : "all";
+
+  return /^\/dev\/(?:k?mem|port)$/.test(full) ? "all" : null;
 }
 
 const CommandExtensions = windows
@@ -235,6 +274,12 @@ function isInside(parent: string, child: string): boolean {
  * which is what decides where the file would be created.
  */
 function resolveLinks(full: string): string {
+  // a share or a device is not touched before the check: resolving `\\host\share` is
+  // already the connection, and opening `\\.\pipe\x` to resolve it connects to the pipe
+  if (remoteHost(full) !== null || (windows && /^\\\\[.?]\\/.test(full))) {
+    return full;
+  }
+
   try {
     return realpathSync.native(full);
   } catch {
@@ -258,6 +303,11 @@ function resolveLinks(full: string): string {
   }
 }
 
+/** `Example.COM.` -> `example.com`: the trailing dot names the same host. */
+function hostName(host: string): string {
+  return host.toLowerCase().replace(/\.$/, "");
+}
+
 /**
  * Split a net target into host and (optional) port.
  * Accepts `host`, `host:port`, `[v6]:port` and full URLs (`https://host/path`).
@@ -272,7 +322,7 @@ function parseNetTarget(target: string): { host: string; port: string | null } {
       const url = new URL(value);
 
       return {
-        host: url.hostname.toLowerCase(),
+        host: hostName(url.hostname),
         port: url.port ? url.port : null,
       };
     } catch {
@@ -287,7 +337,7 @@ function parseNetTarget(target: string): { host: string; port: string | null } {
     const close = value.indexOf("]");
 
     if (close !== -1) {
-      const host = value.slice(1, close).toLowerCase();
+      const host = hostName(value.slice(1, close));
       const rest = value.slice(close + 1);
 
       return {
@@ -301,12 +351,12 @@ function parseNetTarget(target: string): { host: string; port: string | null } {
 
   if (colon !== -1 && value.indexOf(":") === colon) {
     return {
-      host: value.slice(0, colon).toLowerCase(),
+      host: hostName(value.slice(0, colon)),
       port: value.slice(colon + 1) || null,
     };
   }
 
-  return { host: value.toLowerCase(), port: null };
+  return { host: hostName(value), port: null };
 }
 
 /** `host` or `host:port`, the form a net grant is kept in. */
@@ -410,6 +460,14 @@ class Permissions {
 
   /** Is `target` permitted for `kind`? Never throws. */
   query(kind: PermissionKind, target?: string): boolean {
+    if (
+      (kind === "read" || kind === "write") &&
+      target !== undefined &&
+      !this.onlyFiles(target)
+    ) {
+      return false;
+    }
+
     if (this.refuses(kind, target)) return false;
 
     const grant = this.allow.get(kind);
@@ -419,6 +477,22 @@ class Permissions {
     if (Array.isArray(grant)) return this.matches(kind, grant, target);
 
     return !this.sandboxed;
+  }
+
+  /** The path reaches nothing but a file, or the policy also allows what else it reaches. */
+  private onlyFiles(target: string): boolean {
+    const resolved = this.resolve(target);
+    const host = remoteHost(resolved);
+
+    if (host !== null) {
+      return this.query("net", host) && !this.refusesAddress(host);
+    }
+
+    const special = specialFile(resolved);
+
+    if (special === null) return true;
+
+    return special === "env" ? this.allowsAll("env") : this.unrestricted();
   }
 
   /** A `--deny-*` names `target`, or the whole kind. */
@@ -478,20 +552,23 @@ class Permissions {
    * names it, or `--deny-private-net` refuses it unless `--allow-net` names it exactly.
    */
   checkAddress(address: string): void {
+    if (this.refusesAddress(address)) this.refuse("net", plainAddress(address));
+  }
+
+  /** `checkAddress` without the throw. */
+  refusesAddress(address: string): boolean {
     const ip = plainAddress(address);
     const refusal = this.denied.get("net");
     const names = (entries: Grant | undefined) =>
       Array.isArray(entries) && this.matches("net", entries, ip);
 
-    if (
+    return (
       refusal === true ||
       names(refusal) ||
       (this.denyPrivateNet &&
         isPrivateAddress(ip) &&
         !names(this.allow.get("net")))
-    ) {
-      this.refuse("net", ip);
-    }
+    );
   }
 
   private record(

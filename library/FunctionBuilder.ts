@@ -9,6 +9,7 @@ import { StructExpression } from "../src/ast/expression/StructExpression";
 import { StructDeclaration } from "../src/ast/declaration/StructDeclaration";
 import { type Gen, callNative } from "../src/runtime/coroutine";
 import { toBuffer, toBytes, type BinaryLike } from "./kernel/buffers";
+import { fromCallback } from "./kernel/async";
 import {
   assertString,
   assertNumber,
@@ -150,6 +151,41 @@ abstract class FunctionBuilder {
    */
   protected checkAllocation(bytes: number): void {
     security.allocation(bytes);
+  }
+
+  /** `--max-memory` is in force, so a size worth checking is worth finding out. */
+  protected get memoryLimited(): boolean {
+    return security.limits.budget() !== null;
+  }
+
+  /**
+   * Run a one-shot zlib `operation` whose output stops at `cap` and at what `--max-memory`
+   * still allows: a megabyte of input can expand to gigabytes inside one host call, long
+   * before the next memory sample.
+   */
+  protected *unpack(
+    operation: (input: Buffer, options: any, done: any) => void,
+    input: Buffer,
+    options: Record<string, any> = {},
+    cap = Infinity,
+  ): Gen<Buffer> {
+    const budget = security.limits.budget();
+    const limit = Math.min(cap, budget ?? Infinity);
+    const bounded = Number.isFinite(limit)
+      ? { ...options, maxOutputLength: Math.max(1, limit) }
+      : options;
+
+    try {
+      return yield fromCallback<Buffer>((done) =>
+        operation(input, bounded, done),
+      );
+    } catch (error: any) {
+      if (error?.code === "ERR_BUFFER_TOO_LARGE" && limit === budget) {
+        security.allocation(budget + 1);
+      }
+
+      throw error;
+    }
   }
 
   protected assertString(value: any, name?: string): string {

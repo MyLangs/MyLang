@@ -148,13 +148,23 @@ class HttpRequest extends HttpMethodBuilder {
       ...options.requestOptions,
     };
 
-    // `requestOptions` may move the connection elsewhere, so the place actually reached
-    // is what goes through `--allow-net`.
-    this.checkPermission(
-      "net",
-      requestOptions["socketPath"] ??
-        `${requestOptions["hostname"] ?? requestOptions["host"]}:${requestOptions["port"]}`,
+    // the host the way the host picks it: an empty `hostname` falls through to `host`
+    const connectHost = String(
+      requestOptions["hostname"] || requestOptions["host"] || "localhost",
     );
+
+    // `requestOptions` may move the connection elsewhere, so the place actually reached
+    // is what is checked: a socket file, such as the Docker daemon's, is a file and needs
+    // `--allow-read` and `--allow-write` for it, as `tcp.connectUnix` does
+    if (requestOptions["socketPath"] != null) {
+      this.checkPermission("read", String(requestOptions["socketPath"]));
+      this.checkPermission("write", String(requestOptions["socketPath"]));
+    } else {
+      this.checkPermission(
+        "net",
+        `${connectHost}:${requestOptions["port"] || (isHttps ? 443 : 80)}`,
+      );
+    }
 
     const limits = {
       response: sizeOption(options.maxResponseSize, DefaultMaxResponseSize),
@@ -177,9 +187,7 @@ class HttpRequest extends HttpMethodBuilder {
                 ? requestOptions
                 : {
                     ...requestOptions,
-                    ...security.connectOptions(
-                      requestOptions["hostname"] ?? requestOptions["host"],
-                    ),
+                    ...security.connectOptions(connectHost),
                   },
               (res: http.IncomingMessage) => {
                 readBody(res, limits).then(

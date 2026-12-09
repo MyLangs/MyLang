@@ -3346,10 +3346,14 @@ write its policy down instead, under `permissions`, with the flag names without 
 
 - The section alone makes a sandbox: `"permissions": {}` denies everything.
 - It is read from the directory `mylang` runs in, and its paths are relative to it.
-- A flag on the command line adds to it, and wins over the same key in the file:
-  `--allow-env` grants the environment on top of the section.
-- A key that is not a flag, or a value that is not `true`, a string, a number or a list of
-  strings, is an error. A misspelt `allow_read` must not quietly become a weaker policy.
+- Permissions on the command line replace the section rather than add to it: whoever runs
+  the program decides what it may do. A cloned project's `mylang.json` cannot hand
+  `--allow-process` to someone who ran it with `--allow-read=.`. The section's limits
+  (`max-memory`, `timeout`, ...) still apply, since they only narrow.
+- A key that is not a flag is an error, and so is a value of the wrong kind: `allow-all`
+  and `deny-private-net` take `true` or `false` (a quoted `"false"` is not one), and a
+  list may not be empty. A misspelt `allow_read` or an empty `allow-net` must not quietly
+  become a different policy.
 
 ### Finding the flags a program needs: `--trace-permissions`
 
@@ -3474,8 +3478,8 @@ A sandbox that can be stepped around is worse than none, so these paths are clos
   (`PATH`, `HOME`, `SYSTEMROOT`, `TEMP`, ...). Tokens the program could not read do not
   reach it through a child. A child is still a program of its own, outside the sandbox:
   `--allow-process` is a grant of trust in that program.
-- **HTTP.** The host a request actually connects to — after `requestOptions` are applied,
-  `socketPath` included — is what goes through `--allow-net`. A response is refused once it
+- **HTTP.** The host a request actually connects to — after `requestOptions` are applied —
+  is what goes through `--allow-net`. A response is refused once it
   passes `maxResponseSize` (64 MB by default), and a gzip or deflate body once it unpacks
   past `maxDecompressedSize` (256 MB), so a small compressed answer cannot become gigabytes.
 - **Addresses, not only names.** `--allow-net=api.example.com` says nothing about where that
@@ -3485,11 +3489,54 @@ A sandbox that can be stepped around is worse than none, so these paths are clos
   metadata) and similar ranges, so a name that resolves or rebinds to the inside is refused.
   An address `--allow-net` names exactly stays reachable.
 - **Workers.** A thread inherits the policy _with its scoping intact_: a program under
-  `--allow-read=./data` starts a thread that can read inside `./data` and nowhere else.
+  `--allow-read=./data` starts a thread that can read inside `./data` and nowhere else. It
+  gets the time the program has left, not a fresh `--timeout`, and the same counting limits.
+  Under `--max-workers` a worker starts no workers of its own, so nesting cannot multiply
+  the limit. `--max-memory` holds for each thread, which has a heap of its own: the program
+  as a whole stays under `--max-memory` × (`--max-workers` + 1).
+- **Files a library opens for you.** A server's `static` files and `ctx.sendFile` are read
+  only where `--allow-read` reaches; a file outside answers `403`. A socket file — a
+  request's `socketPath` or `tcp.connectUnix`, such as the Docker daemon's — needs
+  `--allow-read` and `--allow-write` for it, as whatever is sent is written to what
+  listens there. An empty `hostname` in `requestOptions` falls through to `host` for the
+  check exactly as it does for the connection.
+- **Paths that are not files.** On Windows `\\server\share\...` is a network connection, so
+  it needs `--allow-net` for the server as well, and is not touched before the check.
+  `\\.\pipe\docker_engine` is a device: it is matched as itself, never as a relative
+  `pipe\docker_engine` inside `--allow-read=.`. On Linux `/proc/<pid>/environ` is the
+  environment and needs `--allow-env`; a process's memory and `/dev/mem` need
+  `--allow-all`, as code written there runs outside the policy.
+- **Packages.** `import "owner:name"` takes two plain names, never a path, its `main` must
+  be one of the package's own files, and every file it reads goes through `--allow-read`.
+- **Walking a directory.** `FSUtils().walk` and `getSize` never follow a link, so neither
+  leaves what was checked nor loops on a link to a parent. `createTemp` uses a name nobody
+  can guess and creates it only if nothing is there yet.
+- **One call that never returns.** `--timeout` also has a thread of its own: a program
+  stuck in a single host call, such as a regular expression that backtracks for hours,
+  blocks every timer of the main thread, so that thread ends the process instead.
+- **Keys a library writes for you.** The language never lets a program name `__proto__`,
+  and the prototypes every object, array and function share take no new members once a
+  program starts: `objects.merge` of a parsed `{"__proto__": {"path": ...}}` fails there,
+  instead of handing every option bag of the host a `path` that sends `tcp.connect` to a
+  named pipe.
+- **Unpacking.** `archive.extract` and `extractFile` check `--allow-write` for every entry,
+  so a link already inside the destination does not carry an entry out of it.
+- **Links the program makes.** `fs.symlink` may only point where the program could both
+  read and write itself, so it cannot make a link inside `./data` that leads out of it, or
+  swap one in between a check and an open. Under a path grant a link is stored absolute,
+  since a relative one means something else once it is moved. `FSUtils().copyDir` copies a link as a link,
+  whatever `dereference` it is given.
+- **Host spellings.** `evil.com.` is `evil.com`, so the trailing dot does not step around
+  `--deny-net=evil.com`.
+- **What identifies the machine.** `uuid.v1()` uses the network card's address only under
+  `--allow-sys`; otherwise its node is random, as RFC 9562 allows.
 - **`os` and `os/system`.** Every environment variable read and every machine query is
   checked as it happens, against `--allow-env` and `--allow-sys`.
 - **Memory.** Binary buffers count toward `--max-memory`, and the limit is checked on a
   timer as well as at scheduling points, so it applies to a program parked on host I/O.
+  What one call could make huge is refused before it is made: `fs.readFile` of a file too
+  big to hold, `strings.repeat` and `padStart`/`padEnd` past the limit, and unpacking —
+  `compress`, `archive` — stops at what the limit still allows instead of a gigabyte later.
 
 ### Remote modules: `mylang.lock`
 

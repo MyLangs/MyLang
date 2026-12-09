@@ -3,13 +3,29 @@ import { BaseError } from "../errors/BaseError";
 import { BreakStatement } from "../ast/statement/BreakStatement";
 import { ReturnStatement } from "../ast/statement/ReturnStatement";
 import { ContinueStatement } from "../ast/statement/ContinueStatement";
-import { Scheduler } from "./Scheduler";
+import { Worker } from "node:worker_threads";
+import { Scheduler, AbortGraceMs } from "./Scheduler";
 import { TaskContext } from "./TaskContext";
 import { security } from "../security";
 import { StackOverflowError } from "../errors/runtime/StackOverflowError";
 
 /** How often memory is sampled while no task is running. */
 const MemorySampleIntervalMs = 50;
+
+/**
+ * A thread that ends the process when `--timeout` has passed and the program never came
+ * back to be aborted: one host call that does not return - a regular expression that
+ * backtracks for hours - blocks every timer of this thread, the deadline's included.
+ * The message goes straight to the descriptor, as this thread's stderr waits on the
+ * blocked one.
+ */
+const WatchdogSource = `
+const { workerData } = require("node:worker_threads");
+setTimeout(() => {
+  require("node:fs").writeSync(2, workerData.message);
+  process.kill(process.pid, "SIGKILL");
+}, workerData.delay);
+`;
 
 class Runtime {
   /** Cooperative scheduler that drives every task (green thread) of the program. */
@@ -26,6 +42,8 @@ class Runtime {
   private deadlineHandle: ReturnType<typeof setTimeout> | null = null;
   /** Host timer that samples memory while no task is running. */
   private memoryHandle: ReturnType<typeof setInterval> | null = null;
+  /** Ends the process if the program is stuck in one call past its deadline. */
+  private watchdog: Worker | null = null;
 
   /**
    * Begin enforcing `--timeout` / `--max-memory`. The scheduler probes the limits at every
@@ -66,6 +84,16 @@ class Runtime {
       }, remaining + 1);
 
       this.deadlineHandle.unref?.();
+
+      this.watchdog = new Worker(WatchdogSource, {
+        eval: true,
+        workerData: {
+          delay: remaining + AbortGraceMs + 1000,
+          message: `[31mExecution timed out after ${security.limits.describe()["timeout"]}: stuck in one call, so the process was stopped[0m
+`,
+        },
+      });
+      this.watchdog.unref();
     }
   }
 
@@ -82,6 +110,11 @@ class Runtime {
     if (this.memoryHandle) {
       clearInterval(this.memoryHandle);
       this.memoryHandle = null;
+    }
+
+    if (this.watchdog) {
+      void this.watchdog.terminate();
+      this.watchdog = null;
     }
   }
 

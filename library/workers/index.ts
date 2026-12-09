@@ -81,7 +81,7 @@ abstract class WorkersMethodBuilder extends FunctionBuilder {
       );
     }
 
-    const limits = security.limits;
+    const { maxMemory } = security.limits;
 
     let worker: Worker;
 
@@ -90,13 +90,14 @@ abstract class WorkersMethodBuilder extends FunctionBuilder {
         workerData: {
           file: full,
           data: options?.["data"] ?? null,
-          permissions: exportPolicy(),
-          limits: {
-            maxMemory: limits.maxMemory,
-            timeout: limits.timeout,
-            maxDepth: limits.maxDepth,
-          },
+          ...exportPolicy(),
         },
+        // each thread has its own heap: this is the hard stop behind its own sampling
+        ...(maxMemory !== null && {
+          resourceLimits: {
+            maxOldGenerationSizeMb: Math.ceil(maxMemory / 1024 ** 2),
+          },
+        }),
       });
     } catch (error: any) {
       throw this.throwErrorFormatters(
@@ -214,9 +215,26 @@ class WorkerState {
  * The grants are handed over exactly as they stand, paths and hosts included. Collapsing
  * them to one boolean per kind would be wrong in both directions: a thread started under
  * `--allow-read=./data` would either lose the grant entirely or gain the whole disk.
+ *
+ * The clock is the time the program has left, not a fresh `--timeout`, and the counts are
+ * the parent's. Under `--max-workers` a worker starts no workers of its own, so nesting
+ * cannot multiply the limit.
  */
 function exportPolicy(): Record<string, any> {
-  return security.permissions.serialize();
+  const { limits, counters } = security;
+  const counts = counters.serialize();
+
+  if (counts.worker !== undefined) counts.worker = 0;
+
+  return {
+    permissions: security.permissions.serialize(),
+    limits: {
+      maxMemory: limits.maxMemory,
+      timeout: limits.remaining(),
+      maxDepth: limits.maxDepth,
+    },
+    counts,
+  };
 }
 
 /**

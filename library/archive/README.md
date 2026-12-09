@@ -65,7 +65,8 @@ coreio.print(length(names), "files restored");
 ```
 
 Entry names are checked exactly as in `archive.extract`, so an untrusted archive cannot
-write outside the destination.
+write outside the destination. Each entry is also checked against `--allow-write`, so a
+link already inside the destination does not carry an entry out of it.
 
 `archive.createFile` is the other direction — it writes the archive as it goes, streaming
 each file from disk into the output, so what the program holds does not depend on the size

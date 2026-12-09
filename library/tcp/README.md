@@ -80,8 +80,9 @@ managers offer one locally, and it is faster than a loopback connection.
 | `server.path`                    | —        | field: the path it is listening on                          |
 
 Because the socket is a file, the permissions are file permissions and not `--allow-net`:
-`connectUnix` needs `--allow-read` for the path, and `listenUnix` needs `--allow-write`,
-since binding creates the file. Closing the server removes it.
+`connectUnix` needs `--allow-read` and `--allow-write` for the path, as what is sent is
+written to whatever listens there, and `listenUnix` needs `--allow-write`, since binding
+creates the file. Closing the server removes it.
 
 Without `{ force: true }` an existing path is an error rather than something to take over,
 which stops one server from quietly stealing another's socket. Pass it when you know the

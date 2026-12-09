@@ -59,7 +59,10 @@ Both making a request and binding a port need `--allow-net`:
 mylang run app.ml --allow-net=api.example.com:443,127.0.0.1:8080
 ```
 
-A static file route also reads from disk, so it needs `--allow-read` for that directory.
+A static file route and `ctx.sendFile` also read from disk, so they need `--allow-read` for
+those files; one outside the grant answers `403` (a static file) or fails the handler
+(`sendFile`). A `socketPath` is a file too, such as the Docker daemon's socket, and needs
+`--allow-read` and `--allow-write` for it rather than `--allow-net`.
 
 What is checked is where the request really goes: `requestOptions` that change `hostname`,
 `host`, `port` or `socketPath` are applied first, so they cannot reach a host the flags do
@@ -275,6 +278,11 @@ server.static("./public", { index: "index.html", maxAge: 3600 });
 A server also serves `./public` by default if that directory happens to exist. If it does
 not, nothing is said about it — an API with no static files is the ordinary case. A
 directory you name yourself and do not have is an error, since that is a mistake.
+
+Dot files (see `dotfiles`), `.env`, `.git`, `node_modules`, `package.json` and lock files are
+never served. The name is matched case-blind and again on the file actually found, so on
+Windows neither `PACKAGE.JSON` nor the short name `PACKAG~1.JSO` gets around it. A path
+with a malformed `%` escape answers `400`.
 
 ### Middleware
 

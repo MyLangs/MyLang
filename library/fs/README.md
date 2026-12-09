@@ -32,6 +32,7 @@ and calls you back later. The direct form is usually clearer.
 | writing, creating, deleting, renaming, `chmod`, `chown`, `truncate` | `--allow-write`                                                     |
 | `rename`, `copyFile`, `FSUtils().move`                              | both, on both paths                                                 |
 | `fs.open` / `fs.file`                                               | whichever the flags imply (`"r"` → read, `"w"`/`"a"`/`"+"` → write) |
+| making a link with `symlink`                                        | write for the link, and read and write where it leads               |
 
 ```
 mylang run app.ml --allow-read=./data --allow-write=./out
@@ -40,6 +41,14 @@ mylang run app.ml --allow-read=./data --allow-write=./out
 A relative path is checked against the current working directory, so it stays checked after
 `os.chdir`, and the call opens the very absolute path that was checked. On Windows a path is
 compared case-blind, and `\\?\`, `\\localhost\C$` and 8.3 spellings count as the same path.
+
+A link may only lead where the program could go both ways itself, so it cannot make one in
+`./data` that points out of it. `FSUtils().copyDir` copies a link as a link, whatever
+`dereference` it is given: following one would copy what `src` was never checked for.
+Under a path grant a link is stored with its absolute target, since a relative one leads
+somewhere else once it is moved. `walk` and `getSize` never follow a link, and `createTemp`
+creates a file with an unguessable name, only if nothing is there yet.
+Under `--max-memory`, `fs.readFile` of a file too big to hold is refused before it is read.
 
 ## Whole files
 

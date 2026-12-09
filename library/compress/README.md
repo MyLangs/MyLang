@@ -175,4 +175,6 @@ var results = wait.all(jobs);
 - Use `compress.gzip` for data already in hand and `compress.file` for data on disk. The
   whole-buffer form under a memory limit fails on a file that does not fit, which is the
   limit doing its job — reach for `file` or `stream` rather than raising the limit.
+- Under `--max-memory` unpacking stops at what the limit still allows, so a megabyte that
+  unpacks to a gigabyte is refused when it reaches the limit, not after.
 - Writing to a stream after `close()` is an error rather than silence.

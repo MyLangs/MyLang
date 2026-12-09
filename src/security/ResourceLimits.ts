@@ -209,6 +209,13 @@ class ResourceLimits {
     });
   }
 
+  /** How many bytes one more buffer may take, or `null` when memory is not limited. */
+  budget(): number | null {
+    if (!this.running || this.maxMemory === null) return null;
+
+    return Math.max(0, this.maxMemory - currentUsage());
+  }
+
   describe(): Record<string, string> {
     return {
       maxMemory:

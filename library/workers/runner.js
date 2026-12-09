@@ -16,7 +16,12 @@ const path = require("node:path");
 const { parentPort, workerData } = require("node:worker_threads");
 
 const { run } = require("../../src/utils/utils");
-const { security, Permissions, ResourceLimits } = require("../../src/security");
+const {
+  security,
+  Permissions,
+  ResourceLimits,
+  ResourceCounters,
+} = require("../../src/security");
 
 const { marshal, unmarshal } = require("./marshal");
 
@@ -110,6 +115,7 @@ async function main() {
   security.configure(
     new Permissions(workerData.permissions ?? {}),
     new ResourceLimits(workerData.limits ?? {}),
+    new ResourceCounters(workerData.counts ?? {}),
   );
 
   const source = fs.readFileSync(file, "utf8");

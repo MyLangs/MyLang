@@ -44,6 +44,8 @@ interface Timer {
  */
 const AbortGraceMs = 2000;
 
+export { AbortGraceMs };
+
 class Queue<T> {
   private items: T[] = [];
   private head = 0;

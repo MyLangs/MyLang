@@ -49,7 +49,8 @@ class ResourceCounters {
     for (const kind of CountedKinds) {
       const limit = limits[kind];
 
-      if (typeof limit === "number" && limit > 0) this.limits.set(kind, limit);
+      // 0 is never a flag's value: it is a worker under --max-workers, which starts none
+      if (typeof limit === "number" && limit >= 0) this.limits.set(kind, limit);
     }
   }
 

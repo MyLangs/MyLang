@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { BigIntMethodBuilder } from "./BigIntBuilder";
 
 class ToString extends BigIntMethodBuilder {
@@ -219,22 +220,11 @@ class Random extends BigIntMethodBuilder {
       throw this.throwErrorFormatters(new Error("bits too large"));
     }
 
-    let result = 0n;
-    const fullBytes = Math.floor(numBits / 8);
-    const remainingBits = numBits % 8;
+    // from the system's generator: a random number this size is usually a key or a nonce
+    const bytes = crypto.randomBytes(Math.ceil(numBits / 8));
+    const extra = BigInt(bytes.length * 8 - numBits);
 
-    for (let i = 0; i < fullBytes; i++) {
-      const randomByte = Math.floor(Math.random() * 256);
-      result = (result << 8n) | BigInt(randomByte);
-    }
-
-    if (remainingBits > 0) {
-      const mask = (1 << remainingBits) - 1;
-      const randomBits = Math.floor(Math.random() * (mask + 1));
-      result = (result << BigInt(remainingBits)) | BigInt(randomBits);
-    }
-
-    return result;
+    return BigInt("0x" + bytes.toString("hex")) >> extra;
   }
 }
 
