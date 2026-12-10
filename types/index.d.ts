@@ -15,6 +15,7 @@ declare global {
     scripts?: Record<string, string>;
     dependencies?: Record<string, string>;
     devDependencies?: Record<string, string>;
+    engines?: Record<string, string>;
   }
 
   interface LinkResult {
@@ -83,6 +84,7 @@ declare global {
     global?: boolean;
     frozen?: boolean;
     verifySignatures?: boolean;
+    ignoreEngines?: boolean;
   }
   interface Target {
     global: boolean;

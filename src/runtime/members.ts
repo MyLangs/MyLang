@@ -335,20 +335,48 @@ function setMember(target: any, rawKey: unknown, value: any): void {
 
   assertWritable(key);
 
-  const { kind } = classify(target);
-
-  if (kind !== "plain" && kind !== "array" && kind !== "error") {
+  if (!ownsMembers(target)) {
     throw new Error(`Cannot assign property '${String(key)}' on this value`);
   }
 
+  assertStorable(value, key);
+
+  target[key] = value;
+}
+
+/** Values whose members belong to the program: everything else is the host's. */
+function ownsMembers(target: any): boolean {
+  const { kind } = classify(target);
+
+  return kind === "plain" || kind === "array" || kind === "error";
+}
+
+function assertStorable(value: any, key: MemberKey): void {
   if (
     typeof value === "function" &&
     !isSubclassOfByName(value, "FunctionBuilder")
   ) {
     throw new Error(`Access to function '${String(key)}' is not allowed`);
   }
+}
 
-  target[key] = value;
+/**
+ * What reflection (`objects.defineProperty`, `getOwnPropertyDescriptor`, ...) may touch:
+ * exactly what reading and assigning a member may, so it is no way around either.
+ */
+function assertReflectable(target: any, rawKey?: unknown, value?: any): void {
+  if (!ownsMembers(target)) {
+    throw new BaseError(
+      "Reflection is only allowed on objects, arrays and errors",
+    );
+  }
+
+  const key = normalizeKey(rawKey);
+
+  if (key === undefined) return;
+
+  assertReadable(key);
+  assertStorable(value, key);
 }
 
 /**
@@ -367,6 +395,7 @@ function defineMember(target: object, key: MemberKey, value: any): void {
 export {
   defineMember,
   assertWritable as assertWritableKey,
+  assertReflectable,
   getMember,
   lookupMember,
   hasMember,

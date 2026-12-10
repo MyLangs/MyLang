@@ -259,4 +259,31 @@ describe("objects: property definitions", func() {
   });
 });
 
+describe("objects: reflection keeps the language's rules", func() {
+  test("a getter or setter is refused: the host would call it", func() {
+    var getter = func() { return 7; };
+
+    assert.throws(func() { objects.defineProperty({}, "x", { get: getter }); }, "not a get or set");
+    assert.throws(func() { objects.defineProperties({}, { x: { set: getter } }); }, "not a get or set");
+    assert.throws(func() { objects.create(nil, { x: { get: getter } }); }, "not a get or set");
+  });
+
+  test("names the language forbids stay forbidden", func() {
+    for (var name in ["__proto__", "constructor", "prototype", "__secret"]) {
+      assert.throws(func() { objects.defineProperty({}, name, { value: 1 }); }, "is not allowed");
+      assert.throws(func() { objects.getOwnPropertyDescriptor({}, name); }, "is not allowed");
+      assert.throws(func() { objects.hasOwnProperty({}, name); }, "is not allowed");
+    }
+  });
+
+  test("a data descriptor still works", func() {
+    var o = { a: 1 };
+
+    objects.defineProperty(o, "label", { value: "kept", enumerable: false });
+    assert.equal(o.label, "kept");
+    assert.isTrue(objects.hasOwnProperty(o, "label"));
+    assert.equal(objects.keys(o), ["a"]);
+  });
+});
+
 finish("objects");

@@ -3,6 +3,7 @@ import { Environment } from "../../src/Environment";
 import { type StmtType } from "../../src/ast/StmtType";
 import { isTypeArgs } from "../utils/utils";
 import { type Gen, lift } from "../../src/runtime/coroutine";
+import { assertReflectable } from "../../src/runtime/members";
 
 abstract class ObjectMethodBuilder extends FunctionBuilder {
   constructor(args: any[], astArgs: StmtType[], environment: Environment) {
@@ -35,6 +36,53 @@ abstract class ObjectMethodBuilder extends FunctionBuilder {
         },
       );
     }
+  }
+
+  /** Reflection follows the rules of reading and assigning a member. */
+  protected reflect(obj: any, prop?: unknown, value?: any): void {
+    try {
+      assertReflectable(obj, prop, value);
+    } catch (error) {
+      throw this.throwErrorFormatters(error as Error);
+    }
+  }
+
+  /**
+   * A data descriptor the program may use. Accessors are refused: a getter is called by
+   * the host, outside the language, whenever any library reads the member.
+   */
+  protected descriptor(obj: any, prop: string, given: any): PropertyDescriptor {
+    this.validateObject(given, "descriptor");
+
+    if (Object.hasOwn(given, "get") || Object.hasOwn(given, "set")) {
+      throw this.throwErrorFormatters(
+        new Error(`"${prop}" can only be given a value, not a get or set`),
+      );
+    }
+
+    this.reflect(obj, prop, given["value"]);
+
+    const result: PropertyDescriptor = {};
+
+    for (const field of ["value", "writable", "enumerable", "configurable"]) {
+      if (Object.hasOwn(given, field)) {
+        (result as any)[field] = given[field];
+      }
+    }
+
+    return result;
+  }
+
+  /** Every descriptor of a `{ name: descriptor }` object, checked one by one. */
+  protected descriptors(obj: any, given: any): PropertyDescriptorMap {
+    this.validateObject(given, "properties");
+
+    return Object.fromEntries(
+      Object.keys(given).map((prop) => [
+        prop,
+        this.descriptor(obj, prop, given[prop]),
+      ]),
+    );
   }
 
   protected validateFunction(func: any, argName: string = "callback"): void {
@@ -140,7 +188,16 @@ class Create extends ObjectMethodBuilder {
   override call() {
     const [proto, propertiesObject] = this.args;
 
-    return Object.create(proto, propertiesObject);
+    if (proto != null) this.reflect(proto);
+
+    const created = Object.create(proto ?? null);
+
+    return propertiesObject === undefined
+      ? created
+      : Object.defineProperties(
+          created,
+          this.descriptors(created, propertiesObject),
+        );
   }
 }
 
@@ -149,9 +206,12 @@ class DefineProperty extends ObjectMethodBuilder {
     const [obj, prop, descriptor] = this.args;
     this.validateObject(obj);
     this.validateString(prop, "property");
-    this.validateObject(descriptor, "descriptor");
 
-    return Object.defineProperty(obj, prop, descriptor);
+    return Object.defineProperty(
+      obj,
+      prop,
+      this.descriptor(obj, prop, descriptor),
+    );
   }
 }
 
@@ -159,9 +219,9 @@ class DefineProperties extends ObjectMethodBuilder {
   override call() {
     const [obj, properties] = this.args;
     this.validateObject(obj);
-    this.validateObject(properties, "properties");
+    this.reflect(obj);
 
-    return Object.defineProperties(obj, properties);
+    return Object.defineProperties(obj, this.descriptors(obj, properties));
   }
 }
 
@@ -170,6 +230,7 @@ class GetOwnPropertyDescriptor extends ObjectMethodBuilder {
     const [obj, prop] = this.args;
     this.validateObject(obj);
     this.validateString(prop, "property");
+    this.reflect(obj, prop);
 
     return Object.getOwnPropertyDescriptor(obj, prop);
   }
@@ -179,6 +240,7 @@ class GetOwnPropertyDescriptors extends ObjectMethodBuilder {
   override call() {
     const [obj] = this.args;
     this.validateObject(obj);
+    this.reflect(obj);
 
     return Object.getOwnPropertyDescriptors(obj);
   }
@@ -189,6 +251,7 @@ class HasOwnProperty extends ObjectMethodBuilder {
     const [obj, prop] = this.args;
     this.validateObject(obj);
     this.validateString(prop, "property");
+    this.reflect(obj, prop);
 
     return Object.prototype.hasOwnProperty.call(obj, prop);
   }
@@ -199,8 +262,9 @@ class PropertyIsEnumerable extends ObjectMethodBuilder {
     const [obj, prop] = this.args;
     this.validateObject(obj);
     this.validateString(prop, "property");
+    this.reflect(obj, prop);
 
-    return obj.propertyIsEnumerable(prop);
+    return Object.prototype.propertyIsEnumerable.call(obj, prop);
   }
 }
 

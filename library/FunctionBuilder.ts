@@ -169,7 +169,9 @@ abstract class FunctionBuilder {
     options: Record<string, any> = {},
     cap = Infinity,
   ): Gen<Buffer> {
-    const budget = security.limits.budget();
+    // zlib holds the pieces and the joined result at once, so the output gets half
+    const room = security.limits.budget();
+    const budget = room === null ? null : Math.floor(room / 2);
     const limit = Math.min(cap, budget ?? Infinity);
     const bounded = Number.isFinite(limit)
       ? { ...options, maxOutputLength: Math.max(1, limit) }
@@ -181,7 +183,7 @@ abstract class FunctionBuilder {
       );
     } catch (error: any) {
       if (error?.code === "ERR_BUFFER_TOO_LARGE" && limit === budget) {
-        security.allocation(budget + 1);
+        security.allocation(room! + 1);
       }
 
       throw error;

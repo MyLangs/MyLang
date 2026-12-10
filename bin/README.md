@@ -61,6 +61,8 @@ does the work, so a command can be tested or reused without going through the pa
 | `mylang repl`                   |                | Start an interactive session                                        |
 | `mylang init`                   |                | Create `mylang.json` (and an entry file) in the current directory   |
 | `mylang install [pkg]`          | `i`            | Install a package, or every dependency when no name is given        |
+| `mylang outdated`               |                | List dependencies that have a newer version                         |
+| `mylang update [pkg]`           | `up`           | Update dependencies within their range, or past it with `--latest`  |
 | `mylang uninstall <pkg>`        | `remove`, `rm` | Remove an installed package                                         |
 | `mylang info`                   |                | Show the project, its scripts, bin commands, dependencies and cache |
 | `mylang exec [command] [args…]` |                | Run a command installed by a package; no name lists the commands    |
@@ -122,8 +124,9 @@ and offers to create the entry file (`index.ml` by default).
 
 ```bash
 mylang install                   # everything in dependencies and devDependencies
-mylang install owner:repo        # latest default branch
-mylang install owner:repo@v1.2   # a tag, branch or commit
+mylang install owner:repo        # newest release (or the default branch if none)
+mylang install owner:repo@^1.2.0 # a version range: 1.2.0, ~1.2, 1.x, >=1 <2, latest
+mylang install owner:repo@main   # a branch or commit
 mylang install -D owner:repo     # save to devDependencies
 mylang install -g owner:repo     # for every project
 mylang install --frozen          # only the commits already in mylang.lock
@@ -131,6 +134,12 @@ mylang install --verify-signatures  # only commits signed by a key git trusts
 
 mylang uninstall owner:repo      # or just: mylang uninstall repo
 mylang uninstall -g owner:repo
+
+mylang outdated                  # Package / Current / Wanted / Latest / Type
+mylang outdated --json
+mylang update                    # every dependency, within its range
+mylang update owner:repo --latest   # past the range; mylang.json gets ^<version>
+mylang update --verify-signatures
 ```
 
 - A package is a GitHub repository, cloned shallowly with `git`, so `git` must be on `PATH`.
@@ -138,8 +147,23 @@ mylang uninstall -g owner:repo
 - Already installed packages are skipped and reported with `~`/`=`, but their commands are
   linked again.
 - Up to six packages are cloned at once.
-- A failed install removes the half-cloned directory and the launchers it created.
-- The commit each package was checked out at is recorded in `mylang.lock` under `packages`.
+- A version is a tag spelled `v1.2.3` or `1.2.3`. Without a range the newest release is
+  installed and saved as `^<version>`; a repository with no such tags is installed from
+  its default branch.
+- A package is cloned into a temporary folder outside the project, checked, and only then
+  moved into place, so a failed install or update leaves what was there, and the
+  launchers of a new package are removed again. Outside the project, an editor that has
+  it open (VS Code runs `git status` in every repository it finds) cannot hold the fresh
+  clone; a folder Windows still reports busy is tried again for a few seconds, and a copy
+  a stopped install left in `.module` is cleared on the next one.
+- Links inside a package are checked out as plain files (`core.symlinks=false`).
+- A package or project whose `engines.mylang` rules out the running version is refused,
+  see [`engines.mylang`](#enginesmylang); `--ignore-engines` installs it anyway.
+- `install` keeps the version recorded in `mylang.lock` while the range allows it;
+  `update` moves to the newest the range allows, `--latest` to the newest there is.
+  `outdated` exits with `1` when anything could move.
+- The commit each package was checked out at is recorded in `mylang.lock` under `packages`,
+  per version (`owner:repo@1.2.3`), so a tag moved to another commit is refused.
   A later install that gets another commit for the same reference, or finds local edits in
   an installed package, is refused; `--frozen` also refuses a package that is not recorded.
 - `--verify-signatures` runs `git verify-commit` on every package, so it needs the signing
@@ -269,8 +293,9 @@ mylang app.ml --env ./config/env
     "dev": "mylang index.ml --watch",
     "format": "mylang prettier --write"
   },
-  "dependencies": { "x": "owner:repo@v1.0" },
+  "dependencies": { "x": "owner:repo@^1.0.0" },
   "devDependencies": {},
+  "engines": { "mylang": ">=2.3.0" },
   "prettier": {},
   "permissions": { "allow-read": ["./data"], "allow-net": ["api.example.com"] }
 }
@@ -283,10 +308,26 @@ mylang app.ml --env ./config/env
 | `bin`                             | Commands a package provides, see below                                |
 | `env`                             | Default [environment files](#environment-files); a string or an array |
 | `dependencies`, `devDependencies` | `mylang install` with no name                                         |
+| `engines.mylang`                  | The MyLang versions it runs on; `install`, `update`, `outdated`       |
 | `prettier`                        | `mylang prettier`                                                     |
 | `permissions`                     | The project's sandbox: [security flags](#security-flags) without `--` |
 
 `mylang.lock` is a separate file, written when a run records remote imports.
+
+### `engines.mylang`
+
+The versions of MyLang a project or a package is written for, as a range the way
+`engines.node` is one for npm: `>=2.3.0`, `^2.3.0`, `~2.3`, `2.x`, `>2.0.0 <3`,
+`^2 || ^3`, `=2.3.0`.
+
+- `install`, `update` and `outdated` refuse to work on a project whose own range rules out
+  the running version.
+- A package whose range rules it out is not installed: it is checked after cloning, before
+  it replaces anything, so an update to such a version leaves the old one in place.
+- `outdated` adds an `Engine` column (`engine` in `--json`) when Wanted or Latest needs
+  another MyLang.
+- A range that cannot be read is refused rather than ignored.
+- `--ignore-engines` installs anyway.
 
 ---
 

@@ -21,7 +21,7 @@ import {
  *         "https://example.com/mod.ml": "sha256-6c9a…"
  *       },
  *       "packages": {
- *         "owner:repo@v1.2.0": "git-4f1e…"
+ *         "owner:repo@1.2.0": "git-4f1e…"
  *       }
  *     }
  *
@@ -120,6 +120,34 @@ class Integrity {
   /** The same, for the commit a `mylang install` dependency was checked out at. */
   verifyPackage(ref: string, commit: string): void {
     this.check("packages", ref, `git-${commit}`);
+  }
+
+  /** What follows `name@` in every package entry the lock file holds for `name`. */
+  packageRefs(name: string): string[] {
+    this.load();
+
+    return Object.keys(this.data.packages)
+      .filter((key) => key.startsWith(`${name}@`))
+      .map((key) => key.slice(name.length + 1));
+  }
+
+  /** The commit recorded for a package entry, or `null`. */
+  packageCommit(ref: string): string | null {
+    this.load();
+
+    return this.data.packages[ref]?.replace(/^git-/, "") ?? null;
+  }
+
+  /** Drop every entry of `name` but `keep`: an update leaves one version behind. */
+  forgetPackage(name: string, keep: string): void {
+    this.load();
+
+    for (const ref of this.packageRefs(name)) {
+      if (`${name}@${ref}` === keep) continue;
+
+      delete this.data.packages[`${name}@${ref}`];
+      this.dirty = true;
+    }
   }
 
   private check(section: LockSection, url: string, actual: string): void {

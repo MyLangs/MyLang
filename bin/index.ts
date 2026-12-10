@@ -6,7 +6,11 @@ import chokidar from "chokidar";
 import { packageInt } from "./package/init";
 import { packageScripts } from "./package/runScripts";
 import { replMyLang } from "./package/replMyLang";
-import { installPackage } from "./package/install";
+import {
+  installPackage,
+  showOutdated,
+  updatePackages,
+} from "./package/install";
 import { uninstallPackage } from "./package/uninstall";
 import { execBin, parseExecWords } from "./package/exec";
 import { unlinkProjectBins, runLink } from "./package/bin";
@@ -469,6 +473,10 @@ program
     "--verify-signatures",
     "refuse a package whose commit is not signed by a key git trusts",
   )
+  .option(
+    "--ignore-engines",
+    "install even when engines.mylang in a mylang.json rules this version out",
+  )
   .option("--verbose", "print full error stacks")
   .action(async (pkgName, options) => {
     try {
@@ -477,6 +485,67 @@ program
         dev: options.dev,
         frozen: options.frozen,
         verifySignatures: options.verifySignatures,
+        ignoreEngines: options.ignoreEngines,
+      });
+    } catch (err) {
+      logError(err, options.verbose);
+      process.exitCode = 1;
+    }
+  });
+
+program
+  .command("outdated")
+  .description(
+    "list dependencies with a newer version: installed, allowed by the range, newest",
+  )
+  .option("-g, --global", "check the global packages")
+  .option("--json", "print as JSON")
+  .option(
+    "--ignore-engines",
+    "check even when this project's engines.mylang rules this version out",
+  )
+  .option("--verbose", "print full error stacks")
+  .action(async (options) => {
+    try {
+      await showOutdated({
+        global: options.global,
+        json: options.json,
+        ignoreEngines: options.ignoreEngines,
+      });
+    } catch (err) {
+      logError(err, options.verbose);
+      process.exitCode = 1;
+    }
+  });
+
+program
+  .command("update")
+  .alias("up")
+  .description(
+    "update dependencies to the newest version their range allows (omit name for all)",
+  )
+  .argument("[pkg]", "package (owner:repo)")
+  .option("-g, --global", "update the global packages")
+  .option(
+    "--latest",
+    "move past the range to the newest version, and save the new range",
+  )
+  .option(
+    "--verify-signatures",
+    "refuse a version whose commit is not signed by a key git trusts",
+  )
+  .option(
+    "--ignore-engines",
+    "install even when engines.mylang in a mylang.json rules this version out",
+  )
+  .option("--verbose", "print full error stacks")
+  .action(async (pkgName, options) => {
+    try {
+      await updatePackages(pkgName, {
+        global: options.global,
+        latest: options.latest,
+        verifySignatures: options.verifySignatures,
+        ignoreEngines: options.ignoreEngines,
       });
     } catch (err) {
       logError(err, options.verbose);

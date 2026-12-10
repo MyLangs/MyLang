@@ -271,7 +271,9 @@ mylang exec [command] [args...]  #  run a command installed by a package (local 
 mylang prettier [paths...]       # format .ml files (also: mylang fmt)
 mylang repl                      # an interactive session
 mylang init                      # start a project (with formatter settings)
-mylang install [package]         # install a dependency
+mylang install [package]         # install a dependency (owner:repo@^1.2.0)
+mylang outdated                  # dependencies with a newer version
+mylang update [package]          # move them within their range (--latest past it)
 mylang uninstall <package>       # remove one
 mylang info                      # what this project is
 mylang cache clear               # drop cached execution data
@@ -3792,6 +3794,47 @@ was checked out at, and refuses a later install that gets another commit for the
 reference, or finds local edits in `.module`. `mylang install --frozen` refuses a package
 that is not recorded, and `--verify-signatures` refuses a commit that is not signed by a
 key `git verify-commit` trusts.
+
+### Package versions
+
+A version is a git tag spelled as one: `v1.2.0` or `1.2.0`. A dependency asks for a range,
+written as npm writes it:
+
+```bash
+mylang install acme:tool               # the newest release, saved as acme:tool@^1.4.0
+mylang install acme:tool@~1.2.0        # 1.2.x
+mylang install acme:tool@">=1.0.0 <2"  # any range: 1.x, ^1 || ^2, latest, 2.0.0-beta.1
+mylang install acme:tool@main          # anything else is a branch or a commit, as before
+mylang outdated                        # Current / Wanted / Latest, exits 1 if any can move
+mylang update                          # every dependency to the newest its range allows
+mylang update acme:tool --latest       # past the range, and save ^<new version>
+```
+
+- `mylang install` keeps the version `mylang.lock` recorded while the range still allows
+  it; only `update` moves it. A pre-release is chosen only by a range that names one.
+- The lock file records the commit of every version (`acme:tool@1.4.0`), so a tag moved
+  to other code is refused, and the commit is compared again after cloning.
+- A new version is cloned into a temporary folder outside the project, checked (lock,
+  local edits, `--verify-signatures`, `engines.mylang`) and only then put in its place: a
+  failed update leaves the version that was there.
+- Links inside a package are checked out as plain files, and no script of a package runs
+  on install or update.
+
+### Which MyLang a package needs: `engines.mylang`
+
+A project or a package says which versions of MyLang it is written for, as `engines.node`
+does for npm:
+
+```json
+{ "name": "tool", "engines": { "mylang": ">=2.3.0 <3" } }
+```
+
+Every operator works as in node: `>=`, `>`, `<=`, `<`, `=`, `^`, `~`, `1.x` and `||`.
+`mylang install` and `mylang update` refuse a package whose range rules out the running
+version — checked after cloning and before it replaces anything — and every command
+refuses a project whose own range rules it out. `mylang outdated` adds an `Engine` column
+when Wanted or Latest needs another MyLang. A range that cannot be read is an error, not
+a requirement ignored; `--ignore-engines` installs anyway.
 
 ### Seeing the policy a program is running under
 

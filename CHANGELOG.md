@@ -22,6 +22,38 @@ program's own arguments.
 | **CLI arguments** | Permission flags no longer eat filenames, and a program receives the arguments it was given. |
 | **A tighter sandbox** | Seven ways around the permission flags are closed, and `--allow-shell` is new. |
 | **Limits that hold** | `--deny-private-net`, `--max-depth`, HTTP response limits and locked package commits. |
+| **Package versions** | `owner:repo@^1.2.0`, `mylang outdated` and `mylang update`, each version locked to its commit. |
+
+### Package versions
+
+- **Versions are git tags** spelled `v1.2.3` or `1.2.3`, and a dependency asks for a range as
+  npm writes it: `1.2.3`, `^1.2.3`, `~1.2`, `1.x`, `>=1 <2`, `^1 || ^2`, `latest`. Anything
+  else after `@` is still a branch or a commit. A pre-release is picked only by a range
+  that names one.
+- **`mylang install owner:repo`** installs the newest release and saves `owner:repo@^x.y.z`;
+  a repository without version tags is installed from its default branch, as before.
+- **`mylang outdated`** lists Current, Wanted and Latest for every dependency (`--json`
+  too) and exits with `1` when anything could move.
+- **`mylang update [pkg]`** moves dependencies to the newest version their range allows;
+  `--latest` moves past it and saves the new range.
+- **Safely**: `install` keeps the locked version while the range allows it. `mylang.lock`
+  records the commit of each version, so a tag moved to other code is refused, and the
+  commit is compared again after cloning. A new version is cloned into a temporary folder
+  outside the project, checked, and only then moved into place, so a failed update leaves
+  the old version. Links inside a package are checked out as plain files.
+- **Windows**: `mylang install` failed with `EBUSY` in a project open in VS Code, whose git
+  support runs `git status` in a fresh clone and so holds it. Clones are made outside the
+  project now, a folder still reported busy is tried again for a few seconds, a failed
+  clean-up no longer hides the error that led to it, and a copy a stopped install left in
+  `.module` is cleared on the next one.
+- **`engines.mylang`** in mylang.json names the MyLang versions a project or a package is
+  written for, with every operator node has (`>= > <= < = ^ ~ x ||`). `install` and
+  `update` refuse a package outside it, after cloning and before it replaces anything;
+  `install`, `update` and `outdated` refuse a project outside its own; `outdated` shows
+  what Wanted or Latest needs in an `Engine` column. An unreadable range is an error.
+  `--ignore-engines` installs anyway.
+- Fixed on the way: the hint that the global bin directory is not on `PATH` never
+  appeared, and `mylang install <pkg>` did not wait for `mylang.json` to be written.
 
 ### Package binaries
 
@@ -298,6 +330,10 @@ And a third:
   names are matched case-blind and again on the file actually found. A malformed `%`
   escape answers `400` instead of `500`.
 - **`bigint.random`** used `Math.random`; it takes the system's generator now.
+- **`objects.defineProperty`, `defineProperties`, `create`** accepted a `get` or `set`
+  and names the language forbids, and reflection worked on values the language keeps
+  opaque. Only data descriptors are taken now, and reflection follows the rules of
+  reading and assigning a member.
 
 Also fixed on the way: `ctx.send` sends a `bytes` value as binary instead of text, a
 failed `tcp`/`tls`/`ws` connection keeps the cause's error code, and an HTTP timeout has

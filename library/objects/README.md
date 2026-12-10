@@ -47,6 +47,12 @@ callback runs as part of the call, so a function that waits makes the call wait 
 | `objects.compact(o)`                                              | drop `nil` members                                    |
 | `objects.deepClone(o)` / `shallowClone(o)`                        | copy                                                  |
 
+`defineProperty`, `defineProperties` and `create` take data descriptors only (`value`,
+`writable`, `enumerable`, `configurable`): a `get` or `set` is refused, since the host
+would call it whenever a library reads the member. Reflection follows the language's
+rules: names it forbids (`__proto__`, `constructor`, `prototype`, `__…`) stay forbidden,
+and only objects, arrays and errors are reflected on.
+
 ## Examples
 
 ### Shaping a record
