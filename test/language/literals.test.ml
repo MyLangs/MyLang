@@ -40,11 +40,6 @@ describe("Numbers", func() {
     assert.equal(1_000, 1000);
     assert.equal(1_000_000, 1000000);
   });
-
-  test("special numeric values", func() {
-    assert.typeOf(1 / 0, "infinity");
-    assert.typeOf(0 / 0, "nan");
-  });
 });
 
 describe("BigInt", func() {

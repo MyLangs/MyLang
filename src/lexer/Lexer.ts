@@ -308,6 +308,7 @@ class Lexer {
 
     const firstChar = this.current();
     const secondChar = this.current(1);
+    const start = { line: this.line, column: this.column };
 
     if (firstChar === "0" && secondChar) {
       const lowerSecond = secondChar.toLowerCase();
@@ -430,6 +431,10 @@ class Lexer {
         line: this.line,
         column: this.column,
       });
+    }
+
+    if (!isFloat && !hasExponent && !isBigInt) {
+      this.checkIntLiteral(token, start);
     }
 
     const position = new Position(this.line, this.column);
@@ -898,6 +903,31 @@ class Lexer {
           line: this.line,
           column: this.column,
         });
+    }
+  }
+
+  /** An int literal is exact: `017` is not octal by accident, and nothing past 2^53 is rounded. */
+  checkIntLiteral(
+    token: string,
+    start: { line: number; column: number },
+  ): void {
+    const digits = token.replace(/_/g, "");
+
+    if (/^0[0-9]/.test(digits)) {
+      this.errors.push(
+        new SyntaxError(SyntaxCodeError.NumberLeadingZero, {
+          ...start,
+          value: token,
+          octal: digits.slice(1).replace(/^0+(?=.)/, ""),
+        }),
+      );
+    } else if (!Number.isSafeInteger(Number(digits))) {
+      this.errors.push(
+        new SyntaxError(SyntaxCodeError.NumberTooLarge, {
+          ...start,
+          value: token,
+        }),
+      );
     }
   }
 

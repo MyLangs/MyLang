@@ -2,16 +2,15 @@ import { StmtType } from "../StmtType";
 import { type Position } from "../../lexer/token/Position";
 import { OperatorType } from "../../lexer/token/TokenType";
 import { Environment } from "../../Environment";
-import {
-  OperatorError,
-  OperatorCodeError,
-} from "../../errors/runtime/OperatorError";
 import { type Gen } from "../../runtime/coroutine";
+import { unary } from "../../runtime/operators";
 
 class VisitUnaryExpression extends StmtType {
   public readonly operator: OperatorType;
   public readonly position: Position;
   public readonly right: StmtType;
+  /** Written in parentheses, so `(-2) ** 2` is not mistaken for `-2 ** 2`. */
+  public parenthesized = false;
 
   constructor(operator: OperatorType, right: StmtType, position: Position) {
     super();
@@ -27,26 +26,7 @@ class VisitUnaryExpression extends StmtType {
     try {
       const rightValue = yield this.right.evaluate(score);
 
-      switch (this.operator) {
-        case OperatorType.Add: {
-          return +rightValue;
-        }
-        case OperatorType.Subtract: {
-          return -rightValue;
-        }
-        case OperatorType.Not: {
-          return !rightValue;
-        }
-        case OperatorType.BitNot: {
-          return ~rightValue;
-        }
-        default: {
-          throw new OperatorError(OperatorCodeError.UnknownVisitUnaryOperator, {
-            operatorType: this.operator,
-            files: score.get("import").paths,
-          });
-        }
-      }
+      return unary(this.operator, rightValue);
     } catch (err) {
       throw super.throwErrorFormatters(err, score);
     }

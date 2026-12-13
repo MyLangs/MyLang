@@ -35,12 +35,11 @@ describe("objects: inspection", func() {
     assert.isTrue(objects.propertyIsEnumerable({ a: 1 }, "a"));
   });
 
-  test("is compares like Object.is", func() {
+  test("is compares identity", func() {
     assert.isTrue(objects.is(1, 1));
     assert.isTrue(objects.is("a", "a"));
     assert.isFalse(objects.is(1, 2));
     assert.isTrue(objects.is(nil, nil));
-    assert.isTrue(objects.is(0 / 0, 0 / 0));
     assert.isFalse(objects.is({}, {}));
   });
 

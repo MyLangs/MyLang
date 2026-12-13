@@ -9,8 +9,8 @@ import {
   OperatorError,
   OperatorCodeError,
 } from "../../errors/runtime/OperatorError";
-import { isTypeArgs } from "../../../library/utils/utils";
 import { type Gen } from "../../runtime/coroutine";
+import { step } from "../../runtime/operators";
 
 class EvaluatedOnce extends StmtType {
   private done = false;
@@ -64,27 +64,6 @@ class UpdateExpression extends StmtType {
     this.position = position;
   }
 
-  private step(currentValue: any, score: Environment): number {
-    if (typeof currentValue !== "number") {
-      throw new OperatorError(OperatorCodeError.UpdateOnlyNumber, {
-        type: isTypeArgs(currentValue),
-        files: score.get("import").paths,
-      });
-    }
-
-    switch (this.operator) {
-      case OperatorType.PlusPlus:
-        return currentValue + 1;
-      case OperatorType.MinusMinus:
-        return currentValue - 1;
-      default:
-        throw new OperatorError(OperatorCodeError.UnknownUpdateOperator, {
-          operatorType: this.operator,
-          files: score.get("import").paths,
-        });
-    }
-  }
-
   *evaluate(score: Environment): Gen<any> {
     try {
       if (this.argument instanceof MemberExpression) {
@@ -99,7 +78,7 @@ class UpdateExpression extends StmtType {
         );
 
         const currentValue = yield target.evaluate(score);
-        const nextValue = this.step(currentValue, score);
+        const nextValue = step(this.operator, currentValue);
 
         yield new AssignmentExpression(
           target,
@@ -113,6 +92,7 @@ class UpdateExpression extends StmtType {
 
       if (!(this.argument instanceof IdentifierLiteral)) {
         throw new OperatorError(OperatorCodeError.UpdateOnlyNumber, {
+          operatorType: this.operator,
           type: "expression",
           files: score.get("import").paths,
         });
@@ -126,7 +106,7 @@ class UpdateExpression extends StmtType {
         throw String(err);
       }
 
-      const nextValue = this.step(currentValue, score);
+      const nextValue = step(this.operator, currentValue);
 
       score.update(this.argument.value, nextValue);
 

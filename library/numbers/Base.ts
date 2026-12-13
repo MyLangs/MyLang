@@ -139,6 +139,17 @@ class Trunc extends NumbersMethodBuilder {
   }
 }
 
+/** 32-bit multiplication that wraps around, as hashes need: the low 32 bits of `a * b`. */
+class Imul extends NumbersMethodBuilder {
+  override call() {
+    const [a, b] = this.args;
+    this.validateNumber(a, "a");
+    this.validateNumber(b, "b");
+
+    return Math.imul(Number(a), Number(b));
+  }
+}
+
 class Mod extends NumbersMethodBuilder {
   override call() {
     const [a, b] = this.args;
@@ -252,6 +263,7 @@ export {
   Ceil,
   Round,
   Trunc,
+  Imul,
   Mod,
   DivMod,
   Max,

@@ -326,7 +326,34 @@ function memberKeys(target: any): string[] {
  * Write `target[key] = value` natively. Only the language's own containers (plain
  * objects and arrays) are writable; the prototype can never be reached or replaced.
  */
+/** Reading a member that is not there, with how to read or fill one that may be missing. */
+function missingMember(target: any, key: unknown): BaseError {
+  const what = Array.isArray(target)
+    ? `Index '${String(key)}' does not exist on array`
+    : `Property '${String(key)}' does not exist on object`;
+
+  return new BaseError(
+    `${what}: read it with ?. to get nil, or give it a value first with ??=`,
+    { cause: { propertyKey: key as any } },
+  );
+}
+
+/** A list is indexed by whole numbers: `list[2.5]` is a mistake, not a missing item. */
+function assertIndex(target: any, rawKey: unknown): void {
+  if (
+    Array.isArray(target) &&
+    typeof rawKey === "number" &&
+    !Number.isInteger(rawKey)
+  ) {
+    throw new BaseError(
+      `An index must be a whole number, got ${rawKey}: use types.int(x) or numbers.floor(x)`,
+    );
+  }
+}
+
 function setMember(target: any, rawKey: unknown, value: any): void {
+  assertIndex(target, rawKey);
+
   const key = normalizeKey(rawKey);
 
   if (key === undefined) {
@@ -401,6 +428,8 @@ export {
   hasMember,
   memberKeys,
   setMember,
+  assertIndex,
+  missingMember,
   registerNativeType,
   type NativeType,
   type MemberKey,

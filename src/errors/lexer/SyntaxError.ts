@@ -24,6 +24,9 @@ enum SyntaxCodeError {
   InvalidUnicodeEscape = "INVALID_UNICODE_ESCAPE",
   InvalidHexEscape = "INVALID_HEX_ESCAPE",
   ExportDuplicate = "EXPORT_DUPLICATE",
+  NumberLeadingZero = "NUMBER_LEADING_ZERO",
+  NumberTooLarge = "NUMBER_TOO_LARGE",
+  UnaryBeforeExponent = "UNARY_BEFORE_EXPONENT",
 }
 
 const SyntaxMessageError = {
@@ -71,6 +74,12 @@ const SyntaxMessageError = {
     "Invalid hex escape sequence: expected 2 hexadecimal digits at ${line}:${column}",
   [SyntaxCodeError.ExportDuplicate]:
     "Duplicate export name '${name}' at ${line}:${column}",
+  [SyntaxCodeError.NumberLeadingZero]:
+    "A number cannot start with 0: write ${octal} or, for octal, 0o${octal} (found '${value}' at ${line}:${column})",
+  [SyntaxCodeError.NumberTooLarge]:
+    "The int ${value} is outside the int range (-9007199254740991 to 9007199254740991) and would lose digits: write ${value}n for a bigint at ${line}:${column}",
+  [SyntaxCodeError.UnaryBeforeExponent]:
+    "'${operator}' before '**' is ambiguous: write (${operator}x) ** y or ${operator}(x ** y) at ${line}:${column}",
 } as const;
 
 class SyntaxError extends BaseError {

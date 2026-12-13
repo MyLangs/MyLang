@@ -29,9 +29,10 @@ describe("Arithmetic", func() {
     assert.equal(1.5 + 1.5, 3);
   });
 
-  test("division by zero is infinity", func() {
-    assert.typeOf(1 / 0, "infinity");
-    assert.typeOf(0 / 0, "nan");
+  test("division by zero is an error", func() {
+    assert.throws(func() { var v = 1 / 0; }, "Division by zero");
+    assert.throws(func() { var v = 0 / 0; }, "Division by zero");
+    assert.throws(func() { var v = 5 % 0; }, "Division by zero");
   });
 
   test("unary minus and plus", func() {
@@ -41,9 +42,9 @@ describe("Arithmetic", func() {
     assert.equal(-(-a), 5);
   });
 
-  test("unary plus / minus convert numeric strings", func() {
-    assert.equal(+"123", 123);
-    assert.equal(-"456", -456);
+  test("unary plus / minus do not convert strings", func() {
+    assert.throws(func() { var v = +"123"; }, 'Cannot use "+" on string');
+    assert.throws(func() { var v = -"456"; }, 'Cannot use "-" on string');
   });
 });
 

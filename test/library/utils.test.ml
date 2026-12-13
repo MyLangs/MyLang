@@ -16,11 +16,6 @@ describe("utils: typeOf", func() {
     assert.equal(utils.typeOf(5n), "bigint");
   });
 
-  test("special numbers", func() {
-    assert.equal(utils.typeOf(1 / 0), "infinity");
-    assert.equal(utils.typeOf(0 / 0), "nan");
-  });
-
   test("containers", func() {
     assert.equal(utils.typeOf([]), "array");
     assert.equal(utils.typeOf({}), "object");

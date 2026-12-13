@@ -214,4 +214,49 @@ describe("??=: static members", func() {
   });
 });
 
+describe("?.[key]: a member that may be missing", func() {
+  test("counting with ?.[key] ?? 0", func() {
+    var counts = {};
+
+    for (var c in ["a", "b", "a"]) { counts[c] = (counts?.[c] ?? 0) + 1; }
+
+    assert.equal(counts, { a: 2, b: 1 });
+  });
+
+  test("a missing key or index reads as nil, at any depth", func() {
+    var list = [[1, 2]];
+    var key = "z";
+
+    assert.equal({}?.[key], nil);
+    assert.equal(list?.[0]?.[1], 2);
+    assert.equal(list?.[5]?.[1] ?? "none", "none");
+  });
+
+  test("x in o works before ? :", func() {
+    var o = { a: 1 };
+
+    assert.equal("a" in o ? "yes" : "no", "yes");
+    assert.equal("q" in o ? 1 : 0, 0);
+  });
+});
+
+describe("+= and ++ on a member that is not there", func() {
+  test("both refuse it the same way, and say how to start it", func() {
+    var o = {};
+
+    assert.throws(func() { o.a += 1; }, "Property 'a' does not exist on object: read it with ?. to get nil, or give it a value first with ??=");
+    assert.throws(func() { o.a++; }, "Property 'a' does not exist on object: read it with ?. to get nil");
+    assert.throws(func() { var l = [1]; l[3] += 1; }, "Index '3' does not exist on array");
+  });
+
+  test("??= starts it", func() {
+    var o = {};
+
+    o.a ??= 0;
+    o.a += 1;
+    o.a++;
+    assert.equal(o.a, 2);
+  });
+});
+
 finish("nullish");

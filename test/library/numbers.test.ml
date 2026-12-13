@@ -2,6 +2,11 @@ import "core:test" as { describe, test, assert, finish };
 import "numbers";
 
 describe("numbers: arithmetic", func() {
+  test("imul wraps a multiplication to 32 bits", func() {
+    assert.equal(numbers.imul(3, 4), 12);
+    assert.equal(numbers.imul(-2128831068, 16777619), -468965076);
+  });
+
   test("add", func() {
     assert.equal(numbers.add(2, 3), 5);
     assert.equal(numbers.add(-2, 2), 0);
@@ -236,17 +241,18 @@ describe("numbers: constants", func() {
     assert.closeTo(numbers.LOG10E, 0.4342944819032518);
   });
 
+  test("NaN and infinity are not handed out as constants", func() {
+    assert.isFalse("NaN" in numbers);
+    assert.isFalse("PositiveInfinity" in numbers);
+    assert.isFalse("NegativeInfinity" in numbers);
+  });
+
   test("numeric limits", func() {
     assert.equal(numbers.MaxSafeInteger, 9007199254740991);
-    assert.typeOf(numbers.PositiveInfinity, "infinity");
-    assert.typeOf(numbers.NegativeInfinity, "infinity");
-    assert.less(numbers.NegativeInfinity, 0);
-    assert.greater(numbers.PositiveInfinity, 0);
     assert.greater(numbers.Epsilon, 0);
     assert.less(numbers.Epsilon, 0.000001);
     assert.greater(numbers.MaxValue, 1e300);
     assert.greater(numbers.MinValue, 0);
-    assert.typeOf(numbers.NaN, "nan");
   });
 });
 

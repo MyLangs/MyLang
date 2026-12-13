@@ -19,7 +19,7 @@ sleep or use a channel. This keeps numeric code predictable and fast.
 
 `add`, `subtract`, `multiply`, `divide`, `power`, `sqrt`, `cbrt`, `abs`, `sign`, `floor`,
 `ceil`, `round`, `trunc`, `mod`, `divmod`, `max`, `min`, `sum`, `product`, `factorial`,
-`gcd`, `lcm`, `clip`
+`gcd`, `lcm`, `clip`, `imul` (32-bit multiplication that wraps around, for hashes)
 
 ### Number theory
 
@@ -50,8 +50,7 @@ sleep or use a channel. This keeps numeric code predictable and fast.
 ### Constants
 
 `PI`, `E`, `PHI`, `SQRT2`, `SQRT3`, `LN2`, `LN10`, `LOG2E`, `LOG10E`,
-`PositiveInfinity`, `NegativeInfinity`, `MaxSafeInteger`, `Epsilon`, `MaxValue`,
-`MinValue`, `NaN`
+`MaxSafeInteger`, `Epsilon`, `MaxValue`, `MinValue`
 
 ## Examples
 

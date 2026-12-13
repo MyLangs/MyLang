@@ -6,7 +6,7 @@ import { IdentifierLiteral } from "../types/IdentifierLiteral";
 import { IntLiteral } from "../types/IntLiteral";
 import { BaseError } from "../../errors/BaseError";
 import { isTypeArgs } from "../../../library/utils/utils";
-import { getMember } from "../../runtime/members";
+import { assertIndex, getMember, missingMember } from "../../runtime/members";
 import { assertMemberAccess, hasStatic } from "../../runtime/structMembers";
 import { type Gen } from "../../runtime/coroutine";
 
@@ -56,6 +56,8 @@ class MemberExpression extends StmtType {
 
       if (this.computed) {
         const key = yield this.property.evaluate(score);
+
+        assertIndex(objectValue, key);
 
         if (
           isTypeArgs(key) === "string" ||
@@ -112,17 +114,7 @@ class MemberExpression extends StmtType {
       const value = getMember(objectValue, propertyKey);
 
       if (!this.optional && value === undefined) {
-        if (Array.isArray(objectValue)) {
-          throw new BaseError(
-            `Index '${String(propertyKey)}' does not exist on array`,
-            { cause: { propertyKey } },
-          );
-        } else {
-          throw new BaseError(
-            `Property '${String(propertyKey)}' does not exist on object`,
-            { cause: { propertyKey } },
-          );
-        }
+        throw missingMember(objectValue, propertyKey);
       }
 
       return value === undefined ? null : value;

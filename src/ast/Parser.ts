@@ -2129,6 +2129,17 @@ class Parser {
           left.position,
         );
       } else {
+        if (
+          token.type === TokenType.OperatorExponentiation &&
+          left instanceof VisitUnaryExpression &&
+          !left.parenthesized
+        ) {
+          this.throwError(SyntaxCodeError.UnaryBeforeExponent, {
+            position: left.position,
+            operator: left.operator,
+          });
+        }
+
         this.next();
 
         const precedence = this.getPrecedence(token);
@@ -2200,13 +2211,7 @@ class Parser {
         operator.position,
       );
 
-      if (this.isReflectOperator(this.peek().value)) {
-        return this.parseReflectExpression(reflect);
-      } else if (this.isOperator(this.peek().type)) {
-        return this.parseExpression(reflect);
-      }
-
-      return reflect;
+      return this.continueReflect(reflect);
     }
 
     const previousTight = this.tightMember;
@@ -2224,8 +2229,20 @@ class Parser {
       operator.position,
     );
 
+    return this.continueReflect(reflect);
+  }
+
+  /** What follows `x in o` or `typeof x`: another reflection, an operator or `? :`. */
+  continueReflect(reflect: StmtType): StmtType {
     if (this.isReflectOperator(this.peek().value)) {
       return this.parseReflectExpression(reflect);
+    }
+
+    if (
+      this.isOperator(this.peek().type) ||
+      this.peek().type === TokenType.QuestionMark
+    ) {
+      return this.parseExpression(reflect);
     }
 
     return reflect;
@@ -2347,6 +2364,14 @@ class Parser {
       if (this.peek().type === TokenType.QuestionMark) {
         this.next(); // Move past '?'
         isOptional = true;
+
+        // `o?.[key]`: the optional form of `o[key]`
+        if (
+          this.peek().type === TokenType.Period &&
+          this.peek(1).type === TokenType.BracketOpen
+        ) {
+          this.next(); // Move past '.'
+        }
       }
       const tokenType = this.peek().type;
       const isComputed = tokenType === TokenType.BracketOpen;
@@ -2717,6 +2742,8 @@ class Parser {
 
         this.expect(TokenType.ParenthesisClose);
         this.next(); // Skip ')'
+
+        if (expr instanceof VisitUnaryExpression) expr.parenthesized = true;
 
         return expr;
       }

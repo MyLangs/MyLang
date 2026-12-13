@@ -6,6 +6,7 @@ import { StructExpression } from "../../src/ast/expression/StructExpression";
 import { isSubclassOfByName } from "../../src/utils/isSubclassOfByName";
 import { type FunctionBuilderConstructor } from "../FunctionBuilder";
 import { Environment } from "../../src/Environment";
+import { inspect } from "node:util";
 
 function isBuildModuleFunction(
   value: any,
@@ -118,4 +119,22 @@ function formattersText(args: any[]): any {
   });
 }
 
-export { formattersText };
+/**
+ * A value as text, the way the language writes it: `nil` for nil, a number without
+ * its host spelling, and a list or an object as `print` shows it.
+ */
+function toText(value: any): string {
+  if (typeof value === "string") return value;
+  if (value === null || value === undefined) return "nil";
+  if (typeof value !== "object" && typeof value !== "function") {
+    return String(value);
+  }
+
+  const [shown] = formattersText([value]);
+
+  return typeof shown === "string"
+    ? shown
+    : inspect(shown, { depth: 4, breakLength: Infinity, colors: false });
+}
+
+export { formattersText, toText };

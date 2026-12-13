@@ -15,7 +15,7 @@ var options = { bodyLimit: 16 };
 if (mode == "log") { options.logErrors = true; }
 if (mode == "quiet") { options.logErrors = false; }
 if (mode == "handler") {
-  options.onError = func(event) { seen[length(seen)] = event.kind + ":" + event.status; };
+  options.onError = func(event) { seen[length(seen)] = $"{event.kind}:{event.status}"; };
 }
 
 var server = http.Server(options);

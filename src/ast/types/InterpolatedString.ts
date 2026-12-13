@@ -55,9 +55,8 @@ class InterpolatedString extends StmtType {
         }
       }
 
-      return this.value.replace(
-        /\{(\d+)\}/g,
-        (_, index) => evaluatedValues[parseInt(index, 10)],
+      return this.value.replace(/\{(\d+)\}/g, (_, index) =>
+        toText(evaluatedValues[parseInt(index, 10)]),
       );
     } catch (err) {
       throw super.throwErrorFormatters(err, score);
@@ -68,4 +67,5 @@ class InterpolatedString extends StmtType {
 export { InterpolatedString };
 
 import { Parser } from "../Parser";
+import { toText } from "../../../library/coreio/formatters";
 import { type Gen } from "../../runtime/coroutine";

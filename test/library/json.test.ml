@@ -85,10 +85,6 @@ describe("json.stringify", func() {
     assert.equal(json.stringify('a"b\nc'), '"a\\"b\\nc"');
   });
 
-  test("non-finite numbers become null", func() {
-    assert.equal(json.stringify([0 / 0, 1 / 0]), "[null,null]");
-  });
-
   test("a numeric indent pretty-prints", func() {
     assert.equal(json.stringify({ a: 1 }, nil, 2), '{\n  "a": 1\n}');
     assert.equal(json.stringify([1, 2], nil, 2), "[\n  1,\n  2\n]");

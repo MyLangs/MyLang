@@ -138,7 +138,7 @@ describe("++ and -- refuse what += refuses", func() {
   test("only numbers step", func() {
     var o = { s: "text" };
 
-    assert.throws(func() { o.s++; }, "only work on number");
+    assert.throws(func() { o.s++; }, "only works on an int, a float or a bigint");
   });
 
   test("a missing member is an error, not nil + 1", func() {

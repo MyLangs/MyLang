@@ -1,5 +1,135 @@
 # Changelog
 
+## 2.5.0
+
+A release about safety, a few new things, and above all speed. It starts with numbers:
+the operators stop borrowing the host's conversions, so a value of the wrong type is an
+error that names both sides, and a number that can no longer be told exactly is an error
+rather than a rounded or infinite surprise.
+
+### Highlights
+
+| | |
+| --- | --- |
+| **Strict operators** | No more silent conversions: `"3" * 2`, `nil + 1` and `[1] + 1` are a `TypeError`. |
+| **`TypeError`** | A new error for a value of the wrong type, with a hint on how to convert it. |
+| **Exact numbers** | An int past ±2^53, division by zero and an overflow are errors, not `Infinity` or lost digits. |
+| **`core:types`** | `typeof` as a library, `is`/`check`, and conversions `int`, `float`, `bigint`, `string`, `bool`. |
+| **bigint** | Never mixes with int on its own; `++`/`--` work on it; `10n == 10` is `true`. |
+| **Errors with a line** | An uncaught error shows its type and `file:line:column`, and says what to do. |
+| **`?.[key]`** | Read a member named by a value that may be missing; `key in o ? a : b` parses. |
+
+### Operators
+
+- **Operands must agree.** Arithmetic (`- * / % **`) is between two numbers (int and
+  float together) or two bigints. `+` also joins text with text, and puts a number, a
+  bigint or a boolean into text (`"n=" + 5`); `nil`, a list or an object is refused, so
+  `"[object Object]"` can no longer appear. `< > <= >=` compare numbers (a bigint with an
+  int too) or two strings. Anything else is a `TypeError`:
+  `Cannot use "*" on string and int: turn the text into a number first, with types.int(x) or types.float(x)`.
+- **`==` and `!=`** still compare any two values, lists and objects by their contents; an
+  int and a bigint of the same value are now equal.
+- **Unary operators**: `-x` and `+x` take a number or a bigint, `~x` an int or a bigint;
+  `!x` takes anything. `+"123"` no longer converts text: use `types.int("123")`.
+- **Compound assignment** (`+=`, `<<=`…) follows exactly the rules of its operator, for a
+  variable and for a member alike, and answers the new value (`x += 2` was the scope's
+  table).
+- **`++` and `--`** work on a bigint as well.
+- **Bitwise operators** work on 32-bit ints: an operand outside -2147483648…4294967295,
+  or a shift count outside 0…31, is an error rather than quietly cut to 32 bits. A bigint
+  has no `>>>`.
+- **`-0`** never appears: a result of zero is `0`.
+
+### Numbers that stay exact
+
+- **An int is a whole number up to ±9007199254740991** (2^53 - 1). An int result past
+  that is an error that suggests a bigint; so is an int literal: `9007199254740993` asks
+  for `9007199254740993n`, where it used to become `9007199254740992` without a word.
+- **Division and remainder by zero** are an error for every number, as they already were
+  for a bigint. A float that overflows, or a result that is not a number
+  (`(-8) ** (1 / 3)`), is an error too. NaN and infinity are no longer made by any
+  operator, and the language and its libraries do not hand them out as constants;
+  `typeof` still answers `"nan"` and `"infinity"` for one that comes from the host.
+- **`typeof`** answers `"int"` only for an exact whole number; `1e21` is a `"float"`.
+- **A bigint** never meets an int or a float on its own: `10n + 1` is a `TypeError` that
+  suggests `types.bigint(x)` or `types.int(x)`. A negative bigint exponent and a bigint
+  too large for the host are errors in the language's words, not the host's
+  (`undefined must be positive`).
+- **`numbers/bigint`** refuses an int past the safe range, whose digits are already lost,
+  and a float with a fraction, instead of turning either into a different bigint.
+
+### `core:types`
+
+- `types.of(value)` is `typeof` as a function; `types.is(value, "int", "string")` and
+  `types.check(value, "number")` test a value, with the groups `number`, `integer` and
+  `numeric`; `types.names()` lists every type.
+- `types.int`, `types.float` and `types.bigint` convert on purpose: from text (`"0xFF"`,
+  `"1_000"`, `"ff"` in base 16, a bigint of any length), from another number (a float is
+  cut toward zero) and from a boolean. Text that is not entirely a number is refused.
+  `types.tryInt`, `tryFloat` and `tryBigint` answer `nil` instead of throwing.
+- `types.string(value)` writes a value as the language does (`nil`, `10`, `[ 1, 2 ]`), and
+  `types.bool`, `types.isSafe`, `types.int32`, `types.uint32`, `types.MaxInt`,
+  `types.MinInt`, `types.Epsilon` complete it.
+
+### Errors that say where and what to do
+
+- **An uncaught error names its type and its line** without `--verbose`:
+  `TypeError: Cannot use "*" on string and float…` followed by `at price.ml:2:10`. It used
+  to be the message alone. `--verbose` still prints the whole trace.
+- **The numbers are in the message**: `The result of 6402373705728000 * 19 is outside the
+  int range…`, `Division by zero: 1 / 0`, `The result of 9007199254740991++ …`.
+- **Hints for the usual mistakes**: `"-" * 10` points to `strings.repeat`; a bitwise
+  operand past 32 bits points to `types.int32`; `types.int("3.7")` says to read it with
+  `types.float` first (`types.int("42.0")` is simply `42`).
+- **A list index must be a whole number**: `list[2.5]` and `list[2.5] = x` say so, where
+  the read used to answer "Index '2.5' does not exist" and the write did nothing at all.
+- **A member that is not there** is refused the same way by `o.a += 1` and `o.a++` (the
+  first used to complain about `nil`), and the message says how to read it (`?.`) or start
+  it (`??=`). An error inside an assignment to a member is no longer wrapped in
+  `Invalid assignment: BaseError: …`.
+
+### Wrapping to 32 bits on purpose
+
+- `types.int32(x)` and `types.uint32(x)` keep the low 32 bits of a number or a bigint, and
+  `numbers.imul(a, b)` multiplies in 32 bits. They replace `x | 0` and `x >>> 0`, which the
+  strict bitwise operators no longer do quietly: `h = types.int32(h * 31 + c)`.
+
+### Optional access
+
+- **`o?.[key]`** reads a member named by a value and answers `nil` when it is missing, so
+  counting is `counts[c] = (counts?.[c] ?? 0) + 1`. It was a syntax error.
+- **`key in o ? a : b`** parses; the `in` used to end the expression.
+
+### Text
+
+- **Interpolation writes values as the language does**: `$"{nil}"` is `nil` rather than
+  `null`, a list is `[ 1, 2 ]` rather than `1,2`, an object is shown as `print` shows it.
+
+### Syntax
+
+- **A leading zero** (`017`) is an error that suggests `17` or `0o17`; it used to be read
+  as decimal seventeen while looking like octal.
+- **A sign before `**`** (`-2 ** 2`) is an error: write `(-2) ** 2` or `-(2 ** 2)`. It used
+  to mean `(-2) ** 2`, the opposite of what mathematics means.
+
+### What may surprise you
+
+Programs that leaned on the old conversions now stop with an error naming the line. In
+the test suite and the fixtures this meant:
+
+- `"text" + nil` and `"text" + value` where `value` may be `nil`: use `$"text{value}"`.
+- `+"123"`, `"3" * 2`: use `types.int("123")` or `types.float(...)`.
+- `1 / 0` and `0 / 0` to make infinity or NaN: there is no such value to make any more.
+- `numbers.NaN`, `numbers.PositiveInfinity` and `numbers.NegativeInfinity` are removed.
+- `a < b < c` is an error instead of comparing a boolean with a number.
+- A big int computation such as `2 ** 53` or `123456789 * 987654321`: write it with bigints.
+- Bitwise operators on values past 32 bits: use bigints.
+- `$"{list}"` now reads `[ 1, 2 ]` instead of `1,2`.
+- `h = (h * 31 + c) | 0` and other hashes that relied on `| 0` cutting to 32 bits: use
+  `types.int32(...)` or `numbers.imul`.
+- `o.a += 1` on a member that does not exist yet: start it with `o.a ??= 0`.
+- A message that said `Division by zero in "/"` now says `Division by zero: 1 / 0`.
+
 ## 2.4.0
 
 A package management and language release. A package can now be a command, installed

@@ -1,6 +1,6 @@
 {
   "name": "mylang2",
-  "version": "2.3.0",
+  "version": "2.5.0",
   "main": "./dist/src/index.js",
   "description": "The MyLang programming language",
   "scripts": {

@@ -27,13 +27,12 @@ describe("test: deep equality is strict", func() {
     assert.isFalse(deepEq({ a: 1 }, { b: 1 }));
   });
 
-  test("nil, strings, booleans and NaN", func() {
+  test("nil, strings and booleans", func() {
     assert.isTrue(deepEq(nil, nil));
     assert.isTrue(deepEq("a", "a"));
     assert.isFalse(deepEq("a", "b"));
     assert.isTrue(deepEq(true, true));
     assert.isFalse(deepEq(true, false));
-    assert.isTrue(deepEq(0 / 0, 0 / 0));
   });
 });
 

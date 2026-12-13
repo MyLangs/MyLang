@@ -79,6 +79,7 @@ const BuildInModule = [
   "workers",
   "process",
   "tls",
+  "types",
 ];
 
 const CoreNamespace = "core:";

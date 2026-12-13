@@ -28,7 +28,7 @@ function isTypeArgs(argsType: any) {
     if (!isFinite(argsType)) {
       return "infinity";
     }
-    return Number.isInteger(argsType) ? "int" : "float";
+    return Number.isSafeInteger(argsType) ? "int" : "float";
   }
 
   if (type === "function" && isSubclassOfByName(argsType, "FunctionBuilder")) {

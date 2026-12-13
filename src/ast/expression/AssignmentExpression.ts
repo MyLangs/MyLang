@@ -1,4 +1,6 @@
 import { StmtType } from "../StmtType";
+import { binary, CompoundOperator } from "../../runtime/operators";
+import { BaseError } from "../../errors/BaseError";
 import { TokenType } from "../../lexer/token/TokenType";
 import { type Position } from "../../lexer/token/Position";
 import {
@@ -15,6 +17,7 @@ import { Environment } from "../../Environment";
 import {
   assertWritableKey,
   lookupMember,
+  missingMember,
   setMember,
 } from "../../runtime/members";
 import {
@@ -33,39 +36,17 @@ function applyAssignment(
   switch (assignType) {
     case TokenType.OperatorAssign:
       return right;
-    case TokenType.OperatorAssignPlus:
-      return current + right;
-    case TokenType.OperatorAssignMinus:
-      return current - right;
-    case TokenType.OperatorAssignMultiply:
-      return current * right;
-    case TokenType.OperatorAssignDivide:
-      return current / right;
-    case TokenType.OperatorAssignModule:
-      return current % right;
-    case TokenType.OperatorAssignPow:
-      return current ** right;
     case TokenType.OperatorAndAssign:
       return current && right;
     case TokenType.OperatorNullishAssign:
       return current ?? right;
     case TokenType.OperatorOrAssign:
       return current || right;
-    case TokenType.OperatorBitAndAssign:
-      return current & right;
-    case TokenType.OperatorBitOrAssign:
-      return current | right;
-    case TokenType.OperatorBitXorAssign:
-      return current ^ right;
-    case TokenType.OperatorShiftLeftAssign:
-      return current << right;
-    case TokenType.OperatorShiftRightAssign:
-      return current >> right;
-    case TokenType.OperatorShiftRightZeroFillAssign:
-      return current >>> right;
-    default:
-      return onUnknown();
   }
+
+  const operator = CompoundOperator[assignType];
+
+  return operator ? binary(operator, current, right) : onUnknown();
 }
 
 class AssignmentExpression extends StmtType {
@@ -155,45 +136,26 @@ class AssignmentExpression extends StmtType {
               readonly: false,
             });
 
-          case TokenType.OperatorAssignPlus:
-            return score.update(this.left.value, leftValue + rightValue);
-          case TokenType.OperatorAssignMinus:
-            return score.update(this.left.value, leftValue - rightValue);
-          case TokenType.OperatorAssignMultiply:
-            return score.update(this.left.value, leftValue * rightValue);
-          case TokenType.OperatorAssignDivide:
-            return score.update(this.left.value, leftValue / rightValue);
-          case TokenType.OperatorAssignModule:
-            return score.update(this.left.value, leftValue % rightValue);
-          case TokenType.OperatorAssignPow:
-            return score.update(this.left.value, leftValue ** rightValue);
-          case TokenType.OperatorAndAssign:
-            return score.update(this.left.value, leftValue && rightValue);
-          case TokenType.OperatorNullishAssign:
-            return score.update(this.left.value, leftValue ?? rightValue);
-          case TokenType.OperatorOrAssign:
-            return score.update(this.left.value, leftValue || rightValue);
-          case TokenType.OperatorBitAndAssign:
-            return score.update(this.left.value, leftValue & rightValue);
-          case TokenType.OperatorBitOrAssign:
-            return score.update(this.left.value, leftValue | rightValue);
-          case TokenType.OperatorBitXorAssign:
-            return score.update(this.left.value, leftValue ^ rightValue);
-          case TokenType.OperatorShiftLeftAssign:
-            return score.update(this.left.value, leftValue << rightValue);
-          case TokenType.OperatorShiftRightAssign:
-            return score.update(this.left.value, leftValue >> rightValue);
-          case TokenType.OperatorShiftRightZeroFillAssign:
-            return score.update(this.left.value, leftValue >>> rightValue);
-
-          default:
-            throw new AssignmentError(
-              AssignmentCodeError.AssignmentInvalidOperator,
-              {
-                assignType: this.assignType,
-                files: score.get("import").paths,
+          default: {
+            const next = applyAssignment(
+              this.assignType,
+              leftValue,
+              rightValue,
+              () => {
+                throw new AssignmentError(
+                  AssignmentCodeError.AssignmentInvalidOperator,
+                  {
+                    assignType: this.assignType,
+                    files: score.get("import").paths,
+                  },
+                );
               },
             );
+
+            score.update(this.left.value, next);
+
+            return next;
+          }
         }
       } else if (this.left instanceof MemberExpression) {
         const value = yield this.left.obj.evaluate(score);
@@ -333,6 +295,11 @@ class AssignmentExpression extends StmtType {
 
           const current = lookupMember(value, leftValue);
 
+          // `counts[key] += 1` on a key that is not there yet: the same answer as `counts[key]++`
+          if (current === undefined && CompoundOperator[this.assignType]) {
+            throw missingMember(value, leftValue);
+          }
+
           if (
             (this.assignType === TokenType.OperatorAndAssign && !current) ||
             (this.assignType === TokenType.OperatorOrAssign && current) ||
@@ -364,6 +331,9 @@ class AssignmentExpression extends StmtType {
 
           return next;
         } catch (err) {
+          // the language's own errors already say what went wrong
+          if (err instanceof BaseError) throw err;
+
           throw new AssignmentError(AssignmentCodeError.AssignmentInvalid, {
             err,
             files: score.get("import").paths,

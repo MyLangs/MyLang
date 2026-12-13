@@ -155,6 +155,7 @@ their bare name (`import "fs"`).
 | `bytes`          | Binary data — the type every library shares     | [README](library/bytes/README.md)          |
 | **`binary`**     | Typed reading and writing over `bytes`          | [README](library/binary/README.md)         |
 | **`validation`** | Check that a value has the shape you expect     | [README](library/validation/README.md)     |
+| **`types`**      | What a value is; conversions between types      | [README](library/types/README.md)          |
 | `numbers`        | Arithmetic, statistics, interpolation, calculus | [README](library/numbers/README.md)        |
 | `numbers/bigint` | Integers of unlimited size                      | [README](library/numbers/bigint/README.md) |
 | `uuid`           | v1, v3, v4, v5 identifiers                      | [README](library/uuid/README.md)           |
@@ -483,6 +484,17 @@ var userProfile = {
 // Safe property access prevents errors when properties don't exist
 var profilePicture = userProfile?.avatar?.url; // Returns nil safely
 var currentTheme = userProfile?.settings?.theme; // Returns "dark"
+
+// A key in a variable: ?.[key]. Reading a missing member without ?. is an error.
+var counts = {};
+for (var word in ["a", "b", "a"]) {
+  counts[word] = (counts?.[word] ?? 0) + 1; // { a: 2, b: 1 }
+}
+
+// Or give it a value first: += and ++ refuse a member that is not there
+var totals = {};
+totals.sum ??= 0;
+totals.sum += 5;
 ```
 
 ### **Data Types and Operations**
@@ -554,13 +566,13 @@ coreio.print(
   price ?? 1, // 50 (logical Nullish)
 );
 
-// Unary operators for type conversion and negation
+// Unary operators: negation, and no conversion behind your back
 coreio.print(
-  "Type conversion examples:",
+  "Unary examples:",
   !true,        // false (logical NOT)
   !false,       // true (logical NOT)
-  +"123",       // 123 (string to number conversion)
-  -"456"        // -456 (string to negative number conversion)
+  -5,           // -5 (a number only: -"456" is a TypeError, use types.int("456"))
+  ~5            // -6 (bitwise NOT on a 32-bit int)
 );
 
 // Reflector operator (typeof)
@@ -624,7 +636,40 @@ var a = 2 + 3 * 4;           // 14 (multiplication first)
 var b = 10 - 2 * 3;          // 4 (multiplication first)
 var c = 2 ** 3 + 1;          // 9 (exponentiation first)
 var d = (5 + 3) * 2 - 4 / 2; // 14 (parentheses override precedence)
+var e = (-2) ** 2;           // 4 (a sign before ** needs parentheses: -2 ** 2 is an error)
 ```
+
+### **Numbers and Types**
+
+Operators never convert a value on their own. Arithmetic is between numbers (int and
+float mix freely) or between bigints; `+` also joins text with text, a number, a bigint or
+a boolean; `<`, `>`, `<=` and `>=` compare numbers or two strings. Anything else is a
+`TypeError` that says how to convert, and conversions live in
+[`core:types`](library/types/README.md).
+
+```mylang2
+import "core:types";
+
+coreio.print("total: " + 5);              // total: 5
+coreio.print(types.int("3") * 2);         // 6 ("3" * 2 is a TypeError)
+coreio.print(10n + types.bigint(1));      // 11n (10n + 1 is a TypeError)
+coreio.print($"{nil} and {[1, 2]}");      // nil and [ 1, 2 ]
+```
+
+A number is exact or it is an error:
+
+- an int is a whole number up to ±9007199254740991; a result past it, or a literal such
+  as `9007199254740993`, is an error that suggests a bigint (`9007199254740993n`);
+- division by zero, a float overflow and a result that is not a number are errors, so no
+  operator makes NaN or infinity;
+- bitwise operators work on 32-bit ints, with a shift count from 0 to 31. To wrap a value
+  around on purpose, as a hash does, say so: `h = types.int32(h * 31 + c)`, or
+  `numbers.imul(a, b)` for a 32-bit multiplication; use bigints for wider bit work;
+- a list index is a whole number: `list[length(list) / 2]` is an error when the length is
+  odd, so write `list[types.int(length(list) / 2)]`;
+- `017` is an error: write `17`, or `0o17` for octal;
+- a float is still a float: past 2^53 it keeps about 16 significant digits, so
+  `1e16 + 1` is `1e16`. Use a bigint when every digit matters.
 
 ### **Arrays and Objects**
 

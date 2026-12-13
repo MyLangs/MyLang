@@ -228,7 +228,7 @@ describe("work split across threads agrees with work done in one", func() {
 
     var jobs = [];
 
-    for (var piece in pieces) { jobs[length(jobs)] = spawn pool.run(piece); }
+    for (var piece in pieces) { jobs[length(jobs)] = spawn pool.run(length(piece)); }
 
     var answers = wait.all(jobs);
 

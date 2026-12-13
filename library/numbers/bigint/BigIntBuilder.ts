@@ -23,8 +23,18 @@ abstract class BigIntMethodBuilder extends FunctionBuilder {
       return value;
     }
 
-    if (typeof value === "number" && Number.isInteger(value)) {
+    if (typeof value === "number" && Number.isSafeInteger(value)) {
       return BigInt(value);
+    }
+
+    if (typeof value === "number" && Number.isFinite(value)) {
+      throw this.throwErrorFormatters(
+        new Error(
+          Number.isInteger(value)
+            ? `${argName} is past the int range, so its digits are already lost: write it as a bigint (123n) or a string`
+            : `${argName} must be a whole number, got ${value}`,
+        ),
+      );
     }
 
     if (typeof value === "string") {

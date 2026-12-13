@@ -74,7 +74,7 @@ describe("coreio: printing", func() {
     assert.doesNotThrow(func() {
       coreio.print(1, 1.5, "s", true, nil, [1, [2]], { a: { b: 1 } });
       coreio.print(Sample, Sample(1), Level, Level.Low, named, func() {});
-      coreio.print(5n, 1 / 0, 0 / 0, symbol.iterator);
+      coreio.print(5n, symbol.iterator);
     });
   });
 
