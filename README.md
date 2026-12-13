@@ -352,7 +352,7 @@ their own output, and colour a program asks for explicitly is left to the progra
 
 ### **Interpolated Strings (`$"..."`)**
 
-Interpolated strings let you embed expressions directly inside strings using `${...}`.
+Interpolated strings let you embed expressions directly inside strings using `{...}`.
 Each expression is evaluated at runtime and replaced with its result.
 
 ```mylang2
@@ -370,13 +370,27 @@ var user = {
 coreio.print($"Hello, {name}! Your status: {user.greet(42)}. Sum: {1 + 2}");
 ```
 
-### **Text blocks**
-
 **Output:**
 
 ```
 User ID: 42
 Hello, World! Your status: Guest. Sum: 3
+```
+
+### **Text blocks**
+
+A string between `"""` may span lines. It keeps the text exactly as written, line breaks
+and indentation included; an ordinary `"..."` string must end on the line it starts.
+
+```mylang2
+import "coreio";
+
+var letter = """
+Dear Ann,
+  see you on Monday.
+""";
+
+coreio.print(letter); // a line break, two lines of text, a line break
 ```
 
 ### **Variables and Constants**
@@ -404,6 +418,7 @@ userAge *= 10;  // Now 30
 userAge **= 2;  // Now 900
 userAge %= 8;   // Now 4
 userAge++;      // Now 5
+++userAge;      // Now 6: the prefix form answers the new value, `var n = ++i;`
 
 // `++` and `--` work on a member, an index and a static as well
 var stats = { hits: 0, sizes: [10, 20] };
@@ -451,14 +466,19 @@ var (
   userId = firstName as const
 );
 
+// MyLang declares with `var` only: `const x = 1` and `let x = 1` are syntax errors
+// that point to `var x = 1 as const` and `var x = 1`.
+
 // Lazy operator variable
+import "fs";
+import "types";
 
 // The file is not loaded immediately.
 // It will only be loaded when `photo` is actually used.
 var photo = import("photo.png") as lazy;
 
 // Ask the user what they want to do.
-var input = +coreio.input("Photo or text? 1/2");
+var input = types.int(coreio.input("Photo or text? 1/2"));
 
 if (input == 1) {
   // `photo` is used here, so the lazy import is evaluated.
@@ -490,6 +510,12 @@ var counts = {};
 for (var word in ["a", "b", "a"]) {
   counts[word] = (counts?.[word] ?? 0) + 1; // { a: 2, b: 1 }
 }
+
+// Call a function only when it is there: ?.() answers nil otherwise
+var hooks = { onSave: func(name) { return $"saved {name}"; } };
+hooks.onSave?.("a.txt");  // "saved a.txt"
+hooks.onLoad?.("a.txt");  // nil, nothing is called
+userProfile?.reset?.();   // nil
 
 // Or give it a value first: += and ++ refuse a member that is not there
 var totals = {};
@@ -686,8 +712,9 @@ var mixed = ["text", 42, true, nil, [1, 2, 3]];
 coreio.print(numbers[0]);    // 2
 numbers[1] = 100;
 
-// Array destructuring
+// Array destructuring; `as const` or `as readonly` applies to every name
 var [first, second, ...rest] = numbers;
+var [low, high] = [1, 10] as const;
 
 // Objects with method shorthand
 var calculator = {
@@ -718,7 +745,38 @@ var obj = {
   [key]: "value",
   [1 + 2]: "computed"
 };
+
+// Members after parentheses
+var size = (numbers)[0];
 ```
+
+#### **Spread (`...`)** — experimental
+
+`...value` opens a list into a list or into the arguments of a call, and an object into
+an object. The first spread of a file prints `SpreadExperimental [WARN005]`.
+
+```mylang2
+import "coreio";
+
+var head = [1, 2];
+var all = [0, ...head, 3];             // [0, 1, 2, 3], a new list
+var letters = [..."abc"];              // ["a", "b", "c"]
+
+var defaults = { theme: "light", size: 12 };
+var settings = { ...defaults, size: 14 }; // the later member wins
+
+func add(a, b, c) {
+  return a + b + c;
+}
+
+coreio.print(add(...[1, 2, 3]));       // 6
+```
+
+- In a list and in a call, only a list or a text can be spread; in an object, only an
+  object or a struct instance (its fields, not its methods). Anything else is a
+  `TypeError`: `Cannot spread int into a list`.
+- `nil` is refused too. A value that may be nil is written `...(value ?? [])` or
+  `...(value ?? {})`.
 
 ### **Control Flow**
 
@@ -794,6 +852,18 @@ var object = {
   user: true,
 }
 
+// Several values in one case: any of them matches
+match (value) {
+  case 1, 2, 3: {
+    coreio.print("small");
+  }
+  default: {
+    coreio.print("large");
+  }
+}
+
+// `return` inside a case block returns from the enclosing function
+
 // Match wint object value
 match (object) {
  case (.admin): {
@@ -845,6 +915,24 @@ var person = { name: "Alice", age: 30 };
 for (var key in person) {
   coreio.print(key, person[key]);
 }
+
+// [index, value] for a list or a text, [key, value] for an object
+for (var [i, item] in items) {
+  coreio.print(i, item);       // 0 10, 1 20, 2 30
+}
+for (var [key, value] in person) {
+  coreio.print(key, value);
+}
+
+// { field } takes a field of each item
+for (var { name } in [{ name: "Ann" }, { name: "Bo" }]) {
+  coreio.print(name);
+}
+
+// The loop variable is made anew each turn, so `as const` and `as readonly` hold
+for (var row as readonly in [[1, 2]]) {
+  // row[0] = 5; // Error: the row can only be read
+}
 ```
 
 ### **Functions**
@@ -895,6 +983,19 @@ var result = applyOperation(10, 5, func(x, y) {
 var multiply = func(a, b) {
   return a * b;
 };
+
+// Call any value that is a function: parentheses, or a call that gives a function
+var seven = (func() { return 7; })();
+func adder(a) {
+  return func(b) {
+    return a + b;
+  };
+}
+coreio.print(adder(1)(2));         // 3
+var counter = { n: 1, get: func() { return this.n; } };
+coreio.print((counter.get)());     // 1: a method in parentheses keeps its object
+// `(5)()` is a TypeError: Expected a function to call, got int.
+// A `(` that starts a new line begins a new statement; it never calls the line above.
 
 // Return with full expressions (v2.1.0+)
 func calculate(x, y) {
@@ -952,6 +1053,7 @@ var point = Point();
 point.x = 3;
 point.y = 4;
 coreio.print(point.distance()); // 5
+coreio.print(point);            // { x: 3, y: 4 }: print shows the data, not the methods
 
 // Struct with complex initialization
 struct BankAccount {
@@ -1293,6 +1395,7 @@ func fetchData(url) {
 var promise = fetchData("https://api.example.com");
 var data = wait promise; // wait returns the settled task: { done, result, error, status, elapsed }
 coreio.print(data.result);
+coreio.print((wait fetchData("https://example.com")).result); // in one line
 
 // Multiple concurrent operations
 func parallelFetch() {

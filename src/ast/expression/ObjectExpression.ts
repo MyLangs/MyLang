@@ -7,6 +7,7 @@ import { StringLiteral } from "../types/StringLiteral";
 import { FunctionExpression } from "../expression/FunctionExpression";
 import { StructExpression } from "../expression/StructExpression";
 import { type Gen } from "../../runtime/coroutine";
+import { SpreadElement, spreadMembers } from "./SpreadElement";
 
 class ObjectExpression extends StmtType {
   public readonly position: Position;
@@ -37,6 +38,16 @@ class ObjectExpression extends StmtType {
 
       for (const property of this.properties) {
         const { key, value, computed } = property;
+
+        if (key instanceof SpreadElement) {
+          const source = yield key.evaluate(score);
+
+          for (const [name, member] of spreadMembers(source, score)) {
+            defineMember(result, name, member);
+          }
+
+          continue;
+        }
 
         if (key instanceof IdentifierLiteral && !computed && value) {
           if (

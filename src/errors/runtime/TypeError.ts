@@ -6,6 +6,7 @@ enum TypeCodeError {
   OperandType = "OPERAND_TYPE",
   Expected = "EXPECTED_TYPE",
   Conversion = "CONVERSION",
+  Spread = "SPREAD",
 }
 
 const TypeMessageError = {
@@ -14,6 +15,7 @@ const TypeMessageError = {
   [TypeCodeError.OperandType]: 'Cannot use "${operator}" on ${type}${hint}',
   [TypeCodeError.Expected]: "Expected ${expected}, got ${type}",
   [TypeCodeError.Conversion]: "Cannot turn ${value} into ${target}${hint}",
+  [TypeCodeError.Spread]: "Cannot spread ${type} into ${target}${hint}",
 };
 
 /** A value of the wrong type was given to an operator; the language never converts it silently. */

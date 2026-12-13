@@ -1,6 +1,6 @@
 import { StmtType } from "../StmtType";
 import { type Position } from "../../lexer/token/Position";
-import { type Environment } from "../../Environment";
+import { type Environment, type IOptionsVar } from "../../Environment";
 import { type Gen } from "../../runtime/coroutine";
 import { isTypeArgs } from "../../../library/utils/utils";
 import { hasMember, lookupMember } from "../../runtime/members";
@@ -30,14 +30,17 @@ interface DestructuringTarget {
 class DestructuringDeclaration extends StmtType {
   public readonly kind: "array" | "object";
   public readonly targets: DestructuringTarget[];
-  public readonly value: StmtType;
+  public readonly value: StmtType | null;
   public readonly position: Position;
+  /** `as const` / `as readonly`, for every target */
+  public readonly options: IOptionsVar | null;
 
   constructor(
     kind: "array" | "object",
     targets: DestructuringTarget[],
-    value: StmtType,
+    value: StmtType | null,
     position: Position,
+    options: IOptionsVar | null = null,
   ) {
     super();
 
@@ -45,11 +48,15 @@ class DestructuringDeclaration extends StmtType {
     this.targets = targets;
     this.value = value;
     this.position = position;
+    this.options = options;
   }
 
   *evaluate(score: Environment): Gen<any> {
-    const source = yield this.value.evaluate(score);
+    yield* this.bind(score, yield this.value!.evaluate(score));
+  }
 
+  /** Creates the targets in `score` from `source`; `for (var [i, v] in …)` binds each item this way. */
+  *bind(score: Environment, source: any): Gen<void> {
     let read: (target: DestructuringTarget, index: number) => any;
 
     if (this.kind === "array") {
@@ -90,7 +97,11 @@ class DestructuringDeclaration extends StmtType {
         value = yield target.defaultValue.evaluate(score);
       }
 
-      score.create(target.name, value === undefined ? null : value);
+      score.create(
+        target.name,
+        value === undefined ? null : value,
+        this.options ?? undefined,
+      );
     }
   }
 }

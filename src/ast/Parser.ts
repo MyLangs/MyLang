@@ -56,6 +56,7 @@ import { BlockStatement } from "./statement/BlockStatement";
 import { ReturnStatement } from "./statement/ReturnStatement";
 import { ForStatement } from "./statement/ForStatement";
 import { ForInStatement } from "./statement/ForInStatement";
+import { SpreadElement } from "./expression/SpreadElement";
 import { BreakStatement } from "./statement/BreakStatement";
 import { ContinueStatement } from "./statement/ContinueStatement";
 import { IfStatement } from "./statement/IfStatement";
@@ -67,10 +68,52 @@ import { emitWarning } from "../errors/utils/WarningError";
 
 import { type IOptionsVar } from "../Environment";
 
+/** How a kind of token is written, for a message: `')'`, `','`, `a name`. */
+function spellTokenType(type: TokenType): string {
+  const symbol = (TokenList as Record<string, string>)[type];
+
+  if (symbol) return `'${symbol}'`;
+
+  if (type.startsWith("Operator")) {
+    const operator = (OperatorType as Record<string, string>)[
+      type.slice("Operator".length)
+    ];
+
+    if (operator) return `'${operator}'`;
+  }
+
+  return (
+    (
+      {
+        [TokenType.EndOf]: "the end of the file",
+        [TokenType.Identifier]: "a name",
+        [TokenType.Keyword]: "a keyword",
+        [TokenType.Reflect]: "'in' or 'typeof'",
+        [TokenType.String]: "a string",
+        [TokenType.InterpolatedString]: "a string",
+        [TokenType.Int]: "a number",
+        [TokenType.Float]: "a number",
+        [TokenType.Bool]: "true or false",
+        [TokenType.Nil]: "nil",
+        [TokenType.QuestionMark]: "'?'",
+        [TokenType.OperatorLogicalAnd]: "'&'",
+        [TokenType.OperatorLogicalOr]: "'|'",
+      } as Record<string, string>
+    )[type] ?? type
+  );
+}
+
+/** A token as the program wrote it. */
+function spellToken(token: Token): string {
+  return token.type === TokenType.EndOf || token.value === undefined
+    ? spellTokenType(token.type)
+    : `'${token.value}'`;
+}
+
 class Parser {
   private offset: number = 0;
   private ast: StmtType[] = [];
-  private isSpawnExperimental: boolean = false;
+  private isSpreadExperimental: boolean = false;
   /**
    * While set, `parseMemberExpressions` returns the member chain on its own instead of
    * continuing into the expression around it.
@@ -113,6 +156,16 @@ class Parser {
       case TokenType.Nil:
       case TokenType.Identifier:
       case TokenType.InterpolatedString: {
+        if (
+          token.value === "let" &&
+          this.peek(1).type === TokenType.Identifier
+        ) {
+          this.throwError(SyntaxCodeError.DeclareWithVar, {
+            position: token.position,
+            suggestion: `'var ${this.peek(1).value} = …'`,
+          });
+        }
+
         return this.parseExpression();
       }
       case TokenType.Keyword: {
@@ -120,6 +173,17 @@ class Parser {
       }
       case TokenType.BracketOpen: {
         return this.parseArrayExpression(token);
+      }
+      case TokenType.OperatorPlusPlus:
+      case TokenType.OperatorMinusMinus: {
+        const update = this.parsePrefixUpdate(token);
+
+        if (this.peek().type === TokenType.Semicolon) {
+          this.next(); // Move past ';'
+          return update;
+        }
+
+        return this.parseExpression(update);
       }
       case TokenType.OperatorAdd:
       case TokenType.OperatorSubtract:
@@ -197,7 +261,7 @@ class Parser {
     const elements = [];
 
     while (this.peek().type !== TokenType.BracketClose) {
-      elements.push(this.parseExpression());
+      elements.push(this.parseElement());
 
       if (this.peek().type === TokenType.Comma) {
         this.next(); // Skip ','
@@ -247,7 +311,9 @@ class Parser {
     }[] = [];
 
     while (this.peek().type !== TokenType.BraceClose) {
-      if (
+      if (this.peek().type === TokenType.OperatorRest) {
+        obj.push({ key: this.parseElement(), value: null });
+      } else if (
         this.peek().type === TokenType.Identifier &&
         this.peek(1).type === TokenType.ParenthesisOpen
       ) {
@@ -387,13 +453,6 @@ class Parser {
         this.next();
         return this.parseEnumDeclaration(this.peek());
       case KeywordType.Spawn:
-        if (!this.isSpawnExperimental) {
-          emitWarning('"spawn" or "wait" is experimental.', {
-            name: "WaitExperimental",
-            code: "WARN003",
-          });
-          this.isSpawnExperimental = true;
-        }
         this.next();
         return this.parseSpawnExpression(this.peek(-1));
       case KeywordType.Wait:
@@ -414,6 +473,11 @@ class Parser {
       case KeywordType.Struct:
         this.next();
         return this.parseStructDeclaration(this.peek(-1));
+      case KeywordType.Const:
+        this.throwError(SyntaxCodeError.DeclareWithVar, {
+          position: token.position,
+          suggestion: `'var ${this.peek(1).value} = … as const'`,
+        });
       default: {
         this.throwError(SyntaxCodeError.InvalidUnexpectedToken, token.position);
       }
@@ -424,6 +488,55 @@ class Parser {
    * `var [a, b, ...rest] = expr;` and `var { x, y: alias, z = 1 } = expr;`
    */
   parseDestructuringDeclaration(identifier: Token): DestructuringDeclaration {
+    const { isArray, targets } = this.parseDestructuringTargets();
+
+    this.expect(TokenType.OperatorAssign);
+    this.next(); // Move past '='
+
+    const value = this.parseExpression();
+    const options = this.parseAsOption();
+
+    this.expectSemicolonOrEnd();
+
+    return new DestructuringDeclaration(
+      isArray ? "array" : "object",
+      targets,
+      value,
+      identifier.position,
+      options,
+    );
+  }
+
+  /** `as const`, `as readonly` or `as lazy` after a value; nil without `as`. */
+  parseAsOption(): IOptionsVar | null {
+    if (this.peek().value !== KeywordType.As) return null;
+
+    this.next(); // Move past 'as'
+
+    const option = this.peek().value;
+
+    if (
+      option !== KeywordType.Const &&
+      option !== KeywordType.Readonly &&
+      option !== KeywordType.Lazy
+    ) {
+      this.throwError(SyntaxCodeError.Unexpected, this.peek());
+    }
+
+    this.next(); // Move past the option
+
+    return {
+      constant: true,
+      ...(option === KeywordType.Readonly && { readonly: true }),
+      ...(option === KeywordType.Lazy && { lazy: true }),
+    };
+  }
+
+  /** `[a, b = 1, ...rest]` or `{ key, key: alias, key = 1 }` */
+  parseDestructuringTargets(): {
+    isArray: boolean;
+    targets: DestructuringTarget[];
+  } {
     const isArray = this.peek().type === TokenType.BracketOpen;
     const closing = isArray ? TokenType.BracketClose : TokenType.BraceClose;
     const targets: DestructuringTarget[] = [];
@@ -475,19 +588,68 @@ class Parser {
 
     this.next(); // Move past ']' or '}'
 
-    this.expect(TokenType.OperatorAssign);
-    this.next(); // Move past '='
+    return { isArray, targets };
+  }
 
-    const value = this.parseExpression();
+  /**
+   * The variable of `for (var x in …)`, `for (var [i, v] in …)` and
+   * `for (var x as const in …)`; nil, with nothing read, for any other `for`.
+   */
+  parseForInBinding(): VariableDeclaration | DestructuringDeclaration | null {
+    if (this.peek().value !== KeywordType.Var) return null;
 
-    this.expectSemicolonOrEnd();
+    const start = this.offset;
+    const position = this.peek().position;
 
-    return new DestructuringDeclaration(
-      isArray ? "array" : "object",
-      targets,
-      value,
-      identifier.position,
-    );
+    this.next(); // Move past 'var'
+
+    let binding: VariableDeclaration | DestructuringDeclaration;
+
+    if (
+      this.peek().type === TokenType.BracketOpen ||
+      this.peek().type === TokenType.BraceOpen
+    ) {
+      const { isArray, targets } = this.parseDestructuringTargets();
+      const options = this.parseForInOption();
+
+      binding = new DestructuringDeclaration(
+        isArray ? "array" : "object",
+        targets,
+        null,
+        position,
+        options,
+      );
+    } else if (this.peek().type === TokenType.Identifier) {
+      const name = this.peek();
+
+      this.next(); // Move past the name
+
+      binding = new VariableDeclaration(
+        name.value,
+        new NilLiteral(name.position),
+        this.parseForInOption(),
+        name.position,
+      );
+    } else {
+      this.offset = start;
+      return null;
+    }
+
+    if (this.peek().value !== ReflectType.In) {
+      this.offset = start;
+      return null;
+    }
+
+    return binding;
+  }
+
+  /** `as const` or `as readonly` on a loop variable: each turn makes it anew. */
+  parseForInOption(): IOptionsVar | null {
+    if (this.peek(1).value === KeywordType.Lazy) {
+      this.throwError(SyntaxCodeError.Unexpected, this.peek(1));
+    }
+
+    return this.parseAsOption();
   }
 
   parseVariableDeclaration(
@@ -519,45 +681,13 @@ class Parser {
         if (this.peek().type === TokenType.OperatorAssign) {
           this.next(); // Move past '='
           const value = this.parseExpression();
+          const options = this.parseAsOption();
 
-          if (this.peek().value === KeywordType.As) {
-            this.next(); // Move past 'as'
-            if (this.peek().value === KeywordType.Const) {
-              this.next(); // Move past 'const'
-              variableList.push({
-                name: name.value,
-                value,
-                options: {
-                  constant: true,
-                },
-              });
-            } else if (this.peek().value === KeywordType.Readonly) {
-              this.next(); // Move past 'readonly'
-              variableList.push({
-                name: name.value,
-                value,
-                options: {
-                  constant: true,
-                  readonly: true,
-                },
-              });
-            } else if (this.peek().value === KeywordType.Lazy) {
-              this.next(); // Move past 'lazy'
-              variableList.push({
-                name: name.value,
-                value,
-                options: {
-                  constant: true,
-                  lazy: true,
-                },
-              });
-            }
-          } else {
-            variableList.push({
-              name: name.value,
-              value,
-            });
-          }
+          variableList.push({
+            name: name.value,
+            value,
+            ...(options && { options }),
+          });
         } else {
           variableList.push({
             name: name.value,
@@ -584,21 +714,7 @@ class Parser {
         );
       }
 
-      let allOptionsVar: IOptionsVar | null = null;
-
-      if (this.peek().value === KeywordType.As) {
-        this.next(); // Move past 'as'
-        if (this.peek().value === KeywordType.Const) {
-          this.next(); // Move past 'const'
-          allOptionsVar = { constant: true };
-        } else if (this.peek().value === KeywordType.Readonly) {
-          this.next(); // Move past 'readonly'
-          allOptionsVar = { constant: true, readonly: true };
-        } else if (this.peek().value === KeywordType.Lazy) {
-          this.next(); // Move past 'lazy'
-          allOptionsVar = { constant: true, lazy: true };
-        }
-      }
+      const allOptionsVar = this.parseAsOption();
 
       if (allOptionsVar) {
         variableList.forEach(({ name, options }) => {
@@ -640,52 +756,14 @@ class Parser {
     this.next(); // Move past '='
 
     const expression = this.parseExpression();
-
-    if (this.peek().value === KeywordType.As) {
-      this.next(); // Move past 'as
-
-      if (this.peek().value === KeywordType.Const) {
-        this.next(); // Move past 'const'
-
-        this.expectSemicolonOrEnd();
-
-        return new VariableDeclaration(
-          identifier.value,
-          expression,
-          { constant: true },
-          identifier.position,
-        );
-      } else if (this.peek().value === KeywordType.Readonly) {
-        this.next(); // Move past 'readonly'
-
-        this.expectSemicolonOrEnd();
-
-        return new VariableDeclaration(
-          identifier.value,
-          expression,
-          { constant: true, readonly: true },
-          identifier.position,
-        );
-      } else if (this.peek().value === KeywordType.Lazy) {
-        this.next(); // Move past 'lazy'
-
-        this.expectSemicolonOrEnd();
-
-        return new VariableDeclaration(
-          identifier.value,
-          expression,
-          { constant: true, lazy: true },
-          identifier.position,
-        );
-      }
-    }
+    const options = this.parseAsOption();
 
     this.expectSemicolonOrEnd();
 
     return new VariableDeclaration(
       identifier.value,
       expression,
-      null,
+      options,
       identifier.position,
     );
   }
@@ -996,7 +1074,7 @@ class Parser {
       }
     }
 
-    const init = this.parseStatement();
+    const init = this.parseForInBinding() ?? this.parseStatement();
 
     if (this.peek().type === TokenType.Semicolon) {
       if (this.peek(1).type === TokenType.ParenthesisClose) {
@@ -1376,6 +1454,14 @@ class Parser {
           condition = this.parseExpression();
         }
 
+        // `case 1, 2:`: any of them
+        const conditions = [condition];
+
+        while (this.peek().type === TokenType.Comma) {
+          this.next(); // Move past ','
+          conditions.push(this.parseExpression());
+        }
+
         if (hasParenthesis) {
           this.expect(TokenType.ParenthesisClose);
           this.next(); // Move past ')'
@@ -1383,8 +1469,6 @@ class Parser {
 
         this.expect(TokenType.Colon);
         this.next(); // Move past ':'
-
-        const listCase = [];
 
         if (this.peek().value === KeywordType.Case) {
           while (this.peek().value === KeywordType.Case) {
@@ -1407,45 +1491,52 @@ class Parser {
             this.expect(TokenType.Colon);
             this.next(); // Move past ':'
 
-            listCase.push(condition);
+            conditions.push(condition);
           }
         }
 
         if (this.peek().type === TokenType.BraceOpen) {
           this.next(); // Move past '{'
           const blockStatement = this.parseBlockStatement(this.peek(-1));
-          cases.push({
-            condition,
-            block: blockStatement,
-          });
+          cases.push(
+            ...conditions.map((condition) => ({
+              condition,
+              block: blockStatement,
+            })),
+          );
           this.next(); // Move past '}'
         } else if (this.peek().value === KeywordType.Return) {
           this.next(); // Move past 'return'
           const returnStatement = this.parseReturnStatement(this.peek(-1));
-          cases.push({
-            condition,
-            block: returnStatement,
-          });
+          cases.push(
+            ...conditions.map((condition) => ({
+              condition,
+              block: returnStatement,
+            })),
+          );
         } else if (this.peek().value === KeywordType.Break) {
           this.next(); // Move past 'break'
           const breakStatement = this.parseBreakStatement(this.peek(-1));
-          cases.push({
-            condition,
-            block: breakStatement,
-          });
+          cases.push(
+            ...conditions.map((condition) => ({
+              condition,
+              block: breakStatement,
+            })),
+          );
         } else if (this.peek().value === KeywordType.Continue) {
           this.next(); // Move past 'continue'
           const continueStatement = this.parseContinueStatement(this.peek(-1));
-          cases.push({
-            condition,
-            block: continueStatement,
-          });
+          cases.push(
+            ...conditions.map((condition) => ({
+              condition,
+              block: continueStatement,
+            })),
+          );
         } else {
           const caseExpr = this.parseExpression();
-          cases.push({
-            condition,
-            block: caseExpr,
-          });
+          cases.push(
+            ...conditions.map((condition) => ({ condition, block: caseExpr })),
+          );
         }
       } else if (this.peek().value === KeywordType.Default) {
         this.next(); // Move past 'default'
@@ -1519,10 +1610,8 @@ class Parser {
     this.expect(TokenType.ParenthesisClose);
     this.next(); // Move past ')'
 
-    const functionCall = new FunctionCall(
-      identifier.value,
-      args,
-      identifier.position,
+    const functionCall = this.parseCallsOn(
+      new FunctionCall(identifier.value, args, identifier.position),
     );
 
     if (
@@ -2181,6 +2270,90 @@ class Parser {
     );
   }
 
+  /**
+   * `(f)()`, `(func() {})()`, `make()()`: call the value a call or parentheses gave.
+   * The `(` must be on the same line, so a new line that starts with `(` stays a new
+   * statement.
+   */
+  parseCallsOn(callee: StmtType): StmtType {
+    let call = callee;
+
+    while (
+      this.peek().type === TokenType.ParenthesisOpen &&
+      this.peek().position.line === this.peek(-1).position.line
+    ) {
+      const open = this.peek();
+
+      this.next(); // Move past '('
+      const args = this.parseArguments();
+      this.expect(TokenType.ParenthesisClose);
+      this.next(); // Move past ')'
+
+      call = this.callOf(call, args, open.position);
+    }
+
+    return call;
+  }
+
+  /**
+   * A call of `callee`: a member is called as a method of its object, so `(o.f)()`
+   * keeps `this`; any other value, a name included, is called as it is.
+   */
+  callOf(
+    callee: StmtType,
+    args: StmtType[],
+    position: Position,
+  ): CallExpression {
+    if (callee instanceof MemberExpression) {
+      return new CallExpression(
+        callee.property instanceof StringLiteral
+          ? callee.property.value
+          : "function",
+        callee.computed
+          ? callee.property
+          : (callee.property as StringLiteral).value,
+        callee.obj,
+        args,
+        position,
+      );
+    }
+
+    return new CallExpression(
+      callee instanceof IdentifierLiteral ? callee.value : "(…)",
+      null,
+      callee,
+      args,
+      position,
+    );
+  }
+
+  /** What may follow a value: members, then an operator. */
+  parseExpressionTail(value: StmtType): StmtType {
+    if (
+      this.peek().type === TokenType.Period ||
+      this.peek().type === TokenType.BracketOpen ||
+      (this.peek().type === TokenType.QuestionMark &&
+        (this.peek(1).type === TokenType.Period ||
+          this.peek(1).type === TokenType.BracketOpen))
+    ) {
+      return this.parseMemberExpressions(value);
+    }
+
+    return value;
+  }
+
+  /** `++x` and `--o.n`: the step comes first, and the new value is the answer. */
+  parsePrefixUpdate(operator: Token): UpdateExpression {
+    this.next(); // Move past '++' or '--'
+
+    return new UpdateExpression(
+      this.parsePrimary(),
+      operator.value as OperatorType,
+      operator.position,
+      true,
+    );
+  }
+
   parseUnaryExpression(operator: Token): VisitUnaryExpression {
     this.next(); // Move past '!', '+', '~' and '-'
 
@@ -2252,13 +2425,37 @@ class Parser {
     const args: StmtType[] = [];
 
     while (this.peek().type !== TokenType.ParenthesisClose) {
-      args.push(this.parseExpression());
+      args.push(this.parseElement());
+
       if (this.peek().type === TokenType.Comma) {
         this.next(); // Skip comma
+      } else {
+        this.expect(TokenType.ParenthesisClose);
       }
     }
 
     return args;
+  }
+
+  /** An item of a list, an object or the arguments: an expression or `...expression`. */
+  parseElement(): StmtType {
+    if (this.peek().type !== TokenType.OperatorRest) {
+      return this.parseExpression();
+    }
+
+    const spread = this.peek();
+
+    if (!this.isSpreadExperimental) {
+      emitWarning('"..." spread is experimental.', {
+        name: "SpreadExperimental",
+        code: "WARN005",
+      });
+      this.isSpreadExperimental = true;
+    }
+
+    this.next(); // Move past '...'
+
+    return new SpreadElement(this.parseExpression(), spread.position);
   }
 
   parseArgumentsAndDefault(): [string, StmtType, true?][] {
@@ -2314,12 +2511,14 @@ class Parser {
     this.expect(TokenType.ParenthesisClose);
     this.next(); // Move past ')'
 
-    const callExpression = new CallExpression(
-      identifier.value,
-      method.value,
-      new IdentifierLiteral(identifier.value, identifier.position),
-      args,
-      identifier.position,
+    const callExpression = this.parseCallsOn(
+      new CallExpression(
+        identifier.value,
+        method.value,
+        new IdentifierLiteral(identifier.value, identifier.position),
+        args,
+        identifier.position,
+      ),
     );
 
     if (
@@ -2372,6 +2571,33 @@ class Parser {
         ) {
           this.next(); // Move past '.'
         }
+
+        // `f?.()` and `o.f?.()`: call it only when it is there
+        if (
+          this.peek().type === TokenType.Period &&
+          this.peek(1).type === TokenType.ParenthesisOpen
+        ) {
+          this.next(); // Move past '.'
+          this.next(); // Move past '('
+          const args = this.parseArguments();
+          this.expect(TokenType.ParenthesisClose);
+          this.next(); // Move past ')'
+
+          const call = this.callOf(object, args, object.position);
+
+          call.optionalCall = true;
+          call.optionalObject = Boolean(
+            object instanceof MemberExpression && object.optional,
+          );
+          object = call;
+
+          if (this.peek().type === TokenType.Semicolon) {
+            this.next(); // Move past ';'
+            return call;
+          }
+
+          continue;
+        }
       }
       const tokenType = this.peek().type;
       const isComputed = tokenType === TokenType.BracketOpen;
@@ -2402,12 +2628,15 @@ class Parser {
             args,
             methodName.position,
           );
+          callExpression.optionalObject = isOptional;
+
+          const called = this.parseCallsOn(callExpression);
 
           if (isMemberExpression(this.peek().type)) {
-            return this.parseMemberExpressions(callExpression);
+            return this.parseMemberExpressions(called);
           }
 
-          return callExpression;
+          return called;
         }
       } else if (tokenType === TokenType.Period) {
         if (this.peek(1).type === TokenType.ParenthesisOpen) {
@@ -2431,12 +2660,15 @@ class Parser {
             args,
             methodName.position,
           );
+          callExpression.optionalObject = isOptional;
+
+          const called = this.parseCallsOn(callExpression);
 
           if (isMemberExpression(this.peek().type)) {
-            return this.parseMemberExpressions(callExpression);
+            return this.parseMemberExpressions(called);
           }
 
-          return callExpression;
+          return called;
         }
 
         property = new StringLiteral(this.peek().value, this.peek().position);
@@ -2690,13 +2922,6 @@ class Parser {
           this.next();
           return this.parseWaitExpression(this.peek(-1));
         } else if (token.value === KeywordType.Spawn) {
-          if (!this.isSpawnExperimental) {
-            emitWarning('"spawn" or "wait" is experimental.', {
-              name: "WaitExperimental",
-              code: "WARN003",
-            });
-            this.isSpawnExperimental = true;
-          }
           this.next();
           return this.parseSpawnExpression(this.peek(-1));
         } else if (token.value === KeywordType.Struct) {
@@ -2723,6 +2948,10 @@ class Parser {
       case TokenType.OperatorBitNot: {
         return this.parseUnaryExpression(token);
       }
+      case TokenType.OperatorPlusPlus:
+      case TokenType.OperatorMinusMinus: {
+        return this.parsePrefixUpdate(token);
+      }
       case TokenType.Reflect: {
         return this.parseReflectExpression(token);
       }
@@ -2733,7 +2962,9 @@ class Parser {
           const args = this.parseArguments();
           this.expect(TokenType.ParenthesisClose);
           this.next(); // Skip ')'
-          return new FunctionCall(identifier.value, args, identifier.position);
+          return this.parseCallsOn(
+            new FunctionCall(identifier.value, args, identifier.position),
+          );
         }
 
         this.next(); // Skip '('
@@ -2745,7 +2976,8 @@ class Parser {
 
         if (expr instanceof VisitUnaryExpression) expr.parenthesized = true;
 
-        return expr;
+        // `(f)()`, `(wait task).result`, `(list)[0]`
+        return this.parseExpressionTail(this.parseCallsOn(expr));
       }
       default: {
         this.throwError(SyntaxCodeError.Unexpected, token);
@@ -2901,8 +3133,8 @@ class Parser {
     if (token.type !== tokenType) {
       this.throwError(SyntaxCodeError.ExpectedToken, {
         ...token,
-        expectedTokenType: tokenType,
-        foundTokenType: token.type,
+        expectedTokenType: spellTokenType(tokenType),
+        foundTokenType: spellToken(token),
       });
     }
 

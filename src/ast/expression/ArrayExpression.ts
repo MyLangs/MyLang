@@ -2,6 +2,7 @@ import { StmtType } from "../StmtType";
 import { type Position } from "../../lexer/token/Position";
 import { type Environment } from "../../Environment";
 import { type Gen } from "../../runtime/coroutine";
+import { SpreadElement, spreadItems } from "./SpreadElement";
 
 class ArrayExpression extends StmtType {
   public readonly elements: StmtType[];
@@ -21,7 +22,15 @@ class ArrayExpression extends StmtType {
 
     for (const element of this.elements) {
       try {
-        result.push(yield element.evaluate(score));
+        const value = yield element.evaluate(score);
+
+        if (element instanceof SpreadElement) {
+          for (const item of spreadItems(value, "a list", score)) {
+            result.push(item);
+          }
+        } else {
+          result.push(value);
+        }
       } catch (err) {
         throw super.throwErrorFormatters(err, score, { index });
       }

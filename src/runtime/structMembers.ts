@@ -80,6 +80,16 @@ function isStructInstance(value: any): boolean {
   );
 }
 
+/** Is `key` a method the struct of `instance` declares? Its data is everything else. */
+function isStructMethod(instance: any, key: string): boolean {
+  return (
+    isStructInstance(instance) &&
+    (instance[Environment.SymbolStructType]?.methods ?? []).some(
+      (method: { name: string }) => method.name === key,
+    )
+  );
+}
+
 /** The private member names of an instance (empty when it has none). */
 function privateNames(instance: any): ReadonlySet<string> {
   const names = instance?.[Environment.SymbolStructPrivate];
@@ -152,6 +162,7 @@ function hasStatic(structType: any, key: unknown): boolean {
 }
 
 export {
+  isStructMethod,
   isStructInstance,
   canAccessMember,
   assertMemberAccess,

@@ -650,11 +650,12 @@ class LineFormatter {
     if (tPunct && (t === ")" || t === "]")) return false;
     if (pPunct && (p === "(" || p === "[")) return false;
 
+    // member access and spread: `...{ a }` sticks to what it opens
+    if (pPunct && (p === "." || p === "...")) return false;
+
     if (tPunct && t === "{") return true;
 
-    // member access and spread
     if (tPunct && t === ".") return false;
-    if (pPunct && (p === "." || p === "...")) return false;
 
     // optional chaining `a?.b` / `a?[i]` sticks together
     if (tPunct && t === "?" && this.isOptionalChain(token, next)) return false;

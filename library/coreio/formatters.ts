@@ -6,6 +6,7 @@ import { StructExpression } from "../../src/ast/expression/StructExpression";
 import { isSubclassOfByName } from "../../src/utils/isSubclassOfByName";
 import { type FunctionBuilderConstructor } from "../FunctionBuilder";
 import { Environment } from "../../src/Environment";
+import { isStructMethod } from "../../src/runtime/structMembers";
 import { inspect } from "node:util";
 
 function isBuildModuleFunction(
@@ -62,9 +63,9 @@ function processArray(arr: any[]): any[] {
 
 function processObject(obj: Record<string, any>): any {
   const result: Record<string, any> = {};
-
   for (const [key, value] of Object.entries(obj)) {
-    if (key.startsWith("__")) continue;
+    // a struct instance shows its data: its methods belong to the struct
+    if (key.startsWith("__") || isStructMethod(obj, key)) continue;
 
     if (Array.isArray(value)) {
       result[key] = processArray(value);

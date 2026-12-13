@@ -18,6 +18,8 @@ rather than a rounded or infinite surprise.
 | **bigint** | Never mixes with int on its own; `++`/`--` work on it; `10n == 10` is `true`. |
 | **Errors with a line** | An uncaught error shows its type and `file:line:column`, and says what to do. |
 | **`?.[key]`** | Read a member named by a value that may be missing; `key in o ? a : b` parses. |
+| **Spread** | `[...a, 1]`, `{ ...o, x: 1 }` and `f(...args)`, strict about what it opens (experimental). |
+| **Everyday syntax** | `++x`, `o.f?.()`, `for (var [i, v] in list)`, `case 1, 2:`, `(wait task).result`, `(f)()`. |
 
 ### Operators
 
@@ -100,6 +102,50 @@ rather than a rounded or infinite surprise.
   counting is `counts[c] = (counts?.[c] ?? 0) + 1`. It was a syntax error.
 - **`key in o ? a : b`** parses; the `in` used to end the expression.
 
+### Spread (experimental)
+
+- **`...value`** opens a list into a list (`[0, ...head, 3]`) or into the arguments of a
+  call (`add(...[1, 2, 3])`, for functions, methods, structs and library functions alike),
+  and an object or a struct instance into an object (`{ ...defaults, size: 14 }`, the
+  later member wins; a struct gives its fields, not its methods). A text opens into its
+  characters.
+- **It is strict like the operators**: anything else is a `TypeError`
+  (`Cannot spread int into a list`), and `nil` is refused with the way to allow it,
+  `...(value ?? [])` or `...(value ?? {})`.
+- The first spread of a file prints `SpreadExperimental` (`WARN005`).
+
+### Syntax for every day
+
+- **`++x` and `--x`** step first and answer the new value, on a variable, a member, an
+  index or a bigint; `x++` still answers the old one.
+- **`f?.()` and `o.f?.()`** call a function only when it is there and answer `nil`
+  otherwise; `o?.f()` answers `nil` for a nil `o`. Both work as a statement of their own.
+- **`for (var [i, v] in list)`** walks a list or a text with the index, and an object with
+  the key; `for (var { name } in people)` takes a field of each item.
+- **`as const` and `as readonly` on a loop variable**: `for (var x as const in list)`. The
+  loop variable is made anew each turn, so it holds, and a closure made in the loop keeps
+  its own turn's value (they all used to see the last one).
+- **`as const` and `as readonly` on a destructuring**: `var [low, high] = [1, 10] as const`.
+- **`case 1, 2:`** matches any of its values, enums included.
+- **Members after parentheses**: `(wait task).result`, `(list)[0]`, `(o.inner).f()`. They
+  were syntax errors, and `print((list)[0])` printed two values.
+- **Calling a value**: `(f)()`, `(func() { return 7; })()`, `adder(1)(2)`, `o.make()()` and
+  `make()?.()`. A method in parentheses keeps its object (`(o.get)()`), and a value that is
+  not a function is a `TypeError` (`Expected a function to call, got int`). The `(` must be
+  on the same line: a line that starts with `(` is a new statement.
+
+### Fixes in `match` and calls
+
+- **Stacked cases** (`case 1: case 2: { … }`) run their block; they quietly matched nothing.
+- **`return` inside a case block** returns its value from the function; it answered `nil`.
+- **Arguments need a comma**: `add(1 2)` is a syntax error; it used to pass two values.
+
+### Parse errors in the program's words
+
+- **Tokens are written as the program writes them**: `Expected ')' but found ','` instead
+  of `Expected ParenthesisClose but found Comma`.
+- **`const x = 1` and `let x = 1`** point to `var x = … as const` and `var x = …`.
+
 ### Text
 
 - **Interpolation writes values as the language does**: `$"{nil}"` is `nil` rather than
@@ -111,6 +157,13 @@ rather than a rounded or infinite surprise.
   as decimal seventeen while looking like octal.
 - **A sign before `**`** (`-2 ** 2`) is an error: write `(-2) ** 2` or `-(2 ** 2)`. It used
   to mean `(-2) ** 2`, the opposite of what mathematics means.
+
+### Other changes
+
+- **`spawn` and `wait` are no longer marked experimental**: `WaitExperimental` (`WARN003`)
+  is gone.
+- **`print` shows a struct instance by its data**: `{ x: 3, y: 4 }` without its methods; a
+  field that holds a function is still shown.
 
 ### What may surprise you
 
@@ -129,6 +182,9 @@ the test suite and the fixtures this meant:
   `types.int32(...)` or `numbers.imul`.
 - `o.a += 1` on a member that does not exist yet: start it with `o.a ??= 0`.
 - A message that said `Division by zero in "/"` now says `Division by zero: 1 / 0`.
+- A closure made in a `for-in` loop sees its own turn's value, not the last one.
+- `add(1 2)` without a comma is a syntax error.
+- A program that read `WARN003` from the output: the warning is not printed any more.
 
 ## 2.4.0
 

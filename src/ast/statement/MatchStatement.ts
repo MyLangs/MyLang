@@ -59,6 +59,31 @@ class MatchStatement extends StmtType {
     this.position = position;
   }
 
+  /** Runs the chosen branch; a `return` in it is left for the function to answer. */
+  private *run(block: StmtType, score: Environment): Gen<any> {
+    if (block instanceof BlockStatement) {
+      yield block.evaluate(new Environment(score));
+
+      const result = runtime.getLastExecutionResult();
+
+      if (!runtime.isReturn) runtime.resetLastExecutionResult();
+
+      return result;
+    }
+
+    runtime.callStack.add(score, block);
+
+    const top = runtime.beginResume();
+
+    if (!top) return null;
+
+    const value = yield top.statement.evaluate(top.environment);
+
+    runtime.endResume(top.statement, value);
+
+    return value;
+  }
+
   *evaluate(score: Environment): Gen<any> {
     try {
       let isMatchTry = false;
@@ -79,42 +104,12 @@ class MatchStatement extends StmtType {
           enumThisMatches(test, conditionEvaluate)
         ) {
           isMatchTry = true;
-          if (block instanceof BlockStatement) {
-            const matchEnvironment = new Environment(score);
-            yield block.evaluate(matchEnvironment);
-            const result = runtime.getLastExecutionResult();
-            runtime.resetLastExecutionResult();
-            return result;
-          } else {
-            runtime.callStack.add(score, block);
-            {
-              const top = runtime.beginResume();
-              if (!top) return null;
-              const value = yield top.statement.evaluate(top.environment);
-              runtime.endResume(top.statement, value);
-              return value;
-            }
-          }
+          return yield* this.run(block, score);
         }
       }
 
       if (this.defaultCase && !isMatchTry) {
-        if (this.defaultCase instanceof BlockStatement) {
-          const matchEnvironment = new Environment(score);
-          yield this.defaultCase.evaluate(matchEnvironment);
-          const result = runtime.getLastExecutionResult();
-          runtime.resetLastExecutionResult();
-          return result;
-        } else {
-          runtime.callStack.add(score, this.defaultCase);
-          {
-            const top = runtime.beginResume();
-            if (!top) return null;
-            const value = yield top.statement.evaluate(top.environment);
-            runtime.endResume(top.statement, value);
-            return value;
-          }
-        }
+        return yield* this.run(this.defaultCase, score);
       }
 
       return null;

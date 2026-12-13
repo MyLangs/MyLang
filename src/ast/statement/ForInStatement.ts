@@ -4,10 +4,11 @@ import { Environment } from "../../Environment";
 import { type BlockStatement } from "./BlockStatement";
 import { VariableDeclaration } from "../declaration/VariableDeclaration";
 import { IdentifierLiteral } from "../types/IdentifierLiteral";
+import { DestructuringDeclaration } from "../declaration/DestructuringDeclaration";
 import { BaseError } from "../../errors/BaseError";
 import { runtime } from "../../runtime/Runtime";
 import { isTypeArgs } from "../../../library/utils/utils";
-import { memberKeys } from "../../runtime/members";
+import { lookupMember, memberKeys } from "../../runtime/members";
 import { type Gen, lift, hostAwait } from "../../runtime/coroutine";
 
 class ForInStatement extends StmtType {
@@ -33,21 +34,52 @@ class ForInStatement extends StmtType {
     this.position = position;
   }
 
+  /**
+   * Gives the loop variable `value` and runs the body once; answers whether the
+   * loop goes on. `var x` and `[i, v]` are made anew each turn, so `as const`
+   * holds and a closure keeps its own turn; a bare name is updated in place.
+   */
+  private *turn(bridge: Environment, value: any, key?: any): Gen<boolean> {
+    if (runtime.isBreak || runtime.isReturn) return false;
+
+    let scope = bridge;
+
+    if (this.variable instanceof DestructuringDeclaration) {
+      scope = new Environment(bridge);
+      yield* this.variable.bind(
+        scope,
+        this.variable.kind === "array" && key !== undefined
+          ? [key, value]
+          : value,
+      );
+    } else if (this.variable instanceof VariableDeclaration) {
+      scope = new Environment(bridge);
+      scope.create(
+        this.variable.name,
+        value,
+        this.variable.options ?? undefined,
+      );
+    } else {
+      bridge.ensure((this.variable as IdentifierLiteral).value, value);
+    }
+
+    yield this.body.evaluate(new Environment(scope));
+
+    runtime.resetContinue();
+
+    return !(runtime.isBreak || runtime.isReturn);
+  }
+
   *evaluate(score: Environment): Gen<any> {
     try {
       const bridgeEnvironment = new Environment(score);
       runtime.markIterationCallPosition();
 
-      yield this.variable.evaluate(bridgeEnvironment);
-      let variable: string | null = null;
-
-      if (this.variable instanceof VariableDeclaration) {
-        variable = this.variable.name;
-      } else if (this.variable instanceof IdentifierLiteral) {
-        variable = this.variable.value;
-      }
-
-      if (!variable) {
+      if (
+        !(this.variable instanceof VariableDeclaration) &&
+        !(this.variable instanceof DestructuringDeclaration) &&
+        !(this.variable instanceof IdentifierLiteral)
+      ) {
         throw new BaseError("Expected a variable or identifier");
       }
 
@@ -79,28 +111,19 @@ class ForInStatement extends StmtType {
           );
         }
 
-        let result = yield lift(
-          super.isNodeFunction(iterator.next)
-            ? iterator.next.call([], iterable)
-            : new iterator.next().call(),
-        );
-
-        while (!result?.done) {
-          const value = result?.value;
-
-          if (runtime.isBreak || runtime.isReturn) break;
-
-          bridgeEnvironment.ensure(variable, value);
-
-          yield this.body.evaluate(new Environment(bridgeEnvironment));
-
-          runtime.resetContinue();
-
-          result = yield lift(
+        const advance = () =>
+          lift(
             super.isNodeFunction(iterator.next)
               ? iterator.next.call([], iterable)
               : new iterator.next().call(),
           );
+
+        let result = yield advance();
+
+        while (!result?.done) {
+          if (!(yield* this.turn(bridgeEnvironment, result?.value))) break;
+
+          result = yield advance();
         }
       } else if (iterable?.[Environment.SymbolCoIterator]) {
         const self = this;
@@ -108,13 +131,7 @@ class ForInStatement extends StmtType {
         yield iterable[Environment.SymbolCoIterator](function* (
           value: any,
         ): Gen<boolean> {
-          if (runtime.isBreak || runtime.isReturn) return false;
-
-          bridgeEnvironment.ensure(variable, value);
-
-          yield self.body.evaluate(new Environment(bridgeEnvironment));
-
-          return !(runtime.isBreak || runtime.isReturn);
+          return yield* self.turn(bridgeEnvironment, value);
         });
       } else if (
         typeof iterable === "string" ||
@@ -130,36 +147,37 @@ class ForInStatement extends StmtType {
           for (;;) {
             const step: any = yield hostAwait<any>(hostIterator.next());
 
-            if (step.done || runtime.isBreak || runtime.isReturn) break;
-
-            bridgeEnvironment.ensure(variable, step.value);
-
-            yield this.body.evaluate(new Environment(bridgeEnvironment));
-
-            runtime.resetContinue();
+            if (step.done) break;
+            if (!(yield* this.turn(bridgeEnvironment, step.value))) break;
           }
         } else {
+          const indexed =
+            typeof iterable === "string" || Array.isArray(iterable);
+          let index = 0;
+
           for (const value of iterable) {
-            if (runtime.isBreak || runtime.isReturn) break;
+            const key = indexed ? index++ : undefined;
 
-            bridgeEnvironment.ensure(variable, value);
-
-            yield this.body.evaluate(new Environment(bridgeEnvironment));
-
-            runtime.resetContinue();
+            if (!(yield* this.turn(bridgeEnvironment, value, key))) break;
           }
         }
       } else if (isTypeArgs(iterable) === "object") {
         for (const key of iterable?.[Symbol.iterator]
           ? iterable
           : memberKeys(iterable)) {
-          if (runtime.isBreak || runtime.isReturn) break;
+          const pairs =
+            this.variable instanceof DestructuringDeclaration &&
+            this.variable.kind === "array";
 
-          bridgeEnvironment.update(variable, key);
-
-          yield this.body.evaluate(new Environment(bridgeEnvironment));
-
-          runtime.resetContinue();
+          if (
+            !(yield* this.turn(
+              bridgeEnvironment,
+              pairs ? lookupMember(iterable, key) : key,
+              pairs ? key : undefined,
+            ))
+          ) {
+            break;
+          }
         }
       } else {
         throw new BaseError(`<${isTypeArgs(iterable)}> is not iterable`, {

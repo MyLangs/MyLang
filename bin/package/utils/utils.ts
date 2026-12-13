@@ -6,8 +6,9 @@ import { paintText } from "../../../src/output/colors";
 /** Where an error happened, as the innermost `file:line:column` it carries, shortened for reading. */
 function whereOf(err: BaseError): string | null {
   for (let i = err.files.length - 1; i >= 0; i--) {
-    // "BinaryExpression <file>:4:13", "price (<file>:3:10)" or "<file>:4:13"
-    const entry = err.files[i]!.trim();
+    // "BinaryExpression <file>:4:13", "price (<file>:3:10)" or "<file>:4:13";
+    // "ArrayExpression <file>:3:8 (index 1)" names the item after the place
+    const entry = err.files[i]!.trim().replace(/ \(index \d+\)$/, "");
     const found =
       /\(([^()]*:\d+:\d+)\)$/.exec(entry) ??
       /^(?:[A-Za-z]\w* )?(.*:\d+:\d+)$/.exec(entry);

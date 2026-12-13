@@ -1,7 +1,5 @@
 import { StmtType, type ITextOptions } from "../StmtType";
 import { type Position } from "../../lexer/token/Position";
-import { MemberExpression } from "./MemberExpression";
-import { IdentifierLiteral } from "../types/IdentifierLiteral";
 import { Environment } from "../../Environment";
 import { hasMember, lookupMember } from "../../runtime/members";
 import { assertMemberAccess } from "../../runtime/structMembers";
@@ -10,18 +8,26 @@ import {
   FunctionCallCodeError,
 } from "../../errors/runtime/FunctionCallError";
 import { lift, type Gen } from "../../runtime/coroutine";
+import { TypeError, TypeCodeError } from "../../errors/runtime/TypeError";
+import { isTypeArgs } from "../../../library/utils/utils";
+import { argumentValues, argumentsWithOptions } from "./SpreadElement";
 
 class CallExpression extends StmtType {
   public readonly identifier: string;
-  public readonly method: string | StmtType;
-  public readonly callee: MemberExpression | IdentifierLiteral | null;
+  /** nil to call the value of `callee` itself: `(f)()`, `(func() {})()`, `make()()` */
+  public readonly method: string | StmtType | null;
+  public readonly callee: StmtType | null;
   public readonly argument: StmtType[];
   public readonly position: Position;
+  /** `o?.f()`: a nil object answers nil. */
+  public optionalObject = false;
+  /** `f?.()` and `o.f?.()`: a missing function answers nil. */
+  public optionalCall = false;
 
   constructor(
     identifier: string,
-    method: string | StmtType,
-    callee: MemberExpression | IdentifierLiteral | null,
+    method: string | StmtType | null,
+    callee: StmtType | null,
     argument: StmtType[],
     position: Position,
   ) {
@@ -41,16 +47,16 @@ class CallExpression extends StmtType {
   *evaluate(score: Environment): Gen<any> {
     try {
       if (!this.callee) {
+        if (this.optionalCall && score.get(this.identifier) == null) {
+          return null;
+        }
+
         if (super.isNodeFunction(score.get(this.identifier))) {
           const func = score.get(this.identifier);
 
-          const evaluatedArgs = [];
-
-          for (const arg of this.argument) {
-            evaluatedArgs.push(yield arg.evaluate(score));
-          }
-
-          return yield lift(func.call(evaluatedArgs));
+          return yield lift(
+            func.call(yield* argumentValues(this.argument, score)),
+          );
         }
 
         const method =
@@ -74,43 +80,26 @@ class CallExpression extends StmtType {
         const methodVar = lookupMember(score.get(this.identifier), method);
 
         if (super.isNodeFunction(methodVar)) {
-          const argument = [];
-          for (const arg of this.argument) {
-            const result = yield arg.evaluate(score);
-
-            if (arg instanceof IdentifierLiteral) {
-              const variableOpts = score.getArgumentOptions(arg.value);
-
-              argument.push({
-                ...(variableOpts && { options: variableOpts }),
-                value: result,
-              });
-            } else {
-              argument.push({ value: result });
-            }
-          }
-
-          return yield methodVar.call(argument, score.get(this.identifier));
+          return yield methodVar.call(
+            yield* argumentsWithOptions(this.argument, score),
+            score.get(this.identifier),
+          );
         }
 
         if (super.isBuildModuleFunction(methodVar)) {
-          const argument = [];
-          for (const arg of this.argument) {
-            argument.push(yield arg.evaluate(score));
-          }
-
           return yield lift(
-            new methodVar(argument, this.argument, score).call(),
+            new methodVar(
+              yield* argumentValues(this.argument, score),
+              this.argument,
+              score,
+            ).call(),
           );
         }
 
         if (super.isStructData(methodVar)) {
-          const argument = [];
-          for (const arg of this.argument) {
-            argument.push(yield arg.evaluate(score));
-          }
-
-          return yield methodVar.call(argument);
+          return yield methodVar.call(
+            yield* argumentValues(this.argument, score),
+          );
         }
 
         throw new FunctionCallError(FunctionCallCodeError.FunctionCallUnknown, {
@@ -121,52 +110,58 @@ class CallExpression extends StmtType {
 
       const obj = yield this.callee.evaluate(score);
 
+      if (this.optionalObject && obj == null) return null;
+
+      if (this.method === null) {
+        if (this.optionalCall && obj == null) return null;
+
+        if (
+          !super.isNodeFunction(obj) &&
+          !super.isBuildModuleFunction(obj) &&
+          !super.isStructData(obj)
+        ) {
+          throw new TypeError(TypeCodeError.Expected, {
+            expected: "a function to call",
+            type: isTypeArgs(obj),
+            files: score.get("import").paths,
+          });
+        }
+      }
+
       const method =
         this.method instanceof StmtType
           ? yield this.method.evaluate(score)
           : this.method;
 
-      assertMemberAccess(obj, method, "call");
+      if (method !== null) assertMemberAccess(obj, method, "call");
 
-      const methodRef = lookupMember(obj, method) || obj;
+      const member = method === null ? null : lookupMember(obj, method);
+
+      if (this.optionalCall && method !== null && member == null) return null;
+
+      const methodRef = member || obj;
 
       if (super.isNodeFunction(methodRef)) {
-        const argument = [];
-
-        for (const arg of this.argument) {
-          const result = yield arg.evaluate(score);
-
-          if (arg instanceof IdentifierLiteral) {
-            const variableOpts = score.getArgumentOptions(arg.value);
-
-            argument.push({
-              ...(variableOpts && { options: variableOpts }),
-              value: result,
-            });
-          } else {
-            argument.push({ value: result });
-          }
-        }
-
-        return yield methodRef.call(argument, obj);
+        return yield methodRef.call(
+          yield* argumentsWithOptions(this.argument, score),
+          method === null ? undefined : obj,
+        );
       }
 
       if (super.isBuildModuleFunction(methodRef)) {
-        const argument = [];
-        for (const arg of this.argument) {
-          argument.push(yield arg.evaluate(score));
-        }
-
-        return yield lift(new methodRef(argument, this.argument, score).call());
+        return yield lift(
+          new methodRef(
+            yield* argumentValues(this.argument, score),
+            this.argument,
+            score,
+          ).call(),
+        );
       }
 
       if (super.isStructData(methodRef)) {
-        const argument = [];
-        for (const arg of this.argument) {
-          argument.push(yield arg.evaluate(score));
-        }
-
-        return yield methodRef.call(argument);
+        return yield methodRef.call(
+          yield* argumentValues(this.argument, score),
+        );
       }
 
       const unknownFunction =

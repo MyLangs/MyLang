@@ -63,6 +63,9 @@ import "./language/struct-members.test.ml";
 coreio.print("update");
 import "./language/update.test.ml";
 
+coreio.print("syntax");
+import "./language/syntax.test.ml";
+
 coreio.print("enums");
 import "./language/enums.test.ml";
 

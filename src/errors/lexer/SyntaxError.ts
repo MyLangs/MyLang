@@ -27,6 +27,7 @@ enum SyntaxCodeError {
   NumberLeadingZero = "NUMBER_LEADING_ZERO",
   NumberTooLarge = "NUMBER_TOO_LARGE",
   UnaryBeforeExponent = "UNARY_BEFORE_EXPONENT",
+  DeclareWithVar = "DECLARE_WITH_VAR",
 }
 
 const SyntaxMessageError = {
@@ -80,6 +81,8 @@ const SyntaxMessageError = {
     "The int ${value} is outside the int range (-9007199254740991 to 9007199254740991) and would lose digits: write ${value}n for a bigint at ${line}:${column}",
   [SyntaxCodeError.UnaryBeforeExponent]:
     "'${operator}' before '**' is ambiguous: write (${operator}x) ** y or ${operator}(x ** y) at ${line}:${column}",
+  [SyntaxCodeError.DeclareWithVar]:
+    "MyLang declares every variable with 'var': write ${suggestion} at ${line}:${column}",
 } as const;
 
 class SyntaxError extends BaseError {

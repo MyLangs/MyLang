@@ -53,9 +53,17 @@ class UpdateExpression extends StmtType {
   public readonly operator: OperatorType;
   public readonly argument: StmtType;
   public readonly position: Position;
+  public readonly prefix: boolean;
 
-  constructor(argument: StmtType, operator: OperatorType, position: Position) {
+  constructor(
+    argument: StmtType,
+    operator: OperatorType,
+    position: Position,
+    prefix = false,
+  ) {
     super();
+
+    this.prefix = prefix;
 
     this.argument = argument;
 
@@ -87,7 +95,7 @@ class UpdateExpression extends StmtType {
           this.position,
         ).evaluate(score);
 
-        return currentValue;
+        return this.prefix ? nextValue : currentValue;
       }
 
       if (!(this.argument instanceof IdentifierLiteral)) {
@@ -110,7 +118,7 @@ class UpdateExpression extends StmtType {
 
       score.update(this.argument.value, nextValue);
 
-      return currentValue;
+      return this.prefix ? nextValue : currentValue;
     } catch (err) {
       throw super.throwErrorFormatters(err, score);
     }

@@ -1,12 +1,12 @@
 import { StmtType, type ITextOptions } from "../StmtType";
 import { type Position } from "../../lexer/token/Position";
-import { IdentifierLiteral } from "../types/IdentifierLiteral";
 import { Environment } from "../../Environment";
 import {
   FunctionCallError,
   FunctionCallCodeError,
 } from "../../errors/runtime/FunctionCallError";
 import { lift, type Gen } from "../../runtime/coroutine";
+import { argumentValues, argumentsWithOptions } from "./SpreadElement";
 
 class FunctionCall extends StmtType {
   public readonly name: string;
@@ -28,41 +28,23 @@ class FunctionCall extends StmtType {
       const func = score.get(this.name);
 
       if (super.isNodeFunction(func)) {
-        const argument = [];
-        for (const arg of this.argument) {
-          const result = yield arg.evaluate(score);
-
-          if (arg instanceof IdentifierLiteral) {
-            const variableOpts = score.getArgumentOptions(arg.value);
-
-            argument.push({
-              ...(variableOpts && { options: variableOpts }),
-              value: result,
-            });
-          } else {
-            argument.push({ value: result });
-          }
-        }
-
-        return yield func.call(argument);
+        return yield func.call(
+          yield* argumentsWithOptions(this.argument, score),
+        );
       }
 
       if (super.isBuildModuleFunction(func)) {
-        const argument = [];
-        for (const arg of this.argument) {
-          argument.push(yield arg.evaluate(score));
-        }
-
-        return yield lift(new func(argument, this.argument, score).call());
+        return yield lift(
+          new func(
+            yield* argumentValues(this.argument, score),
+            this.argument,
+            score,
+          ).call(),
+        );
       }
 
       if (super.isStructData(func)) {
-        const argument = [];
-        for (const arg of this.argument) {
-          argument.push(yield arg.evaluate(score));
-        }
-
-        return yield func.call(argument);
+        return yield func.call(yield* argumentValues(this.argument, score));
       }
 
       throw new FunctionCallError(FunctionCallCodeError.FunctionCallUnknown, {
