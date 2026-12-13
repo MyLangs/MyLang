@@ -1,7 +1,7 @@
 # 👻 MyLang2 Programming Language
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-2.3.0-green.svg)](<>)
+[![Version](https://img.shields.io/badge/version-2.5.0-green.svg)](<>)
 [![Build](https://img.shields.io/badge/build-stable-success.svg)](<>)
 
 ---
@@ -10,7 +10,29 @@
 
 **MyLang2** is a powerful, expressive programming language that harmoniously combines simplicity with advanced features. Designed for modern development needs, it offers a rich ecosystem of built-in libraries, flexible syntax patterns, and contemporary programming constructs that enable developers to build robust applications efficiently.
 
-> ✨ **New in v2.1.0**: Complete parser rewrite with industry-standard Pratt algorithm! All operator precedence issues have been fixed, ternary operators now work correctly, and mathematical expressions evaluate as expected.
+### ✨ New in v2.5.0
+
+| Area                                                         | What changed                                                                                                                       |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| [**Strict operators**](#numbers-and-types)                   | No more silent conversions: `"3" * 2`, `nil + 1` and `[1] + 1` are a `TypeError` that names both sides and says how to convert.    |
+| [**Exact numbers**](#numbers-and-types)                      | An int past ±2^53, division by zero and an overflow are errors, not `Infinity` or lost digits. `10n == 10` is `true`.              |
+| [**`core:types`**](library/types/README.md)                  | `typeof` as a library, `is`/`check`, and conversions `int`, `float`, `bigint`, `string`, `bool`.                                   |
+| [**Errors with a line**](#error-handling)                    | An uncaught error shows its type and `file:line:column`, and says what to do.                                                      |
+| [**Locks in `syncbox`**](library/syncbox/README.md)          | `Mutex`, `Semaphore(n)` and `Once`, safe with `defer` and with cancellation.                                                       |
+| [**`wait` grows up**](#waiting-for-tasks-wait)               | `wait.timeout`, `wait.each`; `race` and `any` cancel the tasks that lost.                                                          |
+| [**Spread**](#arrays-and-objects)                            | `[...a, 1]`, `{ ...o, x: 1 }` and `f(...args)`, strict about what it opens (experimental).                                         |
+| [**Everyday syntax**](CHANGELOG.md#250)                      | `++x`, `o.f?.()`, `?.[key]`, `for (var [i, v] in list)`, `case 1, 2:`, `(wait task).result`, `(f)()`.                              |
+
+### ✨ New in v2.4.0
+
+| Area                                                         | What changed                                                                                                                       |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| [**Package binaries**](bin/README.md#packages-and-commands-bin) | A `bin` field in `mylang.json` turns a package into commands; install a tool globally and run it by name; `mylang link` for local development. |
+| [**Package versions**](#package-versions)                    | `owner:repo@^1.2.0`, `mylang outdated` and `mylang update`, each version locked to its commit; `engines.mylang`.                   |
+| [**`??` and `??=`**](#operator-precedence-guide)             | A fallback and an assignment that care about nullish values, not truthiness; precedence put in order.                              |
+| [**Circular imports**](#module-system)                       | Two modules may import each other. A cycle through the entry file is an error, not a hang.                                         |
+| [**A tighter sandbox**](#-permissions-and-resource-limits)   | Seven ways around the permission flags closed, `--allow-shell`, `--deny-private-net`, `--max-depth`, HTTP response limits.         |
+| [**CLI arguments**](CHANGELOG.md#240)                        | Permission flags no longer eat filenames, and a program receives the arguments it was given.                                       |
 
 ### ✨ New in v2.3.0
 
@@ -49,7 +71,7 @@
 
 |                                                                                                                     |                                                                                           |
 | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [Overview](#-overview) and what is new in [2.3](#-new-in-v230) and [2.2](#-new-in-v220)                             | why this exists, and what changed                                                         |
+| [Overview](#-overview) and what is new in [2.5](#-new-in-v250), [2.4](#-new-in-v240), [2.3](#-new-in-v230) and [2.2](#-new-in-v220) | why this exists, and what changed                                                         |
 | [Core features](#core-features)                                                                                     | the shape of the language in one page                                                     |
 | [Built-in libraries](#built-in-libraries)                                                                           | the index, by area                                                                        |
 | [Installation and the command line](#installation--quick-start)                                                     | install, run, and every flag `mylang` takes                                               |

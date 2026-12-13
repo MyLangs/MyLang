@@ -28,7 +28,7 @@
     "prettier/README.md"
   ],
   "engines": {
-    "vscode": "^1.74.0"
+    "node": ">=20"
   },
   "keywords": [
     "mylang",
