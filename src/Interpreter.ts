@@ -24,6 +24,8 @@ import {
   raceWait as raceAllNativeFunc,
   allSettledWait as allSettledNativeFunc,
   anyWait as anyWaitNativeFunc,
+  timeoutWait as timeoutWaitNativeFunc,
+  eachWait as eachWaitNativeFunc,
 } from "./native/function/wait";
 import { Length as LengthNativeFunc } from "./native/function/global";
 
@@ -54,6 +56,8 @@ class Interpreter {
       race: raceAllNativeFunc,
       allSettled: allSettledNativeFunc,
       any: anyWaitNativeFunc,
+      timeout: timeoutWaitNativeFunc,
+      each: eachWaitNativeFunc,
     });
 
     this.globalScore.create("symbol", {

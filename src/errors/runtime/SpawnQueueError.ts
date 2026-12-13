@@ -4,13 +4,24 @@ import { BaseError } from "../BaseError";
 enum SpawnQueueCodeError {
   ValueIsNotSpawn = "VALUE_IS_NOT_SPAWN",
   NotCalledSpawn = "NOT_CALLED_SPAWN",
+  WaitNeedsTasks = "WAIT_NEEDS_TASKS",
+  WaitEmpty = "WAIT_EMPTY",
+  WaitTimeout = "WAIT_TIMEOUT",
+  WaitAllFailed = "WAIT_ALL_FAILED",
 }
 
 const SpawnQueueMessageError = {
   [SpawnQueueCodeError.ValueIsNotSpawn]:
-    "Operator wait expected a Spawn instance",
+    "wait takes a task made by spawn, got ${type}",
   [SpawnQueueCodeError.NotCalledSpawn]:
     "When spawning, you must only provide functions, methods, block or calls to them",
+  [SpawnQueueCodeError.WaitNeedsTasks]:
+    "wait.${method} takes tasks made by spawn, got ${type}${at}",
+  [SpawnQueueCodeError.WaitEmpty]:
+    "wait.${method} needs at least one task: with none it would wait for ever",
+  [SpawnQueueCodeError.WaitTimeout]:
+    "The task did not finish in ${ms}ms, so it was cancelled",
+  [SpawnQueueCodeError.WaitAllFailed]: "Every task failed: ${reasons}",
 };
 
 class SpawnQueueError extends BaseError {

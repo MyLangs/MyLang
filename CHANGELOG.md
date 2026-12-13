@@ -18,6 +18,8 @@ rather than a rounded or infinite surprise.
 | **bigint** | Never mixes with int on its own; `++`/`--` work on it; `10n == 10` is `true`. |
 | **Errors with a line** | An uncaught error shows its type and `file:line:column`, and says what to do. |
 | **`?.[key]`** | Read a member named by a value that may be missing; `key in o ? a : b` parses. |
+| **Locks in `syncbox`** | `Mutex`, `Semaphore(n)` and `Once`, safe with `defer` and with cancellation. |
+| **`wait` grows up** | `wait.timeout`, `wait.each`; `race` and `any` cancel the tasks that lost. |
 | **Spread** | `[...a, 1]`, `{ ...o, x: 1 }` and `f(...args)`, strict about what it opens (experimental). |
 | **Everyday syntax** | `++x`, `o.f?.()`, `for (var [i, v] in list)`, `case 1, 2:`, `(wait task).result`, `(f)()`. |
 
@@ -102,6 +104,39 @@ rather than a rounded or infinite surprise.
   counting is `counts[c] = (counts?.[c] ?? 0) + 1`. It was a syntax error.
 - **`key in o ? a : b`** parses; the `in` used to end the expression.
 
+### Locks in `syncbox`
+
+- **`syncbox.Mutex()`**: `lock()` parks while another task holds it, `unlock()` hands it to the
+  task that has waited longest, `tryLock()` and `isLocked()` never wait. Locking it twice in
+  one task is refused at once (`MUTEX_REENTRANT`) instead of waiting for ever.
+- **`syncbox.Semaphore(n)`**: `acquire()`, `release()`, `tryAcquire()`, `available()` — at
+  most `n` tasks through one piece of code.
+- **`syncbox.Once()`**: `once.do(fn)` runs `fn` the first time; tasks that ask meanwhile wait
+  for it and all get its result. A failure is not remembered: the next `do` tries again.
+- **They survive cancellation**: a task cancelled while it waits leaves the queue, and one
+  cancelled while it holds a lock gives it back through its `defer`. Misuse is a `SyncError`
+  with a code (`MUTEX_NOT_LOCKED`, `SEMAPHORE_RELEASE`, `SEMAPHORE_SIZE`).
+
+### `wait`
+
+- **`wait.timeout(task, ms)`** gives the result of a task that finishes in time; a slower one is
+  cancelled and `WAIT_TIMEOUT` is thrown. It replaces racing a task against a sleeping one,
+  which left the slow task running.
+- **`for (var done in wait.each(tasks))`** hands over each task as it finishes, fastest first,
+  as `{ index, status, result, error }`; a failure is an item, not a throw.
+- **`wait.race` and `wait.any` cancel the tasks that lost.** They used to run on to the end,
+  and their work (and output) still happened after the answer was taken.
+- **`wait.allSettled` keeps the whole error** in `error` (`name`, `code`), next to `reason`.
+- **`wait.any` names every failure** when all fail (`Every task failed: a; b`, `WAIT_ALL_FAILED`)
+  instead of `All promises were rejected`.
+- **An empty list** is an error for `wait.race` and `wait.any` (`WAIT_EMPTY`) — `wait.race([])`
+  used to end in a deadlock.
+- **A value that is not a task** is named with its place: `wait.all takes tasks made by spawn,
+  got int (index 1)`, and `wait 5` says `wait takes a task made by spawn, got int` instead of
+  `Operator wait expected a Spawn instance`.
+- The README has a new section on `wait` and one on how `spawn`, `wait` and `syncbox` work
+  together: where tasks switch, when a lock is needed and when it is not.
+
 ### Spread (experimental)
 
 - **`...value`** opens a list into a list (`[0, ...head, 3]`) or into the arguments of a
@@ -184,6 +219,10 @@ the test suite and the fixtures this meant:
 - A message that said `Division by zero in "/"` now says `Division by zero: 1 / 0`.
 - A closure made in a `for-in` loop sees its own turn's value, not the last one.
 - `add(1 2)` without a comma is a syntax error.
+- A task that lost a `wait.race` or a `wait.any` is cancelled: `wait` on it later finds
+  `status` `"cancelled"`, not its result.
+- `wait.allSettled` items for a failure have an `error` field besides `reason`, so comparing
+  the whole item with `{ status, reason }` no longer matches.
 - A program that read `WARN003` from the output: the warning is not printed any more.
 
 ## 2.4.0

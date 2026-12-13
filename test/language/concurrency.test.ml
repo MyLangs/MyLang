@@ -112,7 +112,7 @@ describe("Failures are isolated", func() {
   });
 
   test("waiting for something that is not a task is an error", func() {
-    assert.throws(func() { wait 5; }, "Spawn");
+    assert.throws(func() { wait 5; }, "made by spawn");
   });
 });
 
@@ -174,6 +174,52 @@ describe("wait combinators", func() {
     assert.equal(wait.race([slow, fast]), "fast");
   });
 
+  test("wait.race cancels the tasks that lost", func() {
+    var ran = [];
+    var slow = spawn { time.Sleep(40); ran[length(ran)] = "slow"; return "slow"; };
+    var fast = spawn { time.Sleep(2); return "fast"; };
+
+    assert.equal(wait.race([slow, fast]), "fast");
+    assert.isTrue(slow.isCancelled());
+    time.Sleep(60);
+    assert.equal(ran, []);
+  });
+
+  test("wait.race throws the first failure and still cancels the rest", func() {
+    var slow = spawn { time.Sleep(40); return "slow"; };
+    var broken = spawn { throw "broken"; };
+
+    assert.throws(func() { wait.race([slow, broken]); }, "broken");
+    assert.isTrue(slow.isCancelled());
+  });
+
+  test("wait.any cancels the rest once one succeeds", func() {
+    var bad = spawn { throw "x"; };
+    var good = spawn { time.Sleep(2); return "ok"; };
+    var slow = spawn { time.Sleep(60); return "slow"; };
+
+    assert.equal(wait.any([bad, good, slow]), "ok");
+    assert.isTrue(slow.isCancelled());
+  });
+
+  test("wait.any names every failure when all fail", func() {
+    var err = assert.throws(func() { wait.any([spawn { throw "a"; }, spawn { throw "b"; }]); });
+
+    assert.equal(err.code, "WAIT_ALL_FAILED");
+    assert.includes(err.message, "Every task failed: a; b");
+  });
+
+  test("race and any refuse an empty list instead of waiting for ever", func() {
+    assert.throws(func() { wait.race([]); }, "wait.race needs at least one task");
+    assert.throws(func() { wait.any([]); }, "wait.any needs at least one task");
+    assert.equal(wait.all([]), []);
+  });
+
+  test("a value that is not a task is named with its place", func() {
+    assert.throws(func() { wait.all([spawn { return 1; }, 5]); }, "wait.all takes tasks made by spawn, got int (index 1)");
+    assert.throws(func() { var v = wait 5; }, "wait takes a task made by spawn, got int");
+  });
+
   test("wait.any skips failures", func() {
     var bad = spawn { throw "x"; };
     var good = spawn { time.Sleep(2); return "ok"; };
@@ -185,7 +231,16 @@ describe("wait combinators", func() {
     var b = spawn { throw "x"; };
     var r = wait.allSettled([a, b]);
     assert.equal(r[0], { status: "fulfilled", value: 1 });
-    assert.equal(r[1], { status: "rejected", reason: "x" });
+    assert.equal(r[1].status, "rejected");
+    assert.equal(r[1].reason, "x");
+  });
+
+  test("wait.allSettled keeps the whole error, not only its text", func() {
+    var r = wait.allSettled([spawn { var n; return n + 1; }]);
+
+    assert.equal(r[0].error.name, "TypeError");
+    assert.equal(r[0].error.code, "OPERAND_TYPES");
+    assert.includes(r[0].reason, 'Cannot use "+" on nil and int');
   });
 
   test("parallel tasks overlap in time", func() {
@@ -232,6 +287,88 @@ describe("output callbacks", func() {
     wait h;
     time.Sleep(5);
     assert.equal(got, ["oops"]);
+  });
+});
+
+describe("wait.timeout", func() {
+  test("gives the result of a task that finishes in time", func() {
+    assert.equal(wait.timeout(spawn { time.Sleep(2); return 42; }, 500), 42);
+  });
+
+  test("cancels a task that takes too long and says so", func() {
+    var ran = false;
+    var work = spawn { time.Sleep(200); ran = true; };
+    var err = assert.throws(func() { wait.timeout(work, 10); });
+
+    assert.equal(err.code, "WAIT_TIMEOUT");
+    assert.includes(err.message, "did not finish in 10ms");
+    assert.isTrue(work.isCancelled());
+    time.Sleep(220);
+    assert.isFalse(ran);
+  });
+
+  test("throws the task's own failure", func() {
+    assert.throws(func() { wait.timeout(spawn { throw "inner"; }, 500); }, "inner");
+  });
+
+  test("checks its arguments", func() {
+    assert.throws(func() { wait.timeout(5, 10); }, "wait.timeout takes tasks made by spawn, got int");
+    assert.throws(func() { wait.timeout(spawn { return 1; }, -1); }, "0 or more milliseconds");
+  });
+});
+
+describe("wait.each", func() {
+  test("hands each task over as it finishes, fastest first", func() {
+    var order = [];
+    var tasks = [
+      spawn { time.Sleep(40); return "c"; },
+      spawn { time.Sleep(2); return "a"; },
+      spawn { time.Sleep(20); return "b"; },
+    ];
+
+    for (var done in wait.each(tasks)) {
+      order[length(order)] = [done.index, done.result];
+    }
+
+    assert.equal(order, [[1, "a"], [2, "b"], [0, "c"]]);
+  });
+
+  test("a failure is an item, not a throw", func() {
+    var items = [];
+
+    for (var { status, error } in wait.each([spawn { throw "bad"; }, spawn { return 1; }])) {
+      items[length(items)] = status == "rejected" ? error.message : status;
+    }
+
+    assert.equal(items, ["bad", "fulfilled"]);
+  });
+
+  test("break leaves the other tasks running", func() {
+    var late = spawn { time.Sleep(20); return "late"; };
+    var seen = 0;
+
+    for (var done in wait.each([spawn { return 1; }, late])) {
+      seen++;
+      break;
+    }
+
+    assert.equal(seen, 1);
+    assert.equal((wait late).result, "late");
+  });
+
+  test("tasks that already finished come first, in their order", func() {
+    var a = spawn { return "a"; };
+    var b = spawn { return "b"; };
+
+    wait.all([a, b]);
+
+    var got = [];
+
+    for (var done in wait.each([b, a])) {
+      got[length(got)] = done.result;
+    }
+
+    assert.equal(got, ["b", "a"]);
   });
 });
 

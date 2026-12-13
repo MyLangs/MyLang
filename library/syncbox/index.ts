@@ -7,6 +7,7 @@ import { isTypeArgs } from "../utils/utils";
 import { isSubclassOfByName } from "../../src/utils/isSubclassOfByName";
 import { runtime } from "../../src/runtime/Runtime";
 import { Channel } from "./Channel";
+import { Mutex, Semaphore, Once } from "./locks";
 import { lift, type Gen } from "../../src/runtime/coroutine";
 
 class Chan extends FunctionBuilder {
@@ -122,4 +123,4 @@ class Chan extends FunctionBuilder {
   }
 }
 
-export { Chan };
+export { Chan, Mutex, Semaphore, Once };

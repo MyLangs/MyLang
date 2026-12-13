@@ -195,7 +195,7 @@ their bare name (`import "fs"`).
 | -------------- | ------------------------------------- | ---------------------------------------- |
 | `coreio`       | Printing and reading from the console | [README](library/coreio/README.md)       |
 | `time`         | Dates, durations, sleeping, timers    | [README](library/time/README.md)         |
-| `syncbox`      | Channels between tasks                | [README](library/syncbox/README.md)      |
+| `syncbox`      | Channels and locks between tasks      | [README](library/syncbox/README.md)      |
 | `events`       | Emitters, buses, signals, observables | [README](library/events/README.md)       |
 | `runtime`      | The scheduler that runs tasks         | [README](library/runtime/README.md)      |
 | **`test`**     | The built-in test framework           | [README](library/test/README.md)         |
@@ -1362,10 +1362,11 @@ The interpreter itself is plain, single-threaded code (no `async`/`await`, no Pr
   `Deadlock` error instead of the process silently exiting.
 - **Recursion depth is limited by memory, not by the JavaScript call stack.**
 
-`wait.all`, `wait.race`, `wait.any`, `wait.allSettled`, `runtime.Scheduler(n)` (a pool that runs at most
+`wait.all`, `wait.race`, `wait.any`, `wait.allSettled`, `wait.timeout`, `wait.each` (see
+[Waiting for tasks](#waiting-for-tasks-wait)), `runtime.Scheduler(n)` (a pool that runs at most
 `n` jobs at once; its methods return waitable task handles), `runtime.Spawn(fn)` (create now,
-`run()` later), `time.Delay`, `time.Interval`, `time.Timeout` and the `syncbox` channels are all
-built on the same scheduler.
+`run()` later), `time.Delay`, `time.Interval`, `time.Timeout` and the `syncbox` channels and
+locks are all built on the same scheduler.
 
 Internals (`src/runtime/`): `coroutine.ts` (generators + `park`/`tick` signals), `Trampoline.ts`
 (heap-allocated call stack of coroutines), `Scheduler.ts` (run queue, timers, preemption, cancellation),
@@ -1426,6 +1427,121 @@ coreio.print("Calculating...");
 var finalResult = wait calculationPromise;
 coreio.print("Result:", finalResult.result);
 ```
+
+### **Waiting for tasks (`wait`)**
+
+`wait task` and the `wait.*` functions park only the task that waits; every other task keeps
+running. Each `wait.*` function takes a list (`wait.all([a, b])`) or the tasks one by one
+(`wait.all(a, b)`).
+
+| Form                     | Gives                                                                   | When a task fails                                                         |
+| ------------------------ | ----------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `wait task`              | the settled task: `{ done, result, error, status, elapsed }`            | never throws: look at `status` and `error`                                |
+| `wait.all(tasks)`        | every result, in the order of the list                                  | throws the first failure, with `(index n)`, and cancels the rest          |
+| `wait.race(tasks)`       | the result of the first task to finish; **the others are cancelled**    | throws, if the first to finish failed                                     |
+| `wait.any(tasks)`        | the result of the first task to succeed; **the others are cancelled**   | skips it; only when all fail: `WAIT_ALL_FAILED` with every reason         |
+| `wait.allSettled(tasks)` | `{ status, value }` or `{ status, reason, error }` for each, in order   | never throws; `error` is the whole error (`name`, `code`), `reason` its text |
+| `wait.timeout(task, ms)` | the result, if the task finishes within `ms`                            | throws its error; too slow: the task is cancelled and `WAIT_TIMEOUT` thrown |
+| `wait.each(tasks)`       | `for (var done in wait.each(tasks))`: each task as it finishes          | never throws: an item is `{ index, status, result, error }`               |
+
+```mylang2
+import "coreio";
+import "time";
+
+func fetch(name, ms) {
+  return spawn {
+    time.Sleep(ms);
+    return $"{name} after {ms}ms";
+  };
+}
+
+// all: everything, in order
+coreio.print(wait.all([fetch("a", 30), fetch("b", 10)])); // ["a after 30ms", "b after 10ms"]
+
+// race: the fastest mirror wins, the slower requests are cancelled, not left running
+coreio.print(wait.race([fetch("eu", 40), fetch("us", 15)])); // "us after 15ms"
+
+// timeout: give up on a slow task, and stop it
+try {
+  wait.timeout(fetch("slow", 500), 50);
+} catch (e) {
+  coreio.print(e.code); // WAIT_TIMEOUT: the task did not finish in 50ms, so it was cancelled
+}
+
+// each: handle results as they arrive, fastest first
+for (var done in wait.each([fetch("x", 30), fetch("y", 5)])) {
+  coreio.print(done.index, done.status, done.result); // 1 fulfilled y…, then 0 fulfilled x…
+}
+```
+
+Which one to use:
+
+- the results of several tasks → `wait.all`; if some may fail and that is fine → `wait.allSettled`;
+- the first answer from several sources → `wait.race`, or `wait.any` to skip the ones that fail;
+- a limit on how long to wait → `wait.timeout`;
+- results that can be used one by one, without waiting for the slowest → `wait.each`.
+
+`wait.race` and `wait.any` need at least one task (with none they would wait for ever), and a
+value that is not a task is named with its place: `wait.all takes tasks made by spawn, got int
+(index 1)`. Leaving a `wait.each` loop with `break` leaves the remaining tasks running; cancel
+them with `task.cancel()` if they are no longer needed.
+
+### **spawn, wait and syncbox together**
+
+The three answer different questions:
+
+- **`spawn`** starts a task;
+- **`wait`** collects what tasks produce, once they finish;
+- **`syncbox`** coordinates tasks *while they run*: `Chan` passes values between them, `Mutex`
+  lets one task at a time through a piece of code, `Semaphore(n)` lets at most `n` through, and
+  `Once` runs an initialisation once however many tasks ask for it.
+
+| You need to                                        | Use                                                   |
+| -------------------------------------------------- | ----------------------------------------------------- |
+| the results of tasks                               | `wait task`, `wait.all`, `wait.allSettled`            |
+| the first answer, or a time limit                  | `wait.race`, `wait.any`, `wait.timeout`               |
+| results as they come                               | `wait.each`                                           |
+| a stream of values from a running task             | `syncbox.Chan`                                        |
+| one task at a time through code that waits         | `syncbox.Mutex`                                       |
+| at most `n` at a time through one piece of code    | `syncbox.Semaphore(n)`                                |
+| at most `n` whole jobs at a time                   | `runtime.Scheduler(n)`                                |
+| something set up once, on first use                | `syncbox.Once`                                        |
+
+**Where tasks switch.** One task runs at a time, and another can only run where the first one
+waits: `wait`, `time.Sleep`, a channel, a lock, file or network I/O, or a long loop being
+preempted. Code with no such point in it cannot be interrupted, so it needs no lock:
+
+```mylang2
+import "syncbox";
+import "time";
+
+var stats = { hits: 0 };
+var mu = syncbox.Mutex();
+
+func count() {
+  stats.hits++;              // no wait inside: no other task can run in between, no lock needed
+}
+
+func countSlowly() {
+  mu.lock();
+  defer mu.unlock();         // released however the function ends, cancellation included
+  var hits = stats.hits;
+  time.Sleep(10);            // another task may run here: without the lock it would read the
+  stats.hits = hits + 1;     // same `hits`, and one of the two updates would be lost
+}
+```
+
+**Cancelling and locks work together.** `task.cancel()` — and so `wait.race`, `wait.any` and
+`wait.timeout`, which cancel the tasks they give up on — unwinds the task and runs its `defer`s,
+so a lock taken as `mu.lock(); defer mu.unlock();` is always given back. A task cancelled while
+it is still waiting for a lock or a permit simply leaves the queue.
+
+**Deadlocks are reported.** Holding a lock while waiting for a task that needs the same lock stops
+the program with `Deadlock: every task is blocked`; locking a `Mutex` the task already holds is
+refused at once (`MUTEX_REENTRANT`). Release a lock before waiting for other tasks.
+
+**Threads.** `syncbox` and `wait` work between the tasks of one thread. Workers (`workers`) share
+no memory, so they need no locks: they exchange copied messages.
 
 ### **Module System**
 

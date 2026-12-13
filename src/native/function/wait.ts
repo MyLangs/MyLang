@@ -1,15 +1,19 @@
 import { Spawn } from "../../runtime/Spawn";
 import { Environment } from "../../Environment";
 import { type StmtType } from "../../ast/StmtType";
-import { BaseError } from "../../errors/BaseError";
 import { FunctionBuilder } from "../../../library/FunctionBuilder";
 import {
   SpawnQueueError,
   SpawnQueueCodeError,
 } from "../../errors/runtime/SpawnQueueError";
 import { type Gen, park } from "../../runtime/coroutine";
+import { runtime } from "../../runtime/Runtime";
+import { isTypeArgs } from "../../../library/utils/utils";
 
 abstract class WaitBuilder extends FunctionBuilder {
+  /** The name after `wait.`, for messages. */
+  protected abstract readonly method: string;
+
   constructor(args: any[], astArgs: StmtType[], environment: Environment) {
     super(args, astArgs, environment);
   }
@@ -21,36 +25,86 @@ abstract class WaitBuilder extends FunctionBuilder {
     };
   }
 
-  protected collect(): { value: any; handler: Spawn<any> }[] {
-    const tasks: any[] =
+  protected refuse(code: SpawnQueueCodeError, format: Record<string, any>) {
+    return new SpawnQueueError(code, {
+      method: this.method,
+      ...format,
+      files: this.environment.get("import").paths,
+    });
+  }
+
+  /** The tasks of `wait.x([a, b])` or `wait.x(a, b)`; `atLeastOne` for those that pick one. */
+  protected collect(atLeastOne = false): Spawn<any>[] {
+    const list: any[] =
       this.args.length === 1 && Array.isArray(this.args[0])
         ? this.args[0]
         : this.args;
 
-    return tasks.map((value) => {
-      const handler = value?.[Environment.SpawnQueueSymbol];
+    if (atLeastOne && list.length === 0) {
+      throw this.refuse(SpawnQueueCodeError.WaitEmpty, {});
+    }
 
-      if (!(handler instanceof Spawn)) {
-        throw new SpawnQueueError(SpawnQueueCodeError.ValueIsNotSpawn);
-      }
+    return list.map((value, index) => this.task(value, ` (index ${index})`));
+  }
 
-      return { value, handler };
+  protected task(value: any, at = ""): Spawn<any> {
+    const handler = value?.[Environment.SpawnQueueSymbol];
+
+    if (!(handler instanceof Spawn)) {
+      throw this.refuse(SpawnQueueCodeError.WaitNeedsTasks, {
+        type: isTypeArgs(value),
+        at,
+      });
+    }
+
+    return handler;
+  }
+
+  /** Park until `pick` chooses a settled task (it is asked again after each one settles). */
+  protected *first(
+    tasks: Spawn<any>[],
+    pick: (task: Spawn<any>, settled: number) => boolean,
+  ): Gen<Spawn<any> | null> {
+    return yield park<Spawn<any> | null>((wake) => {
+      let settled = 0;
+      let done = false;
+
+      const unsubscribe = tasks.map((task) =>
+        task.onSettled(() => {
+          if (done) return;
+
+          settled++;
+
+          if (pick(task, settled)) {
+            done = true;
+            wake(task);
+          } else if (settled === tasks.length) {
+            done = true;
+            wake(null);
+          }
+        }),
+      );
+
+      return () => unsubscribe.forEach((off) => off());
     });
   }
 }
 
+/** `wait.all(tasks)` - every result in order; the first failure cancels the rest. */
 class allWait extends WaitBuilder {
+  protected readonly method = "all";
+
   *call(): Gen<any[]> {
     const tasks = this.collect();
     const results: any[] = [];
 
     for (let i = 0; i < tasks.length; i++) {
-      const { handler } = tasks[i]!;
+      const handler = tasks[i]!;
 
       yield handler.join();
 
       if (handler.error) {
-        for (const { handler: rest } of tasks.slice(i)) rest.cancel();
+        for (const rest of tasks.slice(i)) rest.cancel();
 
         (handler.error as any).cause = { index: i };
         (handler.error as any).message += ` (index ${i})`;
@@ -64,85 +118,179 @@ class allWait extends WaitBuilder {
   }
 }
 
+/** `wait.race(tasks)` - the first to finish, success or failure; the others are cancelled. */
 class raceWait extends WaitBuilder {
+  protected readonly method = "race";
+
   *call(): Gen<any> {
-    const tasks = this.collect();
+    const tasks = this.collect(true);
+    const winner = (yield this.first(tasks, () => true))!;
 
-    const first: Spawn<any> = yield park<Spawn<any>>((wake) => {
-      const unsubscribe = tasks.map(({ handler }) =>
-        handler.onSettled(() => wake(handler)),
-      );
+    for (const task of tasks) task.cancel();
 
-      return () => unsubscribe.forEach((off) => off());
-    });
+    if (winner.error) throw winner.error;
 
-    if (first.error) throw first.error;
-
-    return first.result;
+    return winner.result;
   }
 }
 
+/** `wait.any(tasks)` - the first success; the others are cancelled. Fails only if all do. */
+class anyWait extends WaitBuilder {
+  protected readonly method = "any";
+
+  *call(): Gen<any> {
+    const tasks = this.collect(true);
+    const winner = yield this.first(
+      tasks,
+      (task) => task.status === "fulfilled",
+    );
+
+    if (!winner) {
+      throw this.refuse(SpawnQueueCodeError.WaitAllFailed, {
+        reasons: tasks
+          .map((task) =>
+            task.status === "cancelled"
+              ? "cancelled"
+              : ((task.error as Error)?.message ?? String(task.error)),
+          )
+          .join("; "),
+      });
+    }
+
+    for (const task of tasks) task.cancel();
+
+    return winner.result;
+  }
+}
+
+/** `wait.allSettled(tasks)` - how each one ended; never throws. */
 class allSettledWait extends WaitBuilder {
+  protected readonly method = "allSettled";
+
   *call(): Gen<any[]> {
     const tasks = this.collect();
-    const results: {
-      status: "fulfilled" | "rejected" | "pending" | "cancelled";
-      reason?: string;
-      value?: any;
-    }[] = [];
+    const results: Record<string, any>[] = [];
 
-    for (const { handler } of tasks) {
-      yield handler.join();
+    for (const task of tasks) {
+      yield task.join();
 
-      if (handler.error) {
+      if (task.error) {
         results.push({
-          status: handler.status,
-          reason: (handler.error as Error).message,
+          status: task.status,
+          reason: (task.error as Error).message,
+          error: task.error,
         });
         continue;
       }
 
-      results.push({ status: handler.status, value: handler.result });
+      results.push({ status: task.status, value: task.result });
     }
 
     return results;
   }
 }
 
-class anyWait extends WaitBuilder {
-  *call(): Gen<any> {
-    const tasks = this.collect();
+/**
+ * `wait.timeout(task, ms)` - its result if it finishes in time; otherwise the task is
+ * cancelled and a `WAIT_TIMEOUT` error is thrown. A failure of the task is thrown as is.
+ */
+class timeoutWait extends WaitBuilder {
+  protected readonly method = "timeout";
 
-    if (tasks.length === 0) {
-      throw super.throwErrorFormatters(
-        new BaseError("All promises were rejected"),
+  *call(): Gen<any> {
+    const [value, ms] = this.args;
+    const task = this.task(value);
+
+    this.assertNumber(ms, "ms");
+
+    if (ms < 0) {
+      throw this.throwErrorFormatters(
+        new Error(`wait.timeout needs 0 or more milliseconds, got ${ms}`),
       );
     }
 
-    const winner: Spawn<any> | null = yield park<Spawn<any> | null>((wake) => {
-      let failed = 0;
+    const finished: boolean = yield park<boolean>((wake) => {
+      const stopTimer = runtime.scheduler.after(ms, () => wake(false));
+      const unsubscribe = task.onSettled(() => {
+        stopTimer();
+        wake(true);
+      });
 
-      const unsubscribe = tasks.map(({ handler }) =>
-        handler.onSettled(() => {
-          if (handler.status === "fulfilled") {
-            wake(handler);
-          } else if (++failed === tasks.length) {
-            wake(null);
-          }
-        }),
-      );
-
-      return () => unsubscribe.forEach((off) => off());
+      return () => {
+        stopTimer();
+        unsubscribe();
+      };
     });
 
-    if (!winner) {
-      throw super.throwErrorFormatters(
-        new BaseError("All promises were rejected"),
-      );
+    if (!finished) {
+      task.cancel();
+      throw this.refuse(SpawnQueueCodeError.WaitTimeout, { ms });
     }
 
-    return winner.result;
+    if (task.error) throw task.error;
+
+    return task.result;
   }
 }
 
-export { allWait, raceWait, allSettledWait, anyWait };
+/**
+ * `for (var done in wait.each(tasks))` - each task as it finishes, fastest first:
+ * `{ index, status, result, error }`. A failure is an item, not a throw; leaving the
+ * loop early leaves the remaining tasks running.
+ */
+class eachWait extends WaitBuilder {
+  protected readonly method = "each";
+
+  call() {
+    const tasks = this.collect();
+
+    return {
+      *[Environment.SymbolCoIterator](
+        visit: (value: any) => Gen<boolean | void>,
+      ): Gen<void> {
+        const finished: number[] = [];
+        let notify: (() => void) | null = null;
+
+        const unsubscribe = tasks.map((task, index) =>
+          task.onSettled(() => {
+            finished.push(index);
+            notify?.();
+          }),
+        );
+
+        try {
+          for (let delivered = 0; delivered < tasks.length; delivered++) {
+            if (finished.length === 0) {
+              yield park<void>((wake) => {
+                notify = () => {
+                  notify = null;
+                  wake();
+                };
+
+                return () => {
+                  notify = null;
+                };
+              });
+            }
+
+            const index = finished.shift()!;
+            const task = tasks[index]!;
+            const item = {
+              index,
+              status: task.status,
+              result: task.result,
+              error: task.error,
+            };
+
+            if ((yield visit(item)) === false) return;
+          }
+        } finally {
+          unsubscribe.forEach((off) => off());
+        }
+      },
+      [Environment.SymbolFormatedText]: `wait.each { ${tasks.length} tasks }`,
+    };
+  }
+}
+
+export { allWait, raceWait, allSettledWait, anyWait, timeoutWait, eachWait };

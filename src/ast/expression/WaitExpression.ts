@@ -1,6 +1,7 @@
 import { StmtType } from "../StmtType";
 import { type Position } from "../../lexer/token/Position";
 import { Environment } from "../../Environment";
+import { isTypeArgs } from "../../../library/utils/utils";
 import { Spawn } from "../../runtime/Spawn";
 import {
   SpawnQueueError,
@@ -24,7 +25,10 @@ class WaitExpression extends StmtType {
     const spawnHandler = spawn?.[Environment.SpawnQueueSymbol];
 
     if (!(spawnHandler instanceof Spawn)) {
-      throw new SpawnQueueError(SpawnQueueCodeError.ValueIsNotSpawn);
+      throw new SpawnQueueError(SpawnQueueCodeError.ValueIsNotSpawn, {
+        type: isTypeArgs(spawn),
+        files: score.get("import").paths,
+      });
     }
 
     yield spawnHandler.join();

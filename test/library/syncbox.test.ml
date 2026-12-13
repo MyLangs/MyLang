@@ -280,4 +280,231 @@ describe("syncbox: validation", func() {
   });
 });
 
+describe("syncbox: Mutex", func() {
+  func account() {
+    return { balance: 100 };
+  }
+
+  test("keeps two tasks from interleaving across a wait", func() {
+    var mu = syncbox.Mutex();
+    var safe = account();
+
+    func withdraw(amount) {
+      mu.lock();
+      defer mu.unlock();
+      var current = safe.balance;
+      time.Sleep(5);
+      safe.balance = current - amount;
+    }
+
+    wait.all([spawn { withdraw(30); }, spawn { withdraw(50); }]);
+
+    assert.equal(safe.balance, 20);
+    assert.isFalse(mu.isLocked());
+  });
+
+  test("without it the same code loses an update", func() {
+    var unsafe = account();
+
+    func withdraw(amount) {
+      var current = unsafe.balance;
+      time.Sleep(5);
+      unsafe.balance = current - amount;
+    }
+
+    wait.all([spawn { withdraw(30); }, spawn { withdraw(50); }]);
+
+    assert.notEqual(unsafe.balance, 20);
+  });
+
+  test("waiting tasks get the lock in the order they asked", func() {
+    var mu = syncbox.Mutex();
+    var order = [];
+    var tasks = [];
+
+    mu.lock();
+
+    for (var i in [1, 2, 3]) {
+      tasks[length(tasks)] = spawn {
+        mu.lock();
+        order[length(order)] = i;
+        mu.unlock();
+      };
+    }
+
+    time.Sleep(5);
+    mu.unlock();
+    wait.all(tasks);
+
+    assert.equal(order, [1, 2, 3]);
+  });
+
+  test("tryLock never waits", func() {
+    var mu = syncbox.Mutex();
+
+    assert.isTrue(mu.tryLock());
+    assert.isFalse(mu.tryLock());
+    mu.unlock();
+    assert.isFalse(mu.isLocked());
+  });
+
+  test("unlocking a free Mutex and locking it twice are errors", func() {
+    var mu = syncbox.Mutex();
+    var err = assert.throws(func() { mu.unlock(); }, "not locked");
+
+    assert.equal(err.name, "SyncError");
+    assert.equal(err.code, "MUTEX_NOT_LOCKED");
+
+    mu.lock();
+    assert.throws(func() { mu.lock(); }, "not reentrant");
+    mu.unlock();
+  });
+
+  test("a task cancelled while it waits does not keep the lock", func() {
+    var mu = syncbox.Mutex();
+    var ran = false;
+
+    mu.lock();
+
+    var waiter = spawn { mu.lock(); ran = true; };
+
+    time.Sleep(5);
+    waiter.cancel();
+    mu.unlock();
+    time.Sleep(5);
+
+    assert.isFalse(ran);
+    assert.isFalse(mu.isLocked());
+  });
+
+  test("a task cancelled while it holds the lock releases it through defer", func() {
+    var mu = syncbox.Mutex();
+    var holder = spawn {
+      mu.lock();
+      defer mu.unlock();
+      time.Sleep(100);
+    };
+
+    time.Sleep(5);
+    assert.isTrue(mu.isLocked());
+    holder.cancel();
+    time.Sleep(5);
+    assert.isFalse(mu.isLocked());
+  });
+
+  test("wait.race cancelling a holder frees the lock as well", func() {
+    var mu = syncbox.Mutex();
+    var holder = spawn {
+      mu.lock();
+      defer mu.unlock();
+      time.Sleep(100);
+    };
+    var quick = spawn { time.Sleep(5); return "quick"; };
+
+    assert.equal(wait.race([holder, quick]), "quick");
+    time.Sleep(5);
+    assert.isFalse(mu.isLocked());
+  });
+});
+
+describe("syncbox: Semaphore", func() {
+  test("lets at most n tasks in at once", func() {
+    var sem = syncbox.Semaphore(2);
+    var running = 0;
+    var peak = 0;
+    var jobs = [];
+
+    for (var i in [1, 2, 3, 4, 5]) {
+      jobs[length(jobs)] = spawn {
+        sem.acquire();
+        defer sem.release();
+        running++;
+        if (running > peak) {
+          peak = running;
+        }
+        time.Sleep(10);
+        running--;
+      };
+    }
+
+    wait.all(jobs);
+
+    assert.equal(peak, 2);
+    assert.equal(sem.available(), 2);
+  });
+
+  test("tryAcquire and available", func() {
+    var sem = syncbox.Semaphore(1);
+
+    assert.equal(sem.available(), 1);
+    assert.isTrue(sem.tryAcquire());
+    assert.isFalse(sem.tryAcquire());
+    assert.equal(sem.available(), 0);
+    sem.release();
+    assert.equal(sem.available(), 1);
+  });
+
+  test("a release without an acquire is an error", func() {
+    var err = assert.throws(func() { syncbox.Semaphore(1).release(); }, "no permit taken");
+
+    assert.equal(err.code, "SEMAPHORE_RELEASE");
+  });
+
+  test("the size must be a whole number from 1", func() {
+    assert.throws(func() { syncbox.Semaphore(0); }, "1 or more, got 0");
+    assert.throws(func() { syncbox.Semaphore(1.5); }, "got 1.5");
+    assert.throws(func() { syncbox.Semaphore("2"); }, "got a string");
+  });
+
+  test("a task cancelled while it waits gives its turn to the next", func() {
+    var sem = syncbox.Semaphore(1);
+
+    sem.acquire();
+
+    var cancelled = spawn { sem.acquire(); };
+    var next = spawn { sem.acquire(); return "next"; };
+
+    time.Sleep(5);
+    cancelled.cancel();
+    sem.release();
+
+    assert.equal(wait.timeout(next, 200), "next");
+  });
+});
+
+describe("syncbox: Once", func() {
+  test("runs the function once and gives every caller its result", func() {
+    var once = syncbox.Once();
+    var loads = 0;
+
+    func config() {
+      return once.do(func() {
+        loads++;
+        time.Sleep(10);
+        return { port: 8080 };
+      });
+    }
+
+    var both = wait.all([spawn { return config(); }, spawn { return config(); }]);
+
+    assert.equal(both, [{ port: 8080 }, { port: 8080 }]);
+    assert.equal(config(), { port: 8080 });
+    assert.equal(loads, 1);
+    assert.isTrue(once.done());
+  });
+
+  test("a failure goes to the caller and the next do tries again", func() {
+    var once = syncbox.Once();
+
+    assert.throws(func() { once.do(func() { throw "boom"; }); }, "boom");
+    assert.isFalse(once.done());
+    assert.equal(once.do(func() { return "ok"; }), "ok");
+    assert.isTrue(once.done());
+  });
+
+  test("do needs a function", func() {
+    assert.throws(func() { syncbox.Once().do(5); });
+  });
+});
+
 finish("syncbox");
