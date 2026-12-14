@@ -131,7 +131,9 @@ function toText(value: any): string {
     return String(value);
   }
 
-  const [shown] = formattersText([value]);
+  // a value with a text of its own gives that text, anything else a list of one
+  const text = formattersText([value]);
+  const shown = typeof text === "string" ? text : text[0];
 
   return typeof shown === "string"
     ? shown

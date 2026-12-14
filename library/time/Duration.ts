@@ -2,7 +2,18 @@ import { TimeMethodBuilder } from "./TimeBuilder";
 import { Environment } from "../../src/Environment";
 import { isTypeArgs } from "../utils/utils";
 
-class Duration extends TimeMethodBuilder {
+abstract class DurationBuilder extends TimeMethodBuilder {
+  /** A duration made by this library, as opposed to a number of milliseconds. */
+  protected isDuration(value: any): boolean {
+    return (
+      value !== null &&
+      typeof value === "object" &&
+      Object.hasOwn(value, "totalMilliseconds")
+    );
+  }
+}
+
+class Duration extends DurationBuilder {
   override call() {
     const [milliseconds = 0] = this.args;
 
@@ -39,13 +50,13 @@ class Duration extends TimeMethodBuilder {
 
       totalDays: totalMs / (1000 * 60 * 60 * 24),
 
-      days: class extends TimeMethodBuilder {
+      days: class extends DurationBuilder {
         override call() {
           return Math.floor(Math.abs(totalMs) / (1000 * 60 * 60 * 24));
         }
       },
 
-      hours: class extends TimeMethodBuilder {
+      hours: class extends DurationBuilder {
         override call() {
           return Math.floor(
             (Math.abs(totalMs) % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60),
@@ -53,7 +64,7 @@ class Duration extends TimeMethodBuilder {
         }
       },
 
-      minutes: class extends TimeMethodBuilder {
+      minutes: class extends DurationBuilder {
         override call() {
           return Math.floor(
             (Math.abs(totalMs) % (1000 * 60 * 60)) / (1000 * 60),
@@ -61,22 +72,22 @@ class Duration extends TimeMethodBuilder {
         }
       },
 
-      seconds: class extends TimeMethodBuilder {
+      seconds: class extends DurationBuilder {
         override call() {
           return Math.floor((Math.abs(totalMs) % (1000 * 60)) / 1000);
         }
       },
 
-      milliseconds: class extends TimeMethodBuilder {
+      milliseconds: class extends DurationBuilder {
         override call() {
           return Math.floor(Math.abs(totalMs) % 1000);
         }
       },
 
-      add: class extends TimeMethodBuilder {
+      add: class extends DurationBuilder {
         override call() {
           const [other] = this.args;
-          if (typeof other === "object" && "totalMilliseconds" in other) {
+          if (this.isDuration(other)) {
             return new Duration(
               [totalMs + other.totalMilliseconds],
               [],
@@ -89,10 +100,10 @@ class Duration extends TimeMethodBuilder {
         }
       },
 
-      subtract: class extends TimeMethodBuilder {
+      subtract: class extends DurationBuilder {
         override call() {
           const [other] = this.args;
-          if (typeof other === "object" && "totalMilliseconds" in other) {
+          if (this.isDuration(other)) {
             return new Duration(
               [totalMs - other.totalMilliseconds],
               [],
@@ -105,7 +116,7 @@ class Duration extends TimeMethodBuilder {
         }
       },
 
-      multiply: class extends TimeMethodBuilder {
+      multiply: class extends DurationBuilder {
         override call() {
           const [factor] = this.args;
           this.validateNumber(factor, "factor");
@@ -113,7 +124,7 @@ class Duration extends TimeMethodBuilder {
         }
       },
 
-      divide: class extends TimeMethodBuilder {
+      divide: class extends DurationBuilder {
         override call() {
           const [divisor] = this.args;
           this.validateNumber(divisor, "divisor");
@@ -124,10 +135,10 @@ class Duration extends TimeMethodBuilder {
         }
       },
 
-      isEqual: class extends TimeMethodBuilder {
+      isEqual: class extends DurationBuilder {
         override call() {
           const [other] = this.args;
-          if (typeof other === "object" && "totalMilliseconds" in other) {
+          if (this.isDuration(other)) {
             return totalMs === other.totalMilliseconds;
           } else {
             this.validateNumber(other, "duration");
@@ -136,10 +147,10 @@ class Duration extends TimeMethodBuilder {
         }
       },
 
-      isLessThan: class extends TimeMethodBuilder {
+      isLessThan: class extends DurationBuilder {
         override call() {
           const [other] = this.args;
-          if (typeof other === "object" && "totalMilliseconds" in other) {
+          if (this.isDuration(other)) {
             return totalMs < other.totalMilliseconds;
           } else {
             this.validateNumber(other, "duration");
@@ -148,10 +159,10 @@ class Duration extends TimeMethodBuilder {
         }
       },
 
-      isGreaterThan: class extends TimeMethodBuilder {
+      isGreaterThan: class extends DurationBuilder {
         override call() {
           const [other] = this.args;
-          if (typeof other === "object" && "totalMilliseconds" in other) {
+          if (this.isDuration(other)) {
             return totalMs > other.totalMilliseconds;
           } else {
             this.validateNumber(other, "duration");
@@ -160,37 +171,37 @@ class Duration extends TimeMethodBuilder {
         }
       },
 
-      isPositive: class extends TimeMethodBuilder {
+      isPositive: class extends DurationBuilder {
         override call() {
           return totalMs > 0;
         }
       },
 
-      isNegative: class extends TimeMethodBuilder {
+      isNegative: class extends DurationBuilder {
         override call() {
           return totalMs < 0;
         }
       },
 
-      isZero: class extends TimeMethodBuilder {
+      isZero: class extends DurationBuilder {
         override call() {
           return totalMs === 0;
         }
       },
 
-      abs: class extends TimeMethodBuilder {
+      abs: class extends DurationBuilder {
         override call() {
           return new Duration([Math.abs(totalMs)], [], this.environment).call();
         }
       },
 
-      negate: class extends TimeMethodBuilder {
+      negate: class extends DurationBuilder {
         override call() {
           return new Duration([-totalMs], [], this.environment).call();
         }
       },
 
-      format: class extends TimeMethodBuilder {
+      format: class extends DurationBuilder {
         override call() {
           const [template = "HH:mm:ss"] = this.args;
           this.validateString(template, "template");
@@ -225,7 +236,7 @@ class Duration extends TimeMethodBuilder {
         }
       },
 
-      toString: class extends TimeMethodBuilder {
+      toString: class extends DurationBuilder {
         override call() {
           const isNegative = totalMs < 0;
           const absMs = Math.abs(totalMs);

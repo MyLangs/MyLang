@@ -1,3 +1,4 @@
+import { plainError } from "../errors/hostError";
 import { BaseError } from "../errors/BaseError";
 import type { Scheduler } from "./Scheduler";
 import { Trampoline } from "./Trampoline";
@@ -82,9 +83,21 @@ function* lift<T = any>(value: any): Gen<T> {
   return value;
 }
 
-/** Run a native function builder (`new fn(args, astArgs, env)`) which may be sync or a generator. */
+/**
+ * Run a native function builder (`new fn(args, astArgs, env)`) which may be sync or a
+ * generator. An error of the engine itself never reaches the program in its own words.
+ */
 function* callNative<T = any>(builder: { call(): any }): Gen<T> {
-  return yield lift<T>(builder.call());
+  try {
+    const value = builder.call();
+
+    if (isGenerator(value)) return yield value;
+    if (value instanceof Promise) return yield hostAwait(value);
+
+    return value;
+  } catch (error) {
+    throw plainError(error, builder.constructor.name);
+  }
 }
 
 /**

@@ -1,6 +1,8 @@
 import { FunctionBuilder, FunctionBuilderCodeError } from "../FunctionBuilder";
 import { Environment } from "../../src/Environment";
-import { type StmtType } from "../../src/ast/StmtType";
+import { StmtType } from "../../src/ast/StmtType";
+import { put } from "../kernel/data";
+import { memberNames } from "../../src/runtime/members";
 import { isTypeArgs } from "../utils/utils";
 import { type Gen, lift } from "../../src/runtime/coroutine";
 
@@ -129,7 +131,7 @@ class Parse extends JsonMethodBuilder {
           if (revived === undefined) {
             delete value[childKey];
           } else {
-            value[childKey] = revived;
+            put(value, childKey, revived);
           }
         }
       }
@@ -174,7 +176,8 @@ class Stringify extends JsonMethodBuilder {
         ]);
       }
 
-      if (isTypeArgs(current) === "function") {
+      // a struct type is code as well, not data
+      if (isTypeArgs(current) === "function" || current instanceof StmtType) {
         return undefined;
       }
 
@@ -201,11 +204,11 @@ class Stringify extends JsonMethodBuilder {
 
         const out: Record<string, any> = {};
 
-        for (const childKey of Object.keys(current)) {
+        for (const childKey of memberNames(current)) {
           const child = yield prepare(current, childKey);
 
           if (child !== undefined) {
-            out[childKey] = child;
+            put(out, childKey, child);
           }
         }
 

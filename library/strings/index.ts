@@ -1,3 +1,5 @@
+import { toText } from "../coreio/formatters";
+import { elementText } from "../kernel/data";
 import { FunctionBuilder, FunctionBuilderCodeError } from "../FunctionBuilder";
 import { Environment } from "../../src/Environment";
 import { type StmtType } from "../../src/ast/StmtType";
@@ -104,7 +106,7 @@ class Concat extends StringMethodBuilder {
   override call() {
     const [str, ...strings] = this.args;
     this.validateString(str);
-    return str.concat(...strings);
+    return str + strings.map(toText).join("");
   }
 }
 
@@ -122,7 +124,7 @@ class Includes extends StringMethodBuilder {
   override call() {
     const [str, searchString, position] = this.args;
     this.validateString(str);
-    return str.includes(searchString, position);
+    return str.includes(toText(searchString), position);
   }
 }
 
@@ -130,7 +132,7 @@ class IndexOf extends StringMethodBuilder {
   override call() {
     const [str, searchValue, fromIndex] = this.args;
     this.validateString(str);
-    return str.indexOf(searchValue, fromIndex);
+    return str.indexOf(toText(searchValue), fromIndex);
   }
 }
 
@@ -138,7 +140,7 @@ class LastIndexOf extends StringMethodBuilder {
   override call() {
     const [str, searchValue, fromIndex] = this.args;
     this.validateString(str);
-    return str.lastIndexOf(searchValue, fromIndex);
+    return str.lastIndexOf(toText(searchValue), fromIndex);
   }
 }
 
@@ -146,7 +148,7 @@ class StartsWith extends StringMethodBuilder {
   override call() {
     const [str, searchString, position] = this.args;
     this.validateString(str);
-    return str.startsWith(searchString, position);
+    return str.startsWith(toText(searchString), position);
   }
 }
 
@@ -154,14 +156,16 @@ class EndsWith extends StringMethodBuilder {
   override call() {
     const [str, searchString, endPosition] = this.args;
     this.validateString(str);
-    return str.endsWith(searchString, endPosition);
+    return str.endsWith(toText(searchString), endPosition);
   }
 }
 
 class Replace extends StringMethodBuilder {
   override *call(): Gen<any> {
-    const [str, searchValue, replaceValue] = this.args;
+    const [str, search, replaceValue] = this.args;
     this.validateString(str);
+
+    const searchValue = toText(search);
 
     if (isTypeArgs(replaceValue) === "function") {
       const index = str.indexOf(searchValue);
@@ -171,19 +175,21 @@ class Replace extends StringMethodBuilder {
       const replacement = yield lift(this.executeCallback(replaceValue, args));
       return yield lift(
         str.slice(0, index) +
-          replacement +
+          toText(replacement) +
           str.slice(index + searchValue.length),
       );
     }
 
-    return yield lift(str.replace(searchValue, replaceValue));
+    return yield lift(str.replace(searchValue, toText(replaceValue)));
   }
 }
 
 class ReplaceAll extends StringMethodBuilder {
   override *call(): Gen<any> {
-    const [str, searchValue, replaceValue] = this.args;
+    const [str, search, replaceValue] = this.args;
     this.validateString(str);
+
+    const searchValue = toText(search);
 
     if (isTypeArgs(replaceValue) === "function") {
       if (searchValue === "") return yield lift(str);
@@ -209,13 +215,13 @@ class ReplaceAll extends StringMethodBuilder {
         );
         result =
           result.slice(0, index) +
-          replacement +
+          toText(replacement) +
           result.slice(index + searchValue.length);
       }
       return result;
     }
 
-    return yield lift(str.replaceAll(searchValue, replaceValue));
+    return yield lift(str.replaceAll(searchValue, toText(replaceValue)));
   }
 }
 
@@ -265,7 +271,7 @@ class Join extends StringMethodBuilder {
       );
     }
 
-    return items.join(separator ?? " ");
+    return elementText(items, toText(separator ?? " "));
   }
 }
 
@@ -349,7 +355,7 @@ class ToLocaleLowerCase extends StringMethodBuilder {
   override call() {
     const [str, locales] = this.args;
     this.validateString(str);
-    return str.toLocaleLowerCase(locales);
+    return str.toLocaleLowerCase(locales ?? undefined);
   }
 }
 
@@ -357,7 +363,7 @@ class ToLocaleUpperCase extends StringMethodBuilder {
   override call() {
     const [str, locales] = this.args;
     this.validateString(str);
-    return str.toLocaleUpperCase(locales);
+    return str.toLocaleUpperCase(locales ?? undefined);
   }
 }
 
@@ -394,7 +400,11 @@ class LocaleCompare extends StringMethodBuilder {
   override call() {
     const [str, compareString, locales, options] = this.args;
     this.validateString(str);
-    return str.localeCompare(compareString, locales, options);
+    return str.localeCompare(
+      toText(compareString),
+      locales ?? undefined,
+      options ?? undefined,
+    );
   }
 }
 
@@ -544,7 +554,7 @@ class ValueOf extends StringMethodBuilder {
 class ToString extends StringMethodBuilder {
   override call() {
     const [str] = this.args;
-    return str.toString();
+    return Array.isArray(str) ? elementText(str) : toText(str);
   }
 }
 

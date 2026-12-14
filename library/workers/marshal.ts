@@ -19,6 +19,9 @@
  * guarantee: it is honoured where it saves something and ignored where it would be unsafe.
  */
 
+import { memberNames } from "../../src/runtime/members";
+import { StmtType } from "../../src/ast/StmtType";
+import { put } from "../kernel/data";
 import { unwrapBuffer, toBytes } from "../kernel/buffers";
 import { type Environment } from "../../src/Environment";
 
@@ -97,6 +100,9 @@ function marshal(value: any, transfer = false): Marshalled {
       return typeof current === "function" ? null : current;
     }
 
+    // neither can a function or a struct type written in the program
+    if (current instanceof StmtType) return null;
+
     const already = seen.get(current);
 
     if (already !== undefined) return already;
@@ -137,13 +143,13 @@ function marshal(value: any, transfer = false): Marshalled {
 
     seen.set(current, out);
 
-    for (const key of Object.keys(current)) {
+    for (const key of memberNames(current)) {
       const member = current[key];
 
       // a member class is part of the value's interface, not its data
       if (typeof member === "function") continue;
 
-      out[key] = walk(member);
+      put(out, key, walk(member));
     }
 
     return out;
@@ -169,12 +175,13 @@ function unmarshal(value: any, environment: Environment): any {
 
   const binary = (value as Record<string, any>)[BINARY_MARK];
 
-  if (binary !== undefined) return toBytes(binary, environment);
+  // only `marshal` puts raw bytes there; the same name in a message of the program is data
+  if (binary instanceof Uint8Array) return toBytes(binary, environment);
 
   const out: Record<string, any> = {};
 
   for (const key of Object.keys(value)) {
-    out[key] = unmarshal(value[key], environment);
+    put(out, key, unmarshal(value[key], environment));
   }
 
   return out;

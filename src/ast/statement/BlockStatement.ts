@@ -42,6 +42,7 @@ class BlockStatement extends StmtType {
   *evaluate(score: Environment): Gen<any> {
     let deferenceCall: Deferred[] | null = null;
     let bodyFailure: { error: any } | null = null;
+    const position = runtime.position();
 
     try {
       try {
@@ -98,6 +99,9 @@ class BlockStatement extends StmtType {
         return;
       }
 
+      // the deferred code runs in this block, not where the error happened
+      runtime.returnTo(position);
+
       const _isBreak = runtime.isBreak;
       const _isReturn = runtime.isReturn;
       const _isContinue = runtime.isContinue;
@@ -117,6 +121,8 @@ class BlockStatement extends StmtType {
             yield lift(deferredCall(deferScore));
           }
         } catch (error) {
+          runtime.returnTo(position);
+
           if (bodyFailure) {
             suppress(bodyFailure.error, error);
           } else if (deferFailure) {
@@ -135,7 +141,12 @@ class BlockStatement extends StmtType {
       });
 
       if (bodyFailure) throw bodyFailure.error;
-      if (deferFailure) throw deferFailure.error;
+
+      if (deferFailure) {
+        // the error takes the place of the `return`, `break` or `continue` on its way
+        runtime.resetAll();
+        throw deferFailure.error;
+      }
     }
   }
 }

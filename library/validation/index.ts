@@ -22,6 +22,9 @@
  * between libraries. Nothing here touches the outside world: no permissions, no waiting.
  */
 
+import { memberNames } from "../../src/runtime/members";
+import { put } from "../kernel/data";
+import { toText } from "../coreio/formatters";
 import { FunctionBuilder } from "../FunctionBuilder";
 import { Environment } from "../../src/Environment";
 import { type StmtType } from "../../src/ast/StmtType";
@@ -125,7 +128,7 @@ abstract class ValidationMethodBuilder extends FunctionBuilder {
       nullable: opts.nullable === true,
     };
 
-    if ("fallback" in opts) schema.fallback = opts.fallback;
+    if (Object.hasOwn(opts, "fallback")) schema.fallback = opts.fallback;
     if (typeof opts.message === "string") schema.message = opts.message;
     if (typeof opts.min === "number") schema.min = opts.min;
     if (typeof opts.max === "number") schema.max = opts.max;
@@ -271,7 +274,7 @@ function* validate(
           path,
           message:
             schema.message ??
-            `must be one of: ${schema.values!.map((entry) => String(entry)).join(", ")}`,
+            `must be one of: ${schema.values!.map((entry) => toText(entry)).join(", ")}`,
         });
       }
 
@@ -331,10 +334,11 @@ function* validate(
 
       const result: Record<string, any> = {};
       const fields = schema.fields ?? {};
+      const names = memberNames(value);
 
       for (const key of Object.keys(fields)) {
         const field = fields[key]!;
-        const present = Object.prototype.hasOwnProperty.call(value, key);
+        const present = names.includes(key);
 
         const checked = yield validate(
           builder,
@@ -344,11 +348,11 @@ function* validate(
           failures,
         );
 
-        if (present || checked !== undefined) result[key] = checked;
+        if (present || checked !== undefined) put(result, key, checked);
       }
 
       if (schema.strict) {
-        for (const key of Object.keys(value)) {
+        for (const key of memberNames(value)) {
           if (!Object.prototype.hasOwnProperty.call(fields, key)) {
             failures.push({
               path: joinPath(path, key),
@@ -357,9 +361,9 @@ function* validate(
           }
         }
       } else {
-        for (const key of Object.keys(value)) {
+        for (const key of memberNames(value)) {
           if (!Object.prototype.hasOwnProperty.call(fields, key)) {
-            result[key] = value[key];
+            put(result, key, value[key]);
           }
         }
       }
@@ -485,8 +489,8 @@ class ObjectSchema extends ValidationMethodBuilder {
     schema.fields = {};
     schema.strict = (options ?? {}).strict === true;
 
-    for (const key of Object.keys(fields)) {
-      schema.fields[key] = this.asSchema(fields[key], `fields.${key}`);
+    for (const key of memberNames(fields)) {
+      put(schema.fields, key, this.asSchema(fields[key], `fields.${key}`));
     }
 
     return wrap(schema);

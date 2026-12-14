@@ -1137,7 +1137,8 @@ class FSUtils extends FSMethodBuilder {
     return {
       copyDir: class extends FSMethodBuilder {
         override *call(): Gen<any> {
-          let [src, dest, options = {}] = this.args;
+          let [src, dest, settings] = this.args;
+          const options = this.optionsOf(settings);
 
           src = this.readPath(src, "src");
           dest = this.writePath(dest, "dest");
@@ -1162,7 +1163,8 @@ class FSUtils extends FSMethodBuilder {
 
       removeDir: class extends FSMethodBuilder {
         override *call(): Gen<any> {
-          let [dirPath, options = {}] = this.args;
+          let [dirPath, settings] = this.args;
+          const options = this.optionsOf(settings);
 
           dirPath = this.writePath(dirPath);
 
@@ -1285,13 +1287,19 @@ class FSUtils extends FSMethodBuilder {
 
       createTemp: class extends FSMethodBuilder {
         override *call(): Gen<any> {
-          const [prefix = "tmp-", suffix = "", dir] = this.args;
+          const [prefix, suffix, dir] = this.args;
+
+          for (const [name, value] of Object.entries({ prefix, suffix, dir })) {
+            if (value != null) this.assertString(value, name);
+          }
 
           const tmpDir = dir || os.tmpdir();
           const tmpPath = this.writePath(
             path.join(
               tmpDir,
-              prefix + crypto.randomBytes(12).toString("hex") + suffix,
+              (prefix ?? "tmp-") +
+                crypto.randomBytes(12).toString("hex") +
+                (suffix ?? ""),
             ),
           );
 
@@ -1311,7 +1319,8 @@ class FSUtils extends FSMethodBuilder {
 
       walk: class extends FSMethodBuilder {
         override *call(): Gen<any> {
-          let [dirPath, callback, options = {}] = this.args;
+          let [dirPath, callback, settings] = this.args;
+          const options = this.optionsOf(settings);
 
           dirPath = this.readPath(dirPath);
           this.validateFunction(callback);

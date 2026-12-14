@@ -320,6 +320,7 @@ class IsPortFree extends TCPMethodBuilder {
     const [port, host = "127.0.0.1"] = this.args;
 
     this.assertPort(port, "port");
+    this.assertString(host, "host");
     this.checkPermission("net", `${host}:${port}`);
 
     const probe = net.createServer();

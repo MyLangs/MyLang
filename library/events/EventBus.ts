@@ -29,7 +29,8 @@ class EventBus extends EventMethodBuilder {
     const self: any = {
       on: class extends EventMethodBuilder {
         override call() {
-          const [eventPattern, listener, options = {}] = this.args;
+          const [eventPattern, listener, settings] = this.args;
+          const options = this.optionsOf(settings);
           this.validateString(eventPattern);
           this.validateFunction(listener);
 
@@ -56,7 +57,8 @@ class EventBus extends EventMethodBuilder {
 
       once: class extends EventMethodBuilder {
         override call() {
-          const [eventPattern, listener, options = {}] = this.args;
+          const [eventPattern, listener, settings] = this.args;
+          const options = this.optionsOf(settings);
           this.validateString(eventPattern);
           this.validateFunction(listener);
 
@@ -82,7 +84,8 @@ class EventBus extends EventMethodBuilder {
 
       emit: class extends EventMethodBuilder {
         override *call(): Gen<any> {
-          const [eventName, data, options = {}] = this.args;
+          const [eventName, data, settings] = this.args;
+          const options = this.optionsOf(settings);
           this.validateString(eventName);
 
           const { namespace = "default", sync = false } = options;
@@ -198,7 +201,8 @@ class EventBus extends EventMethodBuilder {
 
       off: class extends EventMethodBuilder {
         override call() {
-          const [eventPattern, listener, options = {}] = this.args;
+          const [eventPattern, listener, settings] = this.args;
+          const options = this.optionsOf(settings);
           this.validateString(eventPattern);
 
           const { namespace = "default" } = options;

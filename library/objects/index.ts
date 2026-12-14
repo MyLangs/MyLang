@@ -3,7 +3,12 @@ import { Environment } from "../../src/Environment";
 import { type StmtType } from "../../src/ast/StmtType";
 import { isTypeArgs } from "../utils/utils";
 import { type Gen, lift } from "../../src/runtime/coroutine";
-import { assertReflectable } from "../../src/runtime/members";
+import {
+  assertReflectable,
+  isProgramObject,
+  memberNames,
+} from "../../src/runtime/members";
+import { cloneData, copyObject, keyOf, put } from "../kernel";
 
 abstract class ObjectMethodBuilder extends FunctionBuilder {
   constructor(args: any[], astArgs: StmtType[], environment: Environment) {
@@ -36,6 +41,26 @@ abstract class ObjectMethodBuilder extends FunctionBuilder {
         },
       );
     }
+  }
+
+  /** The target of a function that writes into it: an object of the program. */
+  protected validateTarget(obj: any): void {
+    this.validateObject(obj, "target");
+    this.reflect(obj);
+  }
+
+  /** Write a member; a member that cannot be changed is the library's error. */
+  protected put(target: any, key: string, value: any): void {
+    try {
+      put(target, key, value);
+    } catch (error) {
+      throw this.throwErrorFormatters(error as Error);
+    }
+  }
+
+  /** The names given to `pick` and `omit`. */
+  protected keySet(keys: any[]): string[] {
+    return keys.flat().map((key) => keyOf(this, key));
   }
 
   /** Reflection follows the rules of reading and assigning a member. */
@@ -78,11 +103,19 @@ abstract class ObjectMethodBuilder extends FunctionBuilder {
     this.validateObject(given, "properties");
 
     return Object.fromEntries(
-      Object.keys(given).map((prop) => [
+      memberNames(given).map((prop) => [
         prop,
         this.descriptor(obj, prop, given[prop]),
       ]),
     );
+  }
+
+  protected define(obj: any, descriptors: PropertyDescriptorMap): any {
+    try {
+      return Object.defineProperties(obj, descriptors);
+    } catch (error) {
+      throw this.throwErrorFormatters(error as Error);
+    }
   }
 
   protected validateFunction(func: any, argName: string = "callback"): void {
@@ -144,7 +177,7 @@ class Keys extends ObjectMethodBuilder {
     const [obj] = this.args;
     this.validateObject(obj);
 
-    return Object.keys(obj);
+    return memberNames(obj);
   }
 }
 
@@ -153,7 +186,7 @@ class Values extends ObjectMethodBuilder {
     const [obj] = this.args;
     this.validateObject(obj);
 
-    return Object.values(obj);
+    return memberNames(obj).map((key) => obj[key]);
   }
 }
 
@@ -162,7 +195,7 @@ class Entries extends ObjectMethodBuilder {
     const [obj] = this.args;
     this.validateObject(obj);
 
-    return Object.entries(obj);
+    return memberNames(obj).map((key) => [key, obj[key]]);
   }
 }
 
@@ -171,16 +204,29 @@ class FromEntries extends ObjectMethodBuilder {
     const [entries] = this.args;
     this.validateArray(entries, "entries");
 
-    return Object.fromEntries(entries);
+    const result = {};
+
+    for (const entry of entries) {
+      this.validateArray(entry, "entry");
+      this.put(result, keyOf(this, entry[0]), entry[1]);
+    }
+
+    return result;
   }
 }
 
 class Assign extends ObjectMethodBuilder {
   override call() {
     const [target, ...sources] = this.args;
-    this.validateObject(target, "target");
+    this.validateTarget(target);
 
-    return Object.assign(target, ...sources);
+    for (const source of sources) {
+      for (const key of memberNames(source)) {
+        this.put(target, key, source[key]);
+      }
+    }
+
+    return target;
   }
 }
 
@@ -190,14 +236,12 @@ class Create extends ObjectMethodBuilder {
 
     if (proto != null) this.reflect(proto);
 
-    const created = Object.create(proto ?? null);
+    // the language has no prototypes: a new object starts with the members of `proto`
+    const created = proto == null ? {} : copyObject(proto);
 
     return propertiesObject === undefined
       ? created
-      : Object.defineProperties(
-          created,
-          this.descriptors(created, propertiesObject),
-        );
+      : this.define(created, this.descriptors(created, propertiesObject));
   }
 }
 
@@ -207,11 +251,9 @@ class DefineProperty extends ObjectMethodBuilder {
     this.validateObject(obj);
     this.validateString(prop, "property");
 
-    return Object.defineProperty(
-      obj,
-      prop,
-      this.descriptor(obj, prop, descriptor),
-    );
+    return this.define(obj, {
+      [prop]: this.descriptor(obj, prop, descriptor),
+    });
   }
 }
 
@@ -221,8 +263,24 @@ class DefineProperties extends ObjectMethodBuilder {
     this.validateObject(obj);
     this.reflect(obj);
 
-    return Object.defineProperties(obj, this.descriptors(obj, properties));
+    return this.define(obj, this.descriptors(obj, properties));
   }
+}
+
+/** What a member is, as data: a getter of the host shows the value it gives. */
+function describe(obj: any, key: string): PropertyDescriptor | null {
+  const found = Object.getOwnPropertyDescriptor(obj, key);
+
+  if (!found) return null;
+
+  const { enumerable, configurable } = found;
+
+  return {
+    value: obj[key],
+    writable: found.writable ?? false,
+    enumerable: enumerable!,
+    configurable: configurable!,
+  };
 }
 
 class GetOwnPropertyDescriptor extends ObjectMethodBuilder {
@@ -232,7 +290,7 @@ class GetOwnPropertyDescriptor extends ObjectMethodBuilder {
     this.validateString(prop, "property");
     this.reflect(obj, prop);
 
-    return Object.getOwnPropertyDescriptor(obj, prop);
+    return describe(obj, prop);
   }
 }
 
@@ -242,7 +300,15 @@ class GetOwnPropertyDescriptors extends ObjectMethodBuilder {
     this.validateObject(obj);
     this.reflect(obj);
 
-    return Object.getOwnPropertyDescriptors(obj);
+    const result = {};
+
+    for (const key of Object.getOwnPropertyNames(obj)) {
+      const descriptor = describe(obj, key);
+
+      if (descriptor) this.put(result, key, descriptor);
+    }
+
+    return result;
   }
 }
 
@@ -281,51 +347,7 @@ class DeepClone extends ObjectMethodBuilder {
     const [obj] = this.args;
     this.validateObject(obj);
 
-    return this.deepCloneRecursive(obj, new WeakMap());
-  }
-
-  private deepCloneRecursive(obj: any, visited: WeakMap<any, any>): any {
-    if (obj === null || typeof obj !== "object") return obj;
-
-    if (visited.has(obj)) return visited.get(obj);
-
-    if (obj instanceof Date) return new Date(obj.getTime());
-    if (obj instanceof RegExp) return new RegExp(obj);
-    if (obj instanceof Map) {
-      const cloned = new Map();
-      visited.set(obj, cloned);
-      for (const [key, value] of obj) {
-        cloned.set(key, this.deepCloneRecursive(value, visited));
-      }
-      return cloned;
-    }
-    if (obj instanceof Set) {
-      const cloned = new Set();
-      visited.set(obj, cloned);
-      for (const value of obj) {
-        cloned.add(this.deepCloneRecursive(value, visited));
-      }
-      return cloned;
-    }
-    if (Array.isArray(obj)) {
-      const cloned: any[] = [];
-      visited.set(obj, cloned);
-      for (let i = 0; i < obj.length; i++) {
-        cloned[i] = this.deepCloneRecursive(obj[i], visited);
-      }
-      return cloned;
-    }
-
-    const cloned = Object.create(Object.getPrototypeOf(obj));
-    visited.set(obj, cloned);
-
-    for (const key in obj) {
-      if (obj.hasOwnProperty(key)) {
-        cloned[key] = this.deepCloneRecursive(obj[key], visited);
-      }
-    }
-
-    return cloned;
+    return cloneData(obj);
   }
 }
 
@@ -334,7 +356,7 @@ class ShallowClone extends ObjectMethodBuilder {
     const [obj] = this.args;
     this.validateObject(obj);
 
-    return { ...obj };
+    return copyObject(obj);
   }
 }
 
@@ -343,12 +365,13 @@ class Pick extends ObjectMethodBuilder {
     const [obj, ...keys] = this.args;
     this.validateObject(obj);
 
-    const result: any = {};
-    for (const key of keys) {
-      if (key in obj) {
-        result[key] = obj[key];
-      }
+    const result = {};
+    const names = new Set(memberNames(obj));
+
+    for (const key of this.keySet(keys)) {
+      if (names.has(key)) this.put(result, key, obj[key]);
     }
+
     return result;
   }
 }
@@ -358,14 +381,13 @@ class Omit extends ObjectMethodBuilder {
     const [obj, ...keys] = this.args;
     this.validateObject(obj);
 
-    const result: any = {};
-    const keysToOmit = new Set(keys);
+    const result = {};
+    const keysToOmit = new Set(this.keySet(keys));
 
-    for (const key in obj) {
-      if (obj.hasOwnProperty(key) && !keysToOmit.has(key)) {
-        result[key] = obj[key];
-      }
+    for (const key of memberNames(obj)) {
+      if (!keysToOmit.has(key)) this.put(result, key, obj[key]);
     }
+
     return result;
   }
 }
@@ -373,31 +395,39 @@ class Omit extends ObjectMethodBuilder {
 class Merge extends ObjectMethodBuilder {
   override call() {
     const [target, ...sources] = this.args;
-    this.validateObject(target, "target");
+    this.validateTarget(target);
 
-    return this.mergeRecursive(target, ...sources);
+    for (const source of sources) this.mergeInto(target, source, new Map());
+
+    return target;
   }
 
-  private mergeRecursive(target: any, ...sources: any[]): any {
-    if (!sources.length) return target;
-    const source = sources.shift();
+  /** `merged` knows where the members of a source went, so a cycle ends. */
+  private mergeInto(target: any, source: any, merged: Map<any, any>): void {
+    merged.set(source, target);
 
-    if (this.isObject(target) && this.isObject(source)) {
-      for (const key in source) {
-        if (this.isObject(source[key])) {
-          if (!target[key]) Object.assign(target, { [key]: {} });
-          this.mergeRecursive(target[key], source[key]);
-        } else {
-          Object.assign(target, { [key]: source[key] });
+    for (const key of memberNames(source)) {
+      const value = source[key];
+
+      if (!this.isMergeable(value)) {
+        this.put(target, key, value);
+      } else if (merged.has(value)) {
+        this.put(target, key, merged.get(value));
+      } else {
+        if (!Object.hasOwn(target, key) || !this.isMergeable(target[key])) {
+          this.put(target, key, {});
         }
+
+        this.mergeInto(target[key], value, merged);
       }
     }
-
-    return this.mergeRecursive(target, ...sources);
   }
 
-  private isObject(item: any): boolean {
-    return item && typeof item === "object" && !Array.isArray(item);
+  /** Data to merge member by member; what has a protocol (`bytes`, a file) is one value. */
+  private isMergeable(value: any): boolean {
+    return (
+      isProgramObject(value) && !Object.getOwnPropertySymbols(value).length
+    );
   }
 }
 
@@ -408,14 +438,15 @@ class MapValues extends ObjectMethodBuilder {
     this.validateFunction(callbackFunc, "callbackFunc");
 
     const result: any = {};
-    const keys = Object.keys(obj);
+    const keys = memberNames(obj);
 
     for (const key of keys) {
-      result[key] = yield this.executeCallback(callbackFunc, [
+      const value = yield this.executeCallback(callbackFunc, [
         obj[key],
         key,
         obj,
       ]);
+      this.put(result, key, value);
     }
 
     return result;
@@ -429,7 +460,7 @@ class MapKeys extends ObjectMethodBuilder {
     this.validateFunction(callbackFunc, "callbackFunc");
 
     const result: any = {};
-    const keys = Object.keys(obj);
+    const keys = memberNames(obj);
 
     for (const key of keys) {
       const newKey = yield this.executeCallback(callbackFunc, [
@@ -437,7 +468,7 @@ class MapKeys extends ObjectMethodBuilder {
         obj[key],
         obj,
       ]);
-      result[newKey] = obj[key];
+      this.put(result, keyOf(this, newKey), obj[key]);
     }
 
     return result;
@@ -451,7 +482,7 @@ class Filter extends ObjectMethodBuilder {
     this.validateFunction(callbackFunc, "callbackFunc");
 
     const result: any = {};
-    const keys = Object.keys(obj);
+    const keys = memberNames(obj);
 
     for (const key of keys) {
       const shouldInclude = yield this.executeCallback(callbackFunc, [
@@ -460,7 +491,7 @@ class Filter extends ObjectMethodBuilder {
         obj,
       ]);
       if (shouldInclude) {
-        result[key] = obj[key];
+        this.put(result, key, obj[key]);
       }
     }
 
@@ -474,7 +505,7 @@ class Reduce extends ObjectMethodBuilder {
     this.validateObject(obj);
     this.validateFunction(callbackFunc, "callbackFunc");
 
-    const keys = Object.keys(obj);
+    const keys = memberNames(obj);
     const hasInitialValue = this.args.length > 2;
 
     if (keys.length === 0 && !hasInitialValue) {
@@ -506,7 +537,7 @@ class Every extends ObjectMethodBuilder {
     this.validateObject(obj);
     this.validateFunction(callbackFunc, "callbackFunc");
 
-    const keys = Object.keys(obj);
+    const keys = memberNames(obj);
 
     for (const key of keys) {
       const result = yield this.executeCallback(callbackFunc, [
@@ -529,7 +560,7 @@ class Some extends ObjectMethodBuilder {
     this.validateObject(obj);
     this.validateFunction(callbackFunc, "callbackFunc");
 
-    const keys = Object.keys(obj);
+    const keys = memberNames(obj);
 
     for (const key of keys) {
       const result = yield this.executeCallback(callbackFunc, [
@@ -552,7 +583,7 @@ class Find extends ObjectMethodBuilder {
     this.validateObject(obj);
     this.validateFunction(callbackFunc, "callbackFunc");
 
-    const keys = Object.keys(obj);
+    const keys = memberNames(obj);
 
     for (const key of keys) {
       const found = yield this.executeCallback(callbackFunc, [
@@ -575,7 +606,7 @@ class FindKey extends ObjectMethodBuilder {
     this.validateObject(obj);
     this.validateFunction(callbackFunc, "callbackFunc");
 
-    const keys = Object.keys(obj);
+    const keys = memberNames(obj);
 
     for (const key of keys) {
       const found = yield this.executeCallback(callbackFunc, [
@@ -598,10 +629,8 @@ class Invert extends ObjectMethodBuilder {
     this.validateObject(obj);
 
     const result: any = {};
-    for (const key in obj) {
-      if (obj.hasOwnProperty(key)) {
-        result[obj[key]] = key;
-      }
+    for (const key of memberNames(obj)) {
+      this.put(result, keyOf(this, obj[key], "value"), key);
     }
     return result;
   }
@@ -614,7 +643,7 @@ class Transform extends ObjectMethodBuilder {
     this.validateFunction(callbackFunc, "callbackFunc");
 
     const result: any = {};
-    const keys = Object.keys(obj);
+    const keys = memberNames(obj);
 
     for (const key of keys) {
       const transformed = yield this.executeCallback(callbackFunc, [
@@ -622,13 +651,10 @@ class Transform extends ObjectMethodBuilder {
         key,
         obj,
       ]);
-      if (
-        transformed &&
-        typeof transformed === "object" &&
-        "key" in transformed &&
-        "value" in transformed
-      ) {
-        result[transformed.key] = transformed.value;
+      const names = memberNames(transformed);
+
+      if (names.includes("key") && names.includes("value")) {
+        this.put(result, keyOf(this, transformed.key), transformed.value);
       }
     }
 
@@ -643,18 +669,19 @@ class GroupBy extends ObjectMethodBuilder {
     this.validateFunction(callbackFunc, "callbackFunc");
 
     const result: any = {};
-    const keys = Object.keys(obj);
+    const keys = memberNames(obj);
 
     for (const key of keys) {
-      const groupKey = yield this.executeCallback(callbackFunc, [
+      const group = yield this.executeCallback(callbackFunc, [
         obj[key],
         key,
         obj,
       ]);
-      if (!result[groupKey]) {
-        result[groupKey] = {};
-      }
-      result[groupKey][key] = obj[key];
+      const groupKey = keyOf(this, group);
+
+      if (!Object.hasOwn(result, groupKey)) this.put(result, groupKey, {});
+
+      this.put(result[groupKey], key, obj[key]);
     }
 
     return result;
@@ -667,10 +694,8 @@ class Compact extends ObjectMethodBuilder {
     this.validateObject(obj);
 
     const result: any = {};
-    for (const key in obj) {
-      if (obj.hasOwnProperty(key) && obj[key] != null) {
-        result[key] = obj[key];
-      }
+    for (const key of memberNames(obj)) {
+      if (obj[key] != null) this.put(result, key, obj[key]);
     }
     return result;
   }
@@ -681,14 +706,12 @@ class Defaults extends ObjectMethodBuilder {
     const [obj, ...defaultObjs] = this.args;
     this.validateObject(obj);
 
-    const result = { ...obj };
+    const result = copyObject(obj);
 
     for (const defaultObj of defaultObjs) {
-      if (typeof defaultObj === "object" && defaultObj !== null) {
-        for (const key in defaultObj) {
-          if (defaultObj.hasOwnProperty(key) && result[key] === undefined) {
-            result[key] = defaultObj[key];
-          }
+      for (const key of memberNames(defaultObj)) {
+        if (!Object.hasOwn(result, key) || result[key] === undefined) {
+          this.put(result, key, defaultObj[key]);
         }
       }
     }

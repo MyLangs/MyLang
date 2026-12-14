@@ -1,8 +1,7 @@
 import { URL } from "node:url";
 import { HttpRequest } from "./Request";
 import { HttpMethodBuilder } from "./HttpBuilder";
-import { isTypeArgs } from "../../utils/utils";
-import { FunctionBuilderCodeError } from "../../FunctionBuilder";
+import { copyObject, put } from "../../kernel/data";
 import { lift, type Gen } from "../../../src/runtime/coroutine";
 import { unwrapBuffer } from "../../kernel/buffers";
 
@@ -27,23 +26,14 @@ interface InterceptorConfig {
 
 class HttpClient extends HttpMethodBuilder {
   override call() {
-    const [baseConfig = {}] = this.args;
-
-    if (typeof baseConfig !== "object") {
-      throw this.throwErrorFormatters(
-        FunctionBuilderCodeError.ArgumentsTypeError,
-        {
-          propsName: "baseConfig",
-          expectType: "object",
-          received: isTypeArgs(baseConfig),
-        },
-      );
-    }
+    const [settings] = this.args;
+    const baseConfig = this.optionsOf(settings, "baseConfig");
 
     const client = {
-      baseURL: baseConfig.baseURL || "",
-      timeout: baseConfig.timeout || 30000,
-      headers: baseConfig.headers || {},
+      baseURL: baseConfig["baseURL"] || "",
+      timeout: baseConfig["timeout"] || 30000,
+      // a copy: `setHeader` changes this client, not the object of the program
+      headers: copyObject(baseConfig["headers"] ?? {}),
       interceptors: {
         request: [] as InterceptorConfig[],
         response: [] as InterceptorConfig[],
@@ -112,7 +102,8 @@ class HttpClient extends HttpMethodBuilder {
 
       get: class extends HttpMethodBuilder {
         override call() {
-          const [url, config = {}] = this.args;
+          const [url, settings] = this.args;
+          const config = this.optionsOf(settings, "config");
           return new requestMethod(
             [{ ...config, method: "GET", url }],
             [],
@@ -123,7 +114,8 @@ class HttpClient extends HttpMethodBuilder {
 
       post: class extends HttpMethodBuilder {
         override call() {
-          const [url, data, config = {}] = this.args;
+          const [url, data, settings] = this.args;
+          const config = this.optionsOf(settings, "config");
           return new requestMethod(
             [
               {
@@ -133,7 +125,7 @@ class HttpClient extends HttpMethodBuilder {
                 data,
                 headers: this.mergeHeaders(
                   { "content-type": bodyContentType(data) },
-                  config.headers,
+                  config["headers"],
                 ),
               },
             ],
@@ -145,7 +137,8 @@ class HttpClient extends HttpMethodBuilder {
 
       put: class extends HttpMethodBuilder {
         override call() {
-          const [url, data, config = {}] = this.args;
+          const [url, data, settings] = this.args;
+          const config = this.optionsOf(settings, "config");
           return new requestMethod(
             [
               {
@@ -155,7 +148,7 @@ class HttpClient extends HttpMethodBuilder {
                 data,
                 headers: this.mergeHeaders(
                   { "content-type": bodyContentType(data) },
-                  config.headers,
+                  config["headers"],
                 ),
               },
             ],
@@ -167,7 +160,8 @@ class HttpClient extends HttpMethodBuilder {
 
       delete: class extends HttpMethodBuilder {
         override call() {
-          const [url, config = {}] = this.args;
+          const [url, settings] = this.args;
+          const config = this.optionsOf(settings, "config");
           return new requestMethod(
             [{ ...config, method: "DELETE", url }],
             [],
@@ -178,7 +172,8 @@ class HttpClient extends HttpMethodBuilder {
 
       patch: class extends HttpMethodBuilder {
         override call() {
-          const [url, data, config = {}] = this.args;
+          const [url, data, settings] = this.args;
+          const config = this.optionsOf(settings, "config");
           return new requestMethod(
             [
               {
@@ -188,7 +183,7 @@ class HttpClient extends HttpMethodBuilder {
                 data,
                 headers: this.mergeHeaders(
                   { "content-type": bodyContentType(data) },
-                  config.headers,
+                  config["headers"],
                 ),
               },
             ],
@@ -200,7 +195,8 @@ class HttpClient extends HttpMethodBuilder {
 
       head: class extends HttpMethodBuilder {
         override call() {
-          const [url, config = {}] = this.args;
+          const [url, settings] = this.args;
+          const config = this.optionsOf(settings, "config");
           return new requestMethod(
             [{ ...config, method: "HEAD", url }],
             [],
@@ -211,7 +207,8 @@ class HttpClient extends HttpMethodBuilder {
 
       options: class extends HttpMethodBuilder {
         override call() {
-          const [url, config = {}] = this.args;
+          const [url, settings] = this.args;
+          const config = this.optionsOf(settings, "config");
           return new requestMethod(
             [{ ...config, method: "OPTIONS", url }],
             [],
@@ -231,7 +228,8 @@ class HttpClient extends HttpMethodBuilder {
       setHeader: class extends HttpMethodBuilder {
         override call() {
           const [name, value] = this.args;
-          client.headers[name] = value;
+          this.assertString(name, "name");
+          put(client.headers, name, value);
           return self;
         }
       },

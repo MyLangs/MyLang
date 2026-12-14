@@ -75,6 +75,15 @@ abstract class TimeMethodBuilder extends FunctionBuilder {
     }
   }
 
+  /** The date asked about: now, unless the program names another. */
+  protected dateOf(date: any): Date {
+    if (date === undefined || date === null) return new Date();
+
+    this.validateDate(date, "date");
+
+    return date;
+  }
+
   protected validateDate(date: any, argName?: string): void {
     if (!(date instanceof Date)) {
       throw this.throwErrorFormatters(

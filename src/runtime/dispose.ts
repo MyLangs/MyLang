@@ -1,7 +1,7 @@
 import { Environment } from "../Environment";
 import { BaseError } from "../errors/BaseError";
 import { isSubclassOfByName } from "../utils/isSubclassOfByName";
-import { lift, type Gen } from "./coroutine";
+import { callNative, lift, type Gen } from "./coroutine";
 
 /**
  * The `symbol.dispose` protocol.
@@ -50,7 +50,7 @@ function* dispose(resource: any, environment: Environment): Gen<any> {
     typeof disposer === "function" &&
     isSubclassOfByName(disposer, "FunctionBuilder")
   ) {
-    return yield lift(new disposer([resource], [], environment).call());
+    return yield callNative(new disposer([resource], [], environment));
   }
 
   if (typeof disposer?.call === "function") {

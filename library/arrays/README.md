@@ -105,4 +105,9 @@ arrays.sort(original);                     // original changed
 
 - `sort` and `reverse` change the array you give them; `toSorted` and `toReversed` return
   a copy. The copying forms are usually the safer default.
+- `arrays.with(a, -1, value)` replaces the last element; an index outside the list is an
+  error.
+- `arrays.join` writes `nil` as nothing, a nested list as its items, and an object the way
+  `print` shows it.
+- `arrays.from` takes a list, a text, a collection or an object with a `length`.
 - `arrays.push(a, v)` is how you grow an array; `a[length(a)] = v` does the same thing.

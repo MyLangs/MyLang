@@ -93,6 +93,8 @@ class FunctionDeclaration extends StmtType {
 
     if (insideStruct) runtime.enterStruct(this.ownerStruct);
 
+    const position = runtime.position();
+
     try {
       runtime.markFunctionCallPosition();
 
@@ -104,6 +106,9 @@ class FunctionDeclaration extends StmtType {
 
       return result;
     } catch (err) {
+      // a library may catch this error and call the next function
+      runtime.returnTo(position);
+
       throw super.throwErrorFormatters(
         err,
         callEnvironment,

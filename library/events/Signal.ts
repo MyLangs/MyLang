@@ -23,7 +23,8 @@ class Signal extends EventMethodBuilder {
     const self: any = {
       connect: class extends EventMethodBuilder {
         override call() {
-          const [slot, options = {}] = this.args;
+          const [slot, settings] = this.args;
+          const options = this.optionsOf(settings);
           this.validateFunction(slot);
 
           const {

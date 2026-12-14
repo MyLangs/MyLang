@@ -1,3 +1,6 @@
+import { elementText, put } from "../../kernel/data";
+import { memberNames } from "../../../src/runtime/members";
+import { toText } from "../../coreio/formatters";
 import {
   FunctionBuilder,
   FunctionBuilderCodeError,
@@ -6,6 +9,11 @@ import { Environment } from "../../../src/Environment";
 import { type StmtType } from "../../../src/ast/StmtType";
 import { isTypeArgs } from "../../utils/utils";
 import { lift, type Gen } from "../../../src/runtime/coroutine";
+
+/** A parameter as text: a list is its items, as `arrays.join` writes them. */
+function textOf(value: any): string {
+  return Array.isArray(value) ? elementText(value) : toText(value);
+}
 
 abstract class UrlMethodBuilder extends FunctionBuilder {
   constructor(args: any[], astArgs: StmtType[], environment: Environment) {
@@ -17,6 +25,32 @@ abstract class UrlMethodBuilder extends FunctionBuilder {
       name: "net/url",
       path: __dirname,
     };
+  }
+
+  /** What a program may build parameters from: text, an object, or `[name, value]` pairs. */
+  protected searchOf(init: any): string | [string, string][] {
+    if (init === undefined || init === null) return "";
+    if (typeof init === "string") return init;
+
+    if (Array.isArray(init)) {
+      return init.map((pair) => {
+        if (Array.isArray(pair) && pair.length === 2) {
+          return [textOf(pair[0]), textOf(pair[1])];
+        }
+
+        throw this.throwErrorFormatters(
+          new Error(
+            `every item must be a [name, value] list, received ${isTypeArgs(pair)}`,
+          ),
+        );
+      });
+    }
+
+    this.assertObject(init, "init");
+
+    return memberNames(init)
+      .filter((name) => isTypeArgs(init[name]) !== "function")
+      .map((name) => [name, textOf(init[name])]);
   }
 
   protected validateUrl(url: any, argName: string = "url"): void {
@@ -291,7 +325,7 @@ class URLSearchParams extends UrlMethodBuilder {
         // used as it is: the params of a URL stay linked to that URL
         params = init;
       } else {
-        params = new globalThis.URLSearchParams(init);
+        params = new globalThis.URLSearchParams(this.searchOf(init));
       }
     } catch (error: unknown) {
       const errorMessage =
@@ -408,7 +442,7 @@ class URLSearchParams extends UrlMethodBuilder {
           this.validateFunction(callback);
 
           for (const [key, value] of params.entries()) {
-            yield lift(this.executeCallback(callback, [value, key, params]));
+            yield lift(this.executeCallback(callback, [value, key, self]));
           }
           return null;
         }
@@ -424,15 +458,11 @@ class URLSearchParams extends UrlMethodBuilder {
         override call() {
           const obj: Record<string, string | string[]> = {};
           for (const [key, value] of params.entries()) {
-            if (obj[key]) {
-              if (Array.isArray(obj[key])) {
-                (obj[key] as string[]).push(value);
-              } else {
-                obj[key] = [obj[key] as string, value];
-              }
-            } else {
-              obj[key] = value;
-            }
+            const present = Object.hasOwn(obj, key) ? obj[key] : undefined;
+
+            if (present === undefined) put(obj, key, value);
+            else if (Array.isArray(present)) present.push(value);
+            else put(obj, key, [present, value]);
           }
           return obj;
         }
@@ -463,10 +493,11 @@ class URLSearchParams extends UrlMethodBuilder {
 
 class URLPattern extends UrlMethodBuilder {
   override call() {
-    const [patterns, options = {}] = this.args;
+    const [patterns, settings] = this.args;
+    const options = this.optionsOf(settings);
     this.validateString(patterns, "pattern");
 
-    let pattern!: string;
+    const pattern: string = patterns;
     let regex!: RegExp;
     const keys: string[] = [];
 
@@ -510,7 +541,7 @@ class URLPattern extends UrlMethodBuilder {
 
           const result: Record<string, string> = {};
           keys.forEach((key: string, index: number) => {
-            result[key] = match[index + 1]!;
+            put(result, key, match[index + 1]!);
           });
 
           return {
@@ -563,7 +594,7 @@ class Format extends UrlMethodBuilder {
       search =
         typeof query === "string"
           ? query
-          : new globalThis.URLSearchParams(query).toString();
+          : new globalThis.URLSearchParams(this.searchOf(query)).toString();
     }
 
     const scheme = String(protocol).endsWith(":") ? protocol : `${protocol}:`;
@@ -619,6 +650,8 @@ class Join extends UrlMethodBuilder {
     if (paths.length === 0) return "";
 
     let result = paths[0];
+    this.validateString(result, "path[0]");
+
     for (let i = 1; i < paths.length; i++) {
       const path = paths[i];
       this.validateString(path, `path[${i}]`);

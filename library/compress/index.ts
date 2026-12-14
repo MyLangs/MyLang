@@ -293,7 +293,7 @@ abstract class StreamingBuilder extends CompressMethodBuilder {
   protected assertKind(kind: any): string {
     this.assertString(kind, "kind");
 
-    if (!(kind in TRANSFORMS)) {
+    if (!Object.hasOwn(TRANSFORMS, kind)) {
       throw this.throwErrorFormatters(
         new Error(
           `unknown transform "${kind}". Supported: ${TRANSFORM_NAMES.join(", ")}`,

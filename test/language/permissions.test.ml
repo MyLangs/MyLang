@@ -481,8 +481,8 @@ describe("permissions: third pass", func() {
     var r = runFromProject("perm-third.ml", ["--allow-read=.", "--allow-write=./data/out"]);
 
     expectOutput(r, [
-      "merge __proto__: refused",
-      "groupBy __proto__: refused",
+      "merge __proto__: merged",
+      "groupBy __proto__: grouped",
       "fresh object: false",
       "extract through a link: refused",
     ]);

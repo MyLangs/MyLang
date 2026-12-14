@@ -25,10 +25,14 @@ class TryCatchExpression extends StmtType {
   }
 
   *evaluate(score: Environment): Gen<any> {
+    const position = runtime.position();
+
     try {
       const callEnvironment = new Environment(score);
       return yield this.tryBlock.evaluate(callEnvironment);
     } catch (err) {
+      runtime.returnTo(position);
+
       if (this.catchBlock) {
         runtime.markFunctionCallPosition();
 

@@ -1,3 +1,4 @@
+import { put } from "../../kernel/data";
 import {
   FunctionBuilder,
   FunctionBuilderCodeError,
@@ -55,7 +56,7 @@ abstract class HttpMethodBuilder extends FunctionBuilder {
     const merged = { ...defaults };
     if (custom) {
       for (const [key, value] of Object.entries(custom)) {
-        merged[key.toLowerCase()] = value;
+        put(merged, key.toLowerCase(), value);
       }
     }
     return merged;

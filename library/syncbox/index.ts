@@ -1,3 +1,4 @@
+import { copyObject, jsonText } from "../kernel/data";
 import { FunctionBuilder, FunctionBuilderCodeError } from "../FunctionBuilder";
 import { Environment } from "../../src/Environment";
 import { type StmtType } from "../../src/ast/StmtType";
@@ -83,7 +84,10 @@ class Chan extends FunctionBuilder {
   }
 
   call() {
-    const [bufferSize, options] = this.args;
+    const [bufferSize, given] = this.args;
+
+    // the hooks are wrapped for the host in a copy: the object belongs to the program
+    const options = given && { ...given };
 
     if (options?.onSend) {
       const onSend = options.onSend;
@@ -107,7 +111,7 @@ class Chan extends FunctionBuilder {
     const channel = new Channel(bufferSize, options);
 
     return {
-      ...(options && { ...options }),
+      ...(given && copyObject(given)),
       send: channel.send(),
       trySend: channel.trySend(),
       recv: channel.recv(),
@@ -118,7 +122,7 @@ class Chan extends FunctionBuilder {
       replayClear: channel.replayClear(),
       getReplay: channel.getReplay(),
       close: channel.close(),
-      [Environment.SymbolFormatedText]: `Chan { ${JSON.stringify(options || {}, null, 2)} }`,
+      [Environment.SymbolFormatedText]: `Chan { ${jsonText(given || {}, 2)} }`,
     };
   }
 }

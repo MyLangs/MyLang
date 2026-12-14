@@ -49,7 +49,7 @@ class TimeZone extends TimeMethodBuilder {
 
     const offsetMethod = class extends TimeMethodBuilder {
       override call() {
-        const [date = new Date()] = this.args;
+        const date = this.dateOf(this.args[0]);
         return calculateOffset(date);
       }
     };
@@ -65,7 +65,7 @@ class TimeZone extends TimeMethodBuilder {
 
       offsetHours: class extends TimeMethodBuilder {
         override call() {
-          const [date = new Date()] = this.args;
+          const date = this.dateOf(this.args[0]);
           const offsetMinutes = calculateOffset(date);
           return offsetMinutes / 60;
         }
@@ -73,7 +73,7 @@ class TimeZone extends TimeMethodBuilder {
 
       offsetString: class extends TimeMethodBuilder {
         override call() {
-          const [date = new Date()] = this.args;
+          const date = this.dateOf(this.args[0]);
           const offsetMinutes = Math.round(calculateOffset(date));
           const hours = Math.floor(Math.abs(offsetMinutes) / 60);
           const minutes = Math.abs(offsetMinutes) % 60;
@@ -85,7 +85,7 @@ class TimeZone extends TimeMethodBuilder {
 
       isDST: class extends TimeMethodBuilder {
         override call() {
-          const [date = new Date()] = this.args;
+          const date = this.dateOf(this.args[0]);
           const january = new Date(date.getFullYear(), 0, 1);
           const july = new Date(date.getFullYear(), 6, 1);
 
@@ -124,8 +124,9 @@ class TimeZone extends TimeMethodBuilder {
 
       format: class extends TimeMethodBuilder {
         override call() {
-          const [date = new Date(), options = {}] = this.args;
-          this.validateDate(date, "date");
+          const [when, settings] = this.args;
+          const date = this.dateOf(when);
+          const options = this.optionsOf(settings);
 
           const defaultOptions = {
             timeZone: timezone,
@@ -138,7 +139,10 @@ class TimeZone extends TimeMethodBuilder {
             ...options,
           };
 
-          return date.toLocaleString("en-US", defaultOptions);
+          return date.toLocaleString(
+            "en-US",
+            defaultOptions as Intl.DateTimeFormatOptions,
+          );
         }
       },
 
@@ -155,7 +159,7 @@ class TimeZone extends TimeMethodBuilder {
 
       abbreviation: class extends TimeMethodBuilder {
         override call() {
-          const [date = new Date()] = this.args;
+          const date = this.dateOf(this.args[0]);
           const formatter = new Intl.DateTimeFormat("en", {
             timeZone: timezone,
             timeZoneName: "short",
@@ -171,7 +175,7 @@ class TimeZone extends TimeMethodBuilder {
 
       longName: class extends TimeMethodBuilder {
         override call() {
-          const [date = new Date()] = this.args;
+          const date = this.dateOf(this.args[0]);
           const formatter = new Intl.DateTimeFormat("en", {
             timeZone: timezone,
             timeZoneName: "long",
@@ -198,7 +202,8 @@ class TimeZone extends TimeMethodBuilder {
 
       compare: class extends TimeMethodBuilder {
         override call() {
-          const [otherTimezone, date = new Date()] = this.args;
+          const [otherTimezone, when] = this.args;
+          const date = this.dateOf(when);
           this.validateString(otherTimezone, "otherTimezone");
 
           const offset1 = calculateOffset(date);
@@ -282,7 +287,8 @@ class TimeZones extends TimeMethodBuilder {
 
       findByOffset: class extends TimeMethodBuilder {
         override call() {
-          const [offsetHours, date = new Date()] = this.args;
+          const [offsetHours, when] = this.args;
+          const date = this.dateOf(when);
           this.validateNumber(offsetHours, "offsetHours");
 
           const targetOffsetMinutes = offsetHours * 60;

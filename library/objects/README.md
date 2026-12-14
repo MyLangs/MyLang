@@ -42,7 +42,7 @@ callback runs as part of the call, so a function that waits makes the call wait 
 | `objects.defineProperty(o, key, descriptor)` / `defineProperties` | precise definition                                    |
 | `objects.merge(a, b, …)`                                          | deep merge                                            |
 | `objects.defaults(o, fallbacks)`                                  | fill in what is missing                               |
-| `objects.pick(o, ...keys)` / `omit(o, ...keys)`                   | a subset; the keys are separate arguments, not a list |
+| `objects.pick(o, ...keys)` / `omit(o, ...keys)`                   | a subset; the keys are separate arguments or a list   |
 | `objects.invert(o)`                                               | swap keys and values                                  |
 | `objects.compact(o)`                                              | drop `nil` members                                    |
 | `objects.deepClone(o)` / `shallowClone(o)`                        | copy                                                  |
@@ -130,4 +130,8 @@ var config = objects.merge(defaults, fromFile, fromEnvironment);
 - `merge` goes deep, `assign` does not: `assign` replaces a nested object wholesale, while
   `merge` combines it.
 - `deepClone` copies nested structures, so changing the copy never touches the original.
+  Functions, struct instances and enums inside are not data: the copy holds the same ones.
+- `create(proto)` gives a new object with a copy of the members of `proto`: there is no
+  link between them afterwards. `create(nil)` gives `{}`.
+- Every key is data: `constructor` or `toString` finds a member only if the object has it.
 - Iteration sees only an object's own members — a struct's `private` members stay hidden.

@@ -4,13 +4,14 @@ import { ByteArray } from "../../bytes/ByteArray";
 
 class HttpResponse extends HttpMethodBuilder {
   override call() {
-    const [responseData] = this.args;
+    const [given] = this.args;
+    const responseData = this.assertObject(given, "response");
 
     const {
       status,
       statusText,
-      headers,
-      data,
+      headers = {},
+      data = Buffer.alloc(0),
       url: responseUrl,
     } = responseData;
 
@@ -28,7 +29,11 @@ class HttpResponse extends HttpMethodBuilder {
       getHeader: class extends HttpMethodBuilder {
         override call() {
           const [name] = this.args;
-          return headers[name.toLowerCase()];
+          this.assertString(name, "name");
+
+          const header = name.toLowerCase();
+
+          return Object.hasOwn(headers, header) ? headers[header] : undefined;
         }
       },
 

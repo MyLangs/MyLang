@@ -75,6 +75,8 @@ abstract class BytesMethodBuilder extends FunctionBuilder {
   }
 
   protected validateEncoding(encoding: string): void {
+    this.validateString(encoding, "encoding");
+
     const validEncodings = [
       "utf8",
       "utf-8",

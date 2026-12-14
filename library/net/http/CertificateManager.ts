@@ -14,6 +14,7 @@ class HttpsCertificateManager extends HttpMethodBuilder {
         override *call(): Gen<any> {
           const [domain, certPath, keyPath] = this.args;
 
+          this.assertString(domain, "domain");
           this.assertString(certPath, "certPath");
           this.assertString(keyPath, "keyPath");
           this.checkPermission("read", certPath);
@@ -38,6 +39,7 @@ class HttpsCertificateManager extends HttpMethodBuilder {
       getCertificate: class extends HttpMethodBuilder {
         override call() {
           const [domain] = this.args;
+          this.assertString(domain, "domain");
           return certificates.get(domain) || null;
         }
       },
@@ -45,6 +47,7 @@ class HttpsCertificateManager extends HttpMethodBuilder {
       createSecureContext: class extends HttpMethodBuilder {
         override call() {
           const [domain] = this.args;
+          this.assertString(domain, "domain");
           const certData = certificates.get(domain);
 
           if (!certData) {

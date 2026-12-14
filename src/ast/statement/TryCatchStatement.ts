@@ -29,11 +29,15 @@ class TryCatchStatement extends StmtType {
   }
 
   *evaluate(score: Environment): Gen<any> {
+    const position = runtime.position();
+
     try {
       const callEnvironment = new Environment(score);
 
       return yield this.tryBlock.evaluate(callEnvironment);
     } catch (err) {
+      runtime.returnTo(position);
+
       if (!this.catchBlock) {
         throw err;
       }
@@ -47,6 +51,9 @@ class TryCatchStatement extends StmtType {
       return yield this.catchBlock[1].evaluate(callEnvironment);
     } finally {
       if (this.finallyBlock) {
+        // the catch block may have failed as well
+        runtime.returnTo(position);
+
         const flags = {
           isBreak: runtime.isBreak,
           isReturn: runtime.isReturn,

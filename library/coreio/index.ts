@@ -1,3 +1,4 @@
+import { jsonText } from "../kernel/data";
 import { FunctionBuilder, FunctionBuilderCodeError } from "../FunctionBuilder";
 import { colourResult } from "../../src/output/colors";
 import { Environment } from "../../src/Environment";
@@ -157,6 +158,13 @@ class Clear extends CoreIOMethodBuilder {
   }
 }
 
+/** `value` the way `print` shows it: names of functions and structs, never their insides. */
+function shown(value: any): any {
+  const text = formattersText([value]);
+
+  return Array.isArray(text) ? text[0] : text;
+}
+
 class Table extends CoreIOMethodBuilder {
   override call() {
     const [data, columns] = this.args;
@@ -168,9 +176,9 @@ class Table extends CoreIOMethodBuilder {
 
     if (columns !== undefined) {
       this.validateArray(columns, "columns");
-      console.table(data, columns);
+      console.table(shown(data), columns);
     } else {
-      console.table(data);
+      console.table(shown(data));
     }
 
     return null;
@@ -185,7 +193,7 @@ class PrintJSON extends CoreIOMethodBuilder {
     this.validateNumber(indent, "spaces");
 
     try {
-      const jsonString = JSON.stringify(data, null, indent);
+      const jsonString = jsonText(data, indent);
       console.log(jsonString);
     } catch (error: any) {
       throw this.throwErrorFormatters(
@@ -351,9 +359,9 @@ class Dir extends CoreIOMethodBuilder {
     const [obj, options] = this.args;
 
     if (options !== undefined) {
-      console.dir(obj, options);
+      console.dir(shown(obj), this.optionsOf(options));
     } else {
-      console.dir(obj);
+      console.dir(shown(obj));
     }
 
     return null;
@@ -363,7 +371,7 @@ class Dir extends CoreIOMethodBuilder {
 class DirXML extends CoreIOMethodBuilder {
   override call() {
     const [obj] = this.args;
-    console.dirxml(obj);
+    console.dirxml(shown(obj));
     return null;
   }
 }

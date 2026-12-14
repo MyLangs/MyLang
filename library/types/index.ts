@@ -245,7 +245,7 @@ abstract class TypesBuilder extends FunctionBuilder {
     return names.some((name) => {
       if (
         typeof name !== "string" ||
-        (!TypeNames.includes(name) && !Groups[name])
+        (!TypeNames.includes(name) && !Object.hasOwn(Groups, name))
       ) {
         throw new TypeError(TypeCodeError.Expected, {
           expected: `a type name (${[...TypeNames, ...Object.keys(Groups)].join(", ")})`,

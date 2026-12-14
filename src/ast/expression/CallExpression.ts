@@ -7,7 +7,7 @@ import {
   FunctionCallError,
   FunctionCallCodeError,
 } from "../../errors/runtime/FunctionCallError";
-import { lift, type Gen } from "../../runtime/coroutine";
+import { callNative, type Gen } from "../../runtime/coroutine";
 import { TypeError, TypeCodeError } from "../../errors/runtime/TypeError";
 import { isTypeArgs } from "../../../library/utils/utils";
 import { argumentValues, argumentsWithOptions } from "./SpreadElement";
@@ -54,7 +54,7 @@ class CallExpression extends StmtType {
         if (super.isNodeFunction(score.get(this.identifier))) {
           const func = score.get(this.identifier);
 
-          return yield lift(
+          return yield callNative(
             func.call(yield* argumentValues(this.argument, score)),
           );
         }
@@ -87,12 +87,12 @@ class CallExpression extends StmtType {
         }
 
         if (super.isBuildModuleFunction(methodVar)) {
-          return yield lift(
+          return yield callNative(
             new methodVar(
               yield* argumentValues(this.argument, score),
               this.argument,
               score,
-            ).call(),
+            ),
           );
         }
 
@@ -149,12 +149,12 @@ class CallExpression extends StmtType {
       }
 
       if (super.isBuildModuleFunction(methodRef)) {
-        return yield lift(
+        return yield callNative(
           new methodRef(
             yield* argumentValues(this.argument, score),
             this.argument,
             score,
-          ).call(),
+          ),
         );
       }
 

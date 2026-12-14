@@ -1,3 +1,4 @@
+import { jsonText, put } from "../../kernel/data";
 import http from "node:http";
 import https from "node:https";
 import zlib from "node:zlib";
@@ -113,7 +114,8 @@ function readBody(
 
 class HttpRequest extends HttpMethodBuilder {
   override call() {
-    const [url, options = {}] = this.args;
+    const [url, settings] = this.args;
+    const options = this.optionsOf(settings);
     this.validateUrl(url);
 
     if (typeof options !== "object") {
@@ -251,7 +253,7 @@ class HttpRequest extends HttpMethodBuilder {
                   "application/json",
                 )
               ) {
-                currentRequest.write(JSON.stringify(data));
+                currentRequest.write(jsonText(data));
               } else if (
                 typeof data === "object" &&
                 requestOptions.headers["content-type"]?.includes(
@@ -282,7 +284,8 @@ class HttpRequest extends HttpMethodBuilder {
       setHeader: class extends HttpMethodBuilder {
         override call() {
           const [name, value] = this.args;
-          requestOptions.headers[name.toLowerCase()] = value;
+          this.assertString(name, "name");
+          put(requestOptions.headers, name.toLowerCase(), value);
           return new HttpRequest(
             [url, { ...options, headers: requestOptions.headers }],
             [],

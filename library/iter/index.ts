@@ -17,6 +17,7 @@
  * anywhere an iterable is, with its `next` called as the language function it is.
  */
 
+import { memberNames } from "../../src/runtime/members";
 import { FunctionBuilder, FunctionBuilderCodeError } from "../FunctionBuilder";
 import { Environment } from "../../src/Environment";
 import { type StmtType } from "../../src/ast/StmtType";
@@ -235,7 +236,7 @@ abstract class IterMethodBuilder extends FunctionBuilder {
     }
 
     // a plain object: its entries, `{ key, value }`, in insertion order
-    const keys = Object.keys(source);
+    const keys = memberNames(source);
     let index = 0;
 
     return function* (): Gen<Step> {

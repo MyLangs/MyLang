@@ -107,7 +107,7 @@ class Format extends PathMethodBuilder {
   override call() {
     const [pathObject] = this.args;
 
-    if (!pathObject || typeof pathObject !== "object") {
+    if (isTypeArgs(pathObject) !== "object") {
       throw this.throwErrorFormatters(
         FunctionBuilderCodeError.ArgumentsTypeError,
         {
@@ -215,7 +215,7 @@ class Win32Parse extends PathMethodBuilder {
 class Win32Format extends PathMethodBuilder {
   override call() {
     const [pathObject] = this.args;
-    if (!pathObject || typeof pathObject !== "object") {
+    if (isTypeArgs(pathObject) !== "object") {
       throw this.throwErrorFormatters(
         FunctionBuilderCodeError.ArgumentsTypeError,
         {
@@ -318,7 +318,7 @@ class PosixParse extends PathMethodBuilder {
 class PosixFormat extends PathMethodBuilder {
   override call() {
     const [pathObject] = this.args;
-    if (!pathObject || typeof pathObject !== "object") {
+    if (isTypeArgs(pathObject) !== "object") {
       throw this.throwErrorFormatters(
         FunctionBuilderCodeError.ArgumentsTypeError,
         {

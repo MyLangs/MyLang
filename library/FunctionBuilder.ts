@@ -1,7 +1,9 @@
+import { isStructInstance } from "../src/runtime/structMembers";
 import { type StmtType } from "../src/ast/StmtType";
 import { Environment } from "../src/Environment";
 import { BaseError } from "../src/errors/BaseError";
 import { formatMessage } from "../src/errors/utils";
+import { plainMessage } from "../src/errors/hostError";
 import { isSubclassOfByName } from "../src/utils/isSubclassOfByName";
 import { FunctionDeclaration } from "../src/ast/declaration/FunctionDeclaration";
 import { FunctionExpression } from "../src/ast/expression/FunctionExpression";
@@ -50,6 +52,11 @@ abstract class FunctionBuilder {
   public readonly args: any[];
   public readonly astArgs: StmtType[];
   public readonly environment: Environment;
+
+  /** The text of a native function is its name, never the source of the interpreter. */
+  static toString(): string {
+    return `[Function: ${this.name || "anonymous"}]`;
+  }
 
   constructor(args: any[], astArgs: StmtType[], environment: Environment) {
     this.args = args;
@@ -190,6 +197,16 @@ abstract class FunctionBuilder {
     }
   }
 
+  /** An optional object of settings: nil and nothing are both "no settings". */
+  protected optionsOf(value: any, name = "options"): Record<string, any> {
+    if (value === undefined || value === null) return {};
+
+    // an instance of a struct holds settings as well as an object does
+    if (isStructInstance(value)) return value;
+
+    return assertObject(this, value, name);
+  }
+
   protected assertString(value: any, name?: string): string {
     return assertString(this, value, name);
   }
@@ -264,7 +281,7 @@ abstract class FunctionBuilder {
     format?: Record<string, any>,
   ): BaseError {
     if (err instanceof Error) {
-      return new BaseError(err.toString(), {
+      return new BaseError(plainMessage(err.toString()), {
         name: err.name,
         code: (err as any).code,
         files: [

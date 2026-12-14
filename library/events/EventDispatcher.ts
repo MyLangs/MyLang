@@ -23,7 +23,8 @@ class EventDispatcher extends EventMethodBuilder {
     const self: any = {
       addEventListener: class extends EventMethodBuilder {
         override call() {
-          const [eventType, listener, options = {}] = this.args;
+          const [eventType, listener, settings] = this.args;
+          const options = this.optionsOf(settings);
           this.validateString(eventType);
           this.validateFunction(listener);
 
@@ -56,7 +57,8 @@ class EventDispatcher extends EventMethodBuilder {
 
       removeEventListener: class extends EventMethodBuilder {
         override call() {
-          const [eventType, listener, options = {}] = this.args;
+          const [eventType, listener, settings] = this.args;
+          const options = this.optionsOf(settings);
           this.validateString(eventType);
           this.validateFunction(listener);
 
@@ -204,7 +206,8 @@ class EventDispatcher extends EventMethodBuilder {
 
       addAfterListener: class extends EventMethodBuilder {
         override call() {
-          const [eventType, listener, options = {}] = this.args;
+          const [eventType, listener, settings] = this.args;
+          const options = this.optionsOf(settings);
           this.validateString(eventType);
           this.validateFunction(listener);
 

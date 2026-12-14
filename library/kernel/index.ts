@@ -50,5 +50,7 @@ export {
   type Thrower,
 } from "./validate";
 
+export { keyOf, put, copyObject, cloneData, elementText } from "./data";
+
 export { security } from "../../src/security";
 export type { PermissionKind } from "../../src/security";

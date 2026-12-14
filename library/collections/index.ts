@@ -1,3 +1,5 @@
+import { toText } from "../coreio/formatters";
+import { itemsText } from "../kernel/data";
 import { FunctionBuilder, FunctionBuilderCodeError } from "../FunctionBuilder";
 import { Environment } from "../../src/Environment";
 import { type StmtType } from "../../src/ast/StmtType";
@@ -68,6 +70,25 @@ abstract class CollectionsMethodBuilder extends FunctionBuilder {
         },
       );
     }
+  }
+
+  /** The `[key, value]` pairs of `iterable` as a host map. */
+  protected entriesOf(iterable: any): globalThis.Map<any, any> {
+    const map = new globalThis.Map();
+
+    for (const entry of iterable ?? []) {
+      if (!Array.isArray(entry)) {
+        throw this.throwErrorFormatters(
+          new Error(
+            `every item must be a [key, value] list, received ${isTypeArgs(entry)}`,
+          ),
+        );
+      }
+
+      map.set(entry[0], entry[1]);
+    }
+
+    return map;
   }
 
   protected validateFunction(func: any, argName: string = "callback"): void {
@@ -144,7 +165,7 @@ class Set extends CollectionsMethodBuilder {
           this.validateFunction(callback);
 
           for (const value of set) {
-            yield lift(this.executeCallback(callback, [value, value, set]));
+            yield lift(this.executeCallback(callback, [value, value, self]));
           }
           return null;
         }
@@ -278,7 +299,10 @@ class Set extends CollectionsMethodBuilder {
         }
       },
 
-      [Environment.SymbolFormatedText]: `Set(${set.size}) { ${JSON.stringify([...set], null, set.size > 8 ? 2 : 0)} }`,
+      // read when it is shown: the set may have changed since it was made
+      get [Environment.SymbolFormatedText]() {
+        return `Set(${set.size}) { ${itemsText([...set])} }`;
+      },
     };
 
     return self;
@@ -289,7 +313,7 @@ class Map extends CollectionsMethodBuilder {
   override call() {
     const [iterable] = this.args;
     this.validateIterable(iterable);
-    const map = new globalThis.Map(iterable);
+    const map = this.entriesOf(iterable);
 
     const self: any = {
       [HANDLE]: map,
@@ -360,7 +384,7 @@ class Map extends CollectionsMethodBuilder {
           this.validateFunction(callback);
 
           for (const [key, value] of map) {
-            yield lift(this.executeCallback(callback, [value, key, map]));
+            yield lift(this.executeCallback(callback, [value, key, self]));
           }
           return null;
         }
@@ -398,7 +422,9 @@ class Map extends CollectionsMethodBuilder {
         }
       },
 
-      [Environment.SymbolFormatedText]: `Map(${map.size}) { ${JSON.stringify([...map], null, map.size > 8 ? 2 : 0)} }`,
+      get [Environment.SymbolFormatedText]() {
+        return `Map(${map.size}) { ${itemsText([...map])} }`;
+      },
     };
 
     return self;
@@ -424,6 +450,8 @@ class Counter extends CollectionsMethodBuilder {
         override call() {
           const [items] = this.args;
 
+          this.validateIterable(items);
+
           if (items) {
             for (const item of items) {
               counter.set(item, (counter.get(item) || 0) + 1);
@@ -447,6 +475,8 @@ class Counter extends CollectionsMethodBuilder {
       subtract: class extends CollectionsMethodBuilder {
         override call() {
           const [items] = this.args;
+
+          this.validateIterable(items);
 
           if (items) {
             for (const item of items) {
@@ -609,7 +639,7 @@ class OrderedDict extends CollectionsMethodBuilder {
   override call() {
     const [iterable] = this.args;
     this.validateIterable(iterable);
-    const dict = new globalThis.Map(iterable);
+    const dict = this.entriesOf(iterable);
 
     const self: any = {
       [HANDLE]: dict,
@@ -653,7 +683,7 @@ class OrderedDict extends CollectionsMethodBuilder {
 
           if (!dict.has(key)) {
             throw this.throwErrorFormatters(
-              new Error(`Key '${key}' not found`),
+              new Error(`Key '${toText(key)}' not found`),
             );
           }
 

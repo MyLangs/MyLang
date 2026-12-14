@@ -3,6 +3,8 @@ import { Environment } from "../../src/Environment";
 import { type StmtType } from "../../src/ast/StmtType";
 import { isTypeArgs } from "../utils/utils";
 import { type Gen, lift } from "../../src/runtime/coroutine";
+import { memberNames } from "../../src/runtime/members";
+import { elementText } from "../kernel";
 
 abstract class ArrayMethodBuilder extends FunctionBuilder {
   constructor(args: any[], astArgs: StmtType[], environment: Environment) {
@@ -360,6 +362,10 @@ class Splice extends ArrayMethodBuilder {
   }
 }
 
+function textForOrder(value: any): string {
+  return value === null || value === undefined ? "nil" : elementText(value);
+}
+
 // Default order of `sort` / `toSorted`: numbers (and bigints) numerically,
 // everything else by its text.
 function defaultCompare(a: any, b: any): number {
@@ -369,8 +375,8 @@ function defaultCompare(a: any, b: any): number {
     return a < b ? -1 : a > b ? 1 : 0;
   }
 
-  const left = String(a);
-  const right = String(b);
+  const left = textForOrder(a);
+  const right = textForOrder(b);
 
   return left < right ? -1 : left > right ? 1 : 0;
 }
@@ -490,8 +496,18 @@ class With extends ArrayMethodBuilder {
     this.validateArray(arr);
     this.validateNumber(index, "index");
 
+    const at = index < 0 ? arr.length + index : index;
+
+    if (at < 0 || at >= arr.length) {
+      throw this.throwErrorFormatters(
+        new Error(
+          `there is no element ${index} in an array of ${arr.length} to replace`,
+        ),
+      );
+    }
+
     const newArr = [...arr];
-    newArr[index] = value;
+    newArr[at] = value;
     return newArr;
   }
 }
@@ -568,7 +584,18 @@ class Join extends ArrayMethodBuilder {
     const [arr, separator] = this.args;
     this.validateArray(arr);
 
-    return arr.join(separator);
+    if (separator !== undefined && typeof separator !== "string") {
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "separator",
+          expectType: "string",
+          received: isTypeArgs(separator),
+        },
+      );
+    }
+
+    return elementText(arr, separator);
   }
 }
 
@@ -577,7 +604,7 @@ class ToString extends ArrayMethodBuilder {
     const [arr] = this.args;
     this.validateArray(arr);
 
-    return arr.toString();
+    return elementText(arr);
   }
 }
 
@@ -586,7 +613,18 @@ class ToLocaleString extends ArrayMethodBuilder {
     const [arr, locales, options] = this.args;
     this.validateArray(arr);
 
-    return arr.toLocaleString(locales, options);
+    // numbers are written the way of the locale; nothing else has one
+    try {
+      return arr
+        .map((item: any) =>
+          typeof item === "number" || typeof item === "bigint"
+            ? item.toLocaleString(locales, options)
+            : elementText(item),
+        )
+        .join(",");
+    } catch (error) {
+      throw this.throwErrorFormatters(error as Error);
+    }
   }
 }
 
@@ -646,13 +684,47 @@ class FlatMap extends ArrayMethodBuilder {
   }
 }
 
+/**
+ * The elements of a list, a text, a collection, anything with `symbol.iterator` on the
+ * host's side, or an object with a `length`. Anything else is refused: the host would
+ * read the `length` of the interpreter's own functions, or answer with its own error.
+ */
+function elementsOf(value: any): any[] | null {
+  if (typeof value === "string") return [...value];
+
+  if (value === null || typeof value !== "object") return null;
+
+  if (typeof value[Symbol.iterator] === "function") return Array.from(value);
+
+  if (!memberNames(value).includes("length")) return null;
+
+  const { length } = value;
+
+  return Number.isSafeInteger(length) && length >= 0
+    ? Array.from({ length }, (_, index) =>
+        Object.hasOwn(value, index) ? value[index] : null,
+      )
+    : null;
+}
+
 class ArrayFrom extends ArrayMethodBuilder {
   override *call(): Gen<any> {
     const [arrayLike, mapFn] = this.args;
+    const baseArray = elementsOf(arrayLike);
+
+    if (!baseArray) {
+      throw this.throwErrorFormatters(
+        FunctionBuilderCodeError.ArgumentsTypeError,
+        {
+          propsName: "value",
+          expectType: "array, string, collection or object with a length",
+          received: isTypeArgs(arrayLike),
+        },
+      );
+    }
 
     if (mapFn !== undefined) {
       this.validateFunction(mapFn, "mapFn");
-      const baseArray = Array.from(arrayLike);
       const result = [];
 
       for (let i = 0; i < baseArray.length; i++) {
@@ -666,7 +738,7 @@ class ArrayFrom extends ArrayMethodBuilder {
       return result;
     }
 
-    return Array.from(arrayLike);
+    return baseArray;
   }
 }
 

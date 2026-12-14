@@ -165,7 +165,7 @@ abstract class CryptoMethodBuilder extends FunctionBuilder {
     if (!validEncodings.includes(encoding)) {
       throw this.throwErrorFormatters(
         new Error(
-          `Invalid encoding: ${encoding}. Valid encodings are: ${validEncodings.join(", ")}`,
+          `Invalid encoding: ${typeof encoding === "string" ? encoding : isTypeArgs(encoding)}. Valid encodings are: ${validEncodings.join(", ")}`,
         ),
       );
     }
@@ -245,8 +245,13 @@ abstract class CryptoMethodBuilder extends FunctionBuilder {
   ): Buffer {
     try {
       return super.toBuffer(data, encoding);
-    } catch {
-      return Buffer.from(String(data), encoding);
+    } catch (error) {
+      // an object or a function has no text worth hashing: all of them would look alike
+      if (["number", "bigint", "boolean"].includes(typeof data)) {
+        return Buffer.from(String(data), encoding);
+      }
+
+      throw error;
     }
   }
 
@@ -666,7 +671,14 @@ class RandomString extends CryptoMethodBuilder {
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
     };
 
-    const chars = charsets[charset] || charset;
+    const chars = Object.hasOwn(charsets, charset)
+      ? charsets[charset]!
+      : charset;
+
+    if (chars === "") {
+      throw this.throwErrorFormatters(new Error("charset must not be empty"));
+    }
+
     const bytes = crypto.randomBytes(length);
 
     let result = "";
@@ -683,7 +695,8 @@ class RandomString extends CryptoMethodBuilder {
 
 class RandomPassword extends CryptoMethodBuilder {
   override call() {
-    const [length = 16, options = {}] = this.args;
+    const [length = 16, settings] = this.args;
+    const options = this.optionsOf(settings);
     this.validateNumber(length, "length");
     this.validatePositive(length, "length");
 
@@ -709,7 +722,7 @@ class RandomPassword extends CryptoMethodBuilder {
 
     if (exclude) {
       for (const char of exclude) {
-        chars = chars.replace(new RegExp(char, "g"), "");
+        chars = chars.replaceAll(char, "");
       }
     }
 
@@ -735,7 +748,8 @@ class RandomPassword extends CryptoMethodBuilder {
 
 class AesEncrypt extends CryptoMethodBuilder {
   override call() {
-    const [data, key, options = {}] = this.args;
+    const [data, key, settings] = this.args;
+    const options = this.optionsOf(settings);
     this.validateBuffer(data, "data");
     this.validateBuffer(key, "key");
     this.validateObject(options, "options");
@@ -810,7 +824,8 @@ class AesEncrypt extends CryptoMethodBuilder {
 
 class AesDecrypt extends CryptoMethodBuilder {
   override call() {
-    const [encryptedData, key, options = {}] = this.args;
+    const [encryptedData, key, settings] = this.args;
+    const options = this.optionsOf(settings);
     this.validateBuffer(key, "key");
     this.validateObject(options, "options");
 
@@ -873,7 +888,8 @@ class AesDecrypt extends CryptoMethodBuilder {
 
 class Encrypt extends CryptoMethodBuilder {
   override *call(): Gen<any> {
-    const [data, password, options = {}] = this.args;
+    const [data, password, settings] = this.args;
+    const options = this.optionsOf(settings);
     this.validateBuffer(data, "data");
     this.validateBuffer(password, "password");
 
@@ -904,7 +920,8 @@ class Encrypt extends CryptoMethodBuilder {
 
 class Decrypt extends CryptoMethodBuilder {
   override *call(): Gen<any> {
-    const [encryptedData, password, options = {}] = this.args;
+    const [encryptedData, password, settings] = this.args;
+    const options = this.optionsOf(settings);
     this.validateBuffer(encryptedData, "encryptedData");
     this.validateBuffer(password, "password");
 
@@ -1026,7 +1043,8 @@ class Pbkdf2 extends CryptoMethodBuilder {
 
 class Scrypt extends CryptoMethodBuilder {
   override *call(): Gen<any> {
-    const [password, salt, keylen, options = {}, encoding = "hex"] = this.args;
+    const [password, salt, keylen, settings, encoding = "hex"] = this.args;
+    const options = this.optionsOf(settings);
     this.validateBuffer(password, "password");
     this.validateBuffer(salt, "salt");
     this.validateNumber(keylen, "keylen");
@@ -1083,7 +1101,8 @@ class Hkdf extends CryptoMethodBuilder {
 
 class DeriveKey extends CryptoMethodBuilder {
   override *call(): Gen<any> {
-    const [password, salt = null, options = {}] = this.args;
+    const [password, salt = null, settings] = this.args;
+    const options = this.optionsOf(settings);
     this.validateBuffer(password, "password");
 
     const opts = options as DeriveKeyOptions;
@@ -1115,7 +1134,8 @@ class DeriveKey extends CryptoMethodBuilder {
 
 class Sign extends CryptoMethodBuilder {
   override call() {
-    const [algorithm, data, privateKey, options = {}] = this.args;
+    const [algorithm, data, privateKey, settings] = this.args;
+    const options = this.optionsOf(settings);
     this.validateString(algorithm, "algorithm");
     this.validateBuffer(data, "data");
     this.validateBuffer(privateKey, "privateKey");
@@ -1147,7 +1167,8 @@ class Sign extends CryptoMethodBuilder {
 
 class Verify extends CryptoMethodBuilder {
   override call() {
-    const [algorithm, data, publicKey, signature, options = {}] = this.args;
+    const [algorithm, data, publicKey, signature, settings] = this.args;
+    const options = this.optionsOf(settings);
     this.validateString(algorithm, "algorithm");
     this.validateBuffer(data, "data");
     this.validateBuffer(publicKey, "publicKey");
@@ -1175,7 +1196,8 @@ class Verify extends CryptoMethodBuilder {
 
 class GenerateKeyPair extends CryptoMethodBuilder {
   override *call(): Gen<any> {
-    const [type = "rsa", options = {}] = this.args;
+    const [type = "rsa", settings] = this.args;
+    const options = this.optionsOf(settings);
     this.validateString(type, "type");
 
     const {

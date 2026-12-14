@@ -114,20 +114,6 @@ class Parser {
   private offset: number = 0;
   private ast: StmtType[] = [];
   private isSpreadExperimental: boolean = false;
-  /**
-   * While set, `parseMemberExpressions` returns the member chain on its own instead of
-   * continuing into the expression around it.
-   *
-   * `typeof` binds tighter than any binary operator, so `typeof a.b + "!"` is
-   * `(typeof a.b) + "!"`. A bare name already parsed that way, because `parsePrimary`
-   * hands it back untouched and the `parseExpression` loop takes the `+`. A member chain
-   * did not: `parseMemberExpressions` finished by handing the rest of the expression to
-   * `parseExpression`, so the whole `a.b + "!"` ended up under the `typeof` and the
-   * answer was the type of the concatenation. The flag is consumed by the first member
-   * chain parsed after the operator, so a sub-expression inside that chain
-   * (`typeof a[i + 1].b`) is parsed normally.
-   */
-  private tightMember: boolean = false;
   public readonly tokens: Token[];
 
   constructor(tokens: Token[]) {
@@ -172,7 +158,7 @@ class Parser {
         return this.parseKeyword();
       }
       case TokenType.BracketOpen: {
-        return this.parseArrayExpression(token);
+        return this.parseExpression(this.parseArrayExpression(token));
       }
       case TokenType.OperatorPlusPlus:
       case TokenType.OperatorMinusMinus: {
@@ -289,15 +275,6 @@ class Parser {
       return this.parseMemberExpressions(arrayExpression);
     }
 
-    if (
-      this.peek(-1).type !== TokenType.Semicolon &&
-      (this.isOperator(this.peek().type) ||
-        this.isReflectOperator(this.peek().value) ||
-        this.peek().type === TokenType.QuestionMark)
-    ) {
-      return this.parseExpression(arrayExpression);
-    }
-
     return arrayExpression;
   }
 
@@ -379,15 +356,6 @@ class Parser {
       return this.parseMemberExpressions(objExpression);
     }
 
-    if (
-      this.peek(-1).type !== TokenType.Semicolon &&
-      (this.isOperator(this.peek().type) ||
-        this.isReflectOperator(this.peek().value) ||
-        this.peek().type === TokenType.QuestionMark)
-    ) {
-      return this.parseExpression(objExpression);
-    }
-
     return objExpression;
   }
 
@@ -440,8 +408,10 @@ class Parser {
               this.peek(2).type === TokenType.Period))
         ) {
           this.next();
-          return this.parseMemberExpressions(
-            new IdentifierLiteral(token.value, token.position),
+          return this.parseExpression(
+            this.parseMemberExpressions(
+              new IdentifierLiteral(token.value, token.position),
+            ),
           );
         }
         this.next();
@@ -464,8 +434,10 @@ class Parser {
               this.peek(2).type === TokenType.Period))
         ) {
           this.next();
-          return this.parseMemberExpressions(
-            new IdentifierLiteral(token.value, token.position),
+          return this.parseExpression(
+            this.parseMemberExpressions(
+              new IdentifierLiteral(token.value, token.position),
+            ),
           );
         }
         this.next();
@@ -1420,13 +1392,15 @@ class Parser {
             this.next(); // Move past '[' or '.'
 
             const property = this.peek(-1);
-            condition = this.parseMemberExpressions(
-              new MemberExpression(
-                test,
-                new StringLiteral(property.value, property.position),
-                this.peek().type === TokenType.BracketOpen,
-                false,
-                property.position,
+            condition = this.parseExpression(
+              this.parseMemberExpressions(
+                new MemberExpression(
+                  test,
+                  new StringLiteral(property.value, property.position),
+                  this.peek().type === TokenType.BracketOpen,
+                  false,
+                  property.position,
+                ),
               ),
             );
           } else if (
@@ -1629,7 +1603,7 @@ class Parser {
       this.isReflectOperator(this.peek().value) ||
       this.peek().type === TokenType.QuestionMark
     ) {
-      return this.parseExpression(functionCall);
+      return functionCall;
     }
 
     this.expectSemicolonOrEnd();
@@ -2192,6 +2166,11 @@ class Parser {
     );
   }
 
+  /**
+   * The only place that reads binary operators and `? :`. What parses an operand (a call,
+   * a member chain, an array, `typeof`) returns it as it is: going on from there would lose
+   * `precedence`, and `10 - f(2) - 1` would be `10 - (f(2) - 1)`.
+   */
   parseExpression(left?: StmtType, precedence = 0): StmtType {
     left ??= this.parsePrimary();
 
@@ -2250,7 +2229,10 @@ class Parser {
     }
 
     if (this.isReflectOperator(this.peek().value)) {
-      return this.parseReflectExpression(left);
+      return this.parseExpression(
+        this.parseReflectExpression(left),
+        precedence,
+      );
     }
 
     return left;
@@ -2387,13 +2369,7 @@ class Parser {
       return this.continueReflect(reflect);
     }
 
-    const previousTight = this.tightMember;
-
-    if (operator.value === ReflectType.Typeof) this.tightMember = true;
-
     const right = this.parsePrimary();
-
-    this.tightMember = previousTight;
 
     const reflect = new ReflectionExpression(
       operator.value as ReflectType,
@@ -2405,17 +2381,10 @@ class Parser {
     return this.continueReflect(reflect);
   }
 
-  /** What follows `x in o` or `typeof x`: another reflection, an operator or `? :`. */
+  /** Another reflection after `x in o` or `typeof x`; operators are the caller's. */
   continueReflect(reflect: StmtType): StmtType {
     if (this.isReflectOperator(this.peek().value)) {
       return this.parseReflectExpression(reflect);
-    }
-
-    if (
-      this.isOperator(this.peek().type) ||
-      this.peek().type === TokenType.QuestionMark
-    ) {
-      return this.parseExpression(reflect);
     }
 
     return reflect;
@@ -2536,7 +2505,7 @@ class Parser {
       this.isReflectOperator(this.peek().value) ||
       this.peek().type === TokenType.QuestionMark
     ) {
-      return this.parseExpression(callExpression);
+      return callExpression;
     }
 
     this.expectSemicolonOrEnd();
@@ -2545,10 +2514,6 @@ class Parser {
   }
 
   parseMemberExpressions(identifier: StmtType): any {
-    const tight = this.tightMember;
-
-    this.tightMember = false;
-
     const isMemberExpression = (token: TokenType) =>
       token === TokenType.BracketOpen ||
       token === TokenType.Period ||
@@ -2721,20 +2686,7 @@ class Parser {
         return update;
       }
 
-      if (!tight && this.isOperator(this.peek().type)) {
-        return this.parseExpression(update);
-      }
-
       return update;
-    }
-
-    if (
-      !tight &&
-      (this.isOperator(this.peek().type) ||
-        this.isReflectOperator(this.peek().value) ||
-        this.peek().type === TokenType.QuestionMark)
-    ) {
-      return this.parseExpression(object);
     }
 
     return object;

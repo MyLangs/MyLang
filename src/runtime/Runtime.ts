@@ -27,6 +27,13 @@ setTimeout(() => {
 }, workerData.delay);
 `;
 
+/** How deep a task is in statements, calls and loops. */
+interface Position {
+  cursor: number;
+  functions: number;
+  iterations: number;
+}
+
 class Runtime {
   /** Cooperative scheduler that drives every task (green thread) of the program. */
   readonly scheduler: Scheduler = new Scheduler({
@@ -264,6 +271,26 @@ class Runtime {
     }
 
     return false;
+  }
+
+  /** Where the active task is: what `returnTo` needs once an error has been caught here. */
+  position(): Position {
+    return {
+      cursor: this.ctx.callStack.getCursor(),
+      functions: this.ctx.functionStack.length,
+      iterations: this.ctx.iterationStack.length,
+    };
+  }
+
+  /**
+   * Forget the statements, calls and loops an error has left unfinished. Without it a loop
+   * that caught an error of a nested call would still look as if it were inside that call,
+   * and its `continue` and `break` would be refused.
+   */
+  returnTo({ cursor, functions, iterations }: Position): void {
+    this.ctx.callStack.setCursor(cursor);
+    this.ctx.functionStack.length = functions;
+    this.ctx.iterationStack.length = iterations;
   }
 
   markIterationCallPosition() {

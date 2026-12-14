@@ -1,5 +1,6 @@
 import "core:test" as { describe, test, assert, finish };
 import "net/http";
+import "core:objects";
 import "tcp";
 import "crypto";
 import "path";
@@ -560,6 +561,21 @@ describe("http: binding a port", func() {
       func() { http.Server({ static: { root: path.join(import.base, "no-such-directory") } }); },
       "does not exist"
     );
+  });
+});
+
+describe("http: ctx holds nothing of the host", func() {
+  test("ctx can be walked and copied", func() {
+    var app = http.Server();
+    var seen = nil;
+    app.get("/", func(ctx) {
+      seen = { own: "__req" in ctx, values: length(objects.values(ctx)) > 0, copy: { ...ctx }.path };
+      ctx.send("ok");
+    });
+    var at = app.listen(0, "127.0.0.1");
+    http.Client().get("http://127.0.0.1:" + at.port + "/");
+    app.close();
+    assert.equal(seen, { own: false, values: true, copy: "/" });
   });
 });
 

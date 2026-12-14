@@ -19,6 +19,9 @@ code blocks, and every other file through Prettier, all from one `mylang.json`.
 | **Pragmas** | `--require-pragma` formats only files with `// @format`; `--insert-pragma` adds it. |
 | **Grouped output** | `--output grouped` prints the files by kind, each with its count. |
 | **`file:line:column`** | Errors name their place the way editors link it. |
+| **Loops after `catch`** | `continue` and `break` work after an error of a nested call has been caught. |
+| **Sandbox** | No library hands out host objects, prototypes, interpreter source or engine errors. |
+| **Operator precedence** | `10 - f(2) - 1` is `7`: operators after a call, a member or an index used to be grouped wrongly. |
 
 ### Formatting
 
@@ -92,6 +95,47 @@ code blocks, and every other file through Prettier, all from one `mylang.json`.
 - `npm run check:prettier` also checks `"wrap": "preserve"` and every source reshaped
   first (all groups broken, all joined); new fixtures `constructs`, `brackets` and
   `guide.md` in `test/fixtures/prettier/`, tests in `test/tools/prettier-features.test.ml`.
+
+### Fixes
+
+- **Operators after a call, a member, an index, an array or `typeof` keep their
+  precedence.** `10 - f(2) - 1` is `7` (it was `9`), `2 * o.n + 1` with `n` of `2` is `5` (it
+  was `6`), `1 < f(x) && ok` no longer throws, and `typeof f(1) + "!"` is `"int!"`.
+  **Code that relied on the old grouping gives another result.**
+- **`fs/stream`**: `on` and `once` return the stream, so `r.on(…).once(…)` works; they used
+  to hand out an internal object of the interpreter.
+- **`net/http`**: `ctx` no longer carries the Node.js request and response (`__req`,
+  `__res`), so it can be walked, copied with `{ ...ctx }` and passed to `json.stringify`.
+- **Tests**: `test/index.ml` now runs the files it had left out (`precedence`, `nullish`,
+  `exports`, `types`, `install`, `bin`).
+- **`continue` and `break` after a caught error.** A loop that caught an error thrown by a
+  nested call refused them with "can only exist in iteration block": the interpreter still
+  counted itself inside that call. `try`, `defer` and every function call now return to
+  where they were.
+- **A `defer` that fails after `return`, `break` or `continue`** is an error like any other:
+  the `catch` around it used to be skipped silently.
+- **No library shows the JavaScript underneath.** All of them were gone through:
+  - `json.stringify`, `coreio.printJSON`, `ctx.json` and JSON request bodies write data only:
+    functions and struct types are left out (they used to be written as the interpreter's
+    own tree) and so are `private` members of a struct. `coreio.dir`, `dirxml` and `table`
+    show a function by its name.
+  - A key that names a prototype (`constructor`, `toString`, `__proto__`) is an ordinary key
+    in `objects`, `json`, `net/url`, `net/http`, `validation`, `workers`, `types`, `crypto`
+    and `compress`; `os.getenv("constructor")` is `nil`, not a host function.
+  - A function in a text is `[Function: name]`, never source code. `forEach` of a collection
+    and of `URLSearchParams` passes the collection itself, `print` shows what it holds now.
+  - A missing or wrong argument is named, instead of `Cannot read properties of null` and
+    the like. `nil` in place of an options object means no options.
+- **`objects`**: `pick` and `omit` also take a list of keys; `create(o)` copies the members
+  of `o`; `deepClone` keeps functions, structs and enums inside; `merge` survives a value
+  that holds itself. A struct no longer gives away its `private` members.
+- **`arrays`**: `with` counts a negative index from the end and refuses one out of range;
+  `from` refuses what is not a list, a text, a collection or an object with a `length`;
+  `join` and `toString` write objects the way `print` does.
+- **An object, a list or a function is refused as a key**: `o[fn] = 1` used the source of `fn`.
+- **`crypto.randomPassword(n, { exclude: "." })`** excludes the dot, not everything, and
+  hashing an object is an error: every object used to have the same hash.
+- **`syncbox.Chan(size, options)`** leaves the object of its options unchanged.
 
 ## 2.5.0
 

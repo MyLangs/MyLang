@@ -6,6 +6,7 @@ import {
   canAccessMember,
   visibleKeys,
   hasStatic,
+  isStructInstance,
   staticsOf,
 } from "./structMembers";
 
@@ -150,8 +151,15 @@ function normalizeKey(key: unknown): MemberKey | undefined {
       throw new BaseError("Access to symbol property is not allowed");
     case "undefined":
       return undefined;
+    case "boolean":
+      return String(key);
     default:
-      return key === null ? undefined : String(key);
+      if (key === null) return undefined;
+
+      // `String(fn)` would be the source text of the interpreter
+      throw new BaseError(
+        "A key must be a string or a number, not an object, a list or a function",
+      );
   }
 }
 
@@ -322,6 +330,35 @@ function memberKeys(target: any): string[] {
   );
 }
 
+/** An object of the program: not a struct, an enum, a list, or anything of the host. */
+function isProgramObject(value: any): boolean {
+  return (
+    classify(value).kind === "plain" &&
+    !isStructInstance(value) &&
+    !value[Environment.SymbolEnum]
+  );
+}
+
+/**
+ * Names of the members a library may take from a value of the program: its own data, with
+ * the `private` members of a struct and raw host functions left out. Unlike `memberKeys`
+ * it keeps names the language cannot spell, such as the `__typename` of parsed JSON.
+ */
+function memberNames(target: any): string[] {
+  const { kind } = classify(target);
+
+  if (!["plain", "array", "error", "string"].includes(kind)) return [];
+
+  return visibleKeys(target, Object.keys(target)).filter((key) => {
+    const value = Object.getOwnPropertyDescriptor(target, key)?.value;
+
+    return (
+      typeof value !== "function" ||
+      isSubclassOfByName(value, "FunctionBuilder")
+    );
+  });
+}
+
 /**
  * Write `target[key] = value` natively. Only the language's own containers (plain
  * objects and arrays) are writable; the prototype can never be reached or replaced.
@@ -426,7 +463,9 @@ export {
   getMember,
   lookupMember,
   hasMember,
+  isProgramObject,
   memberKeys,
+  memberNames,
   setMember,
   assertIndex,
   missingMember,

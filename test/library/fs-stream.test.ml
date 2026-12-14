@@ -193,4 +193,15 @@ describe("fs/stream: pipe and transform", func() {
 
 fs.removedir(root, { recursive: true, force: true });
 
+describe("fs/stream: on and once", func() {
+  test("give the stream back, so calls chain", func() {
+    var dir = os.tmpdir();
+    var file = path.join(dir, "mylang-chain.txt");
+    var output = stream.WritableStream(file);
+    assert.isTrue(output.on("finish", func() { }) == output);
+    assert.isTrue(output.once("close", func() { }) == output);
+    output.end();
+  });
+});
+
 finish("fs-stream");

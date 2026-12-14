@@ -15,6 +15,13 @@ abstract class StmtType {
 
   abstract evaluate(score?: Environment): Gen<any>;
 
+  /** A function or a struct used as text is its name: the node itself is not shown. */
+  toString(): string {
+    const { name } = this as { name?: unknown };
+
+    return `[Function: ${typeof name === "string" && name ? name : "anonymous"}]`;
+  }
+
   isBuildModuleFunction(value: any): value is FunctionBuilderConstructor {
     if (!value) return false;
 

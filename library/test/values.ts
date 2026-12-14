@@ -5,6 +5,8 @@
  * compares types first and only treats `int` and `float` as the same family.
  */
 
+import { toText } from "../coreio/formatters";
+import { memberNames } from "../../src/runtime/members";
 import { Environment } from "../../src/Environment";
 import { isTypeArgs } from "../utils/utils";
 import { unwrapBuffer } from "../kernel/buffers";
@@ -70,7 +72,7 @@ function show(value: any, depth = 0): string {
 
       if (bytes) return `bytes(${bytes.length})`;
 
-      const keys = Object.keys(value);
+      const keys = memberNames(value);
       const items = keys
         .slice(0, MAX_ITEMS)
         .map((key) => `${key}: ${show(value[key], depth + 1)}`);
@@ -169,14 +171,14 @@ function describeThrown(error: any): string {
 function contains(container: any, item: any): boolean | null {
   const type = isTypeArgs(container);
 
-  if (type === "string") return (container as string).includes(String(item));
+  if (type === "string") return (container as string).includes(toText(item));
 
   if (type === "array") {
     return (container as any[]).some((element) => deepEq(element, item));
   }
 
   if (type === "object") {
-    return Object.prototype.hasOwnProperty.call(container, String(item));
+    return Object.prototype.hasOwnProperty.call(container, toText(item));
   }
 
   return null;

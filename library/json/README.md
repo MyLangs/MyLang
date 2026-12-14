@@ -81,5 +81,7 @@ var back = json.parse(text, func(key, value) {
 - `parse` throws on malformed text, which is usually right for input from outside — wrap
   it in `try` when the source is untrusted.
 - `stringify` with an indent produces readable output; without one, the compact form.
+- `stringify` writes data only: a function or a struct type is left out (`null` in a list),
+  and so are the `private` members of a struct instance.
 - A `bytes` value is not JSON: convert with `.toString()` first, or encode it with
   `crypto.base64Encode`.

@@ -42,6 +42,12 @@ import "./language/literals.test.ml";
 coreio.print("operators");
 import "./language/operators.test.ml";
 
+coreio.print("precedence");
+import "./language/precedence.test.ml";
+
+coreio.print("nullish");
+import "./language/nullish.test.ml";
+
 coreio.print("variables");
 import "./language/variables.test.ml";
 
@@ -84,6 +90,9 @@ import "./language/concurrency.test.ml";
 coreio.print("modules");
 import "./language/modules.test.ml";
 
+coreio.print("exports");
+import "./language/exports.test.ml";
+
 coreio.print("imports");
 import "./language/imports.test.ml";
 
@@ -107,6 +116,9 @@ import "./library/objects.test.ml";
 
 coreio.print("numbers");
 import "./library/numbers.test.ml";
+
+coreio.print("types");
+import "./library/types.test.ml";
 
 coreio.print("bigint");
 import "./library/bigint.test.ml";
@@ -249,8 +261,20 @@ import "./tools/no-colors.test.ml";
 coreio.print("server errors");
 import "./tools/server-errors.test.ml";
 
+coreio.print("control after error");
+import "./language/control-after-error.test.ml";
+
+coreio.print("isolation");
+import "./library/isolation.test.ml";
+
 coreio.print("init");
 import "./tools/init.test.ml";
+
+coreio.print("install");
+import "./tools/install.test.ml";
+
+coreio.print("bin");
+import "./tools/bin.test.ml";
 
 var failed = test.summary();
 

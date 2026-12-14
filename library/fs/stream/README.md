@@ -19,8 +19,8 @@ Those calls are immediate; the work happens in your handlers.
 | `stream.ReadableStream(path, options)` | —        | open for reading                                |
 | `stream.WritableStream(path, options)` | —        | open for writing                                |
 | `stream.TransformStream(options)`      | —        | a stream you feed and read                      |
-| `s.on(event, handler)`                 | —        | add a listener                                  |
-| `s.once(event, handler)`               | —        | add a one-shot listener                         |
+| `s.on(event, handler)`                 | —        | add a listener; returns the stream              |
+| `s.once(event, handler)`               | —        | add a one-shot listener; returns the stream     |
 | `s.read(size)`                         | —        | take what is buffered, or `nil`                 |
 | `s.write(data)`                        | —        | queue a chunk; `false` means the buffer is full |
 | `s.end(data)`                          | —        | finish writing                                  |

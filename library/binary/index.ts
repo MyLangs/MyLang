@@ -17,6 +17,7 @@
  * here can be handed straight to `fs`, `crypto`, `compress`, `tcp`, `udp` or `ws`.
  */
 
+import { toText } from "../coreio/formatters";
 import { FunctionBuilder } from "../FunctionBuilder";
 import { Environment } from "../../src/Environment";
 import { type StmtType } from "../../src/ast/StmtType";
@@ -38,11 +39,11 @@ abstract class BinaryMethodBuilder extends FunctionBuilder {
   protected assertEndian(value: any, fallback: Endian = "be"): Endian {
     if (value === undefined || value === null) return fallback;
 
-    const text = String(value).toLowerCase();
+    const text = typeof value === "string" ? value.toLowerCase() : "";
 
     if (text !== "be" && text !== "le") {
       throw this.throwErrorFormatters(
-        new Error(`endianness must be "be" or "le", received "${value}"`),
+        new Error(`endianness must be "be" or "le", received ${toText(value)}`),
       );
     }
 

@@ -171,4 +171,42 @@ test("ternary is right-associative", func() {
   assert.equal(false ? 1 : true ? 2 : 3, 2);
 });
 
+describe("Precedence: after a call, a member and an index", func() {
+  func two() { return 2; }
+  var o = { n: 2, two: two };
+  var list = [2, 3];
+
+  test("an operand ends where the operator before it binds tighter", func() {
+    assert.equal(10 - two() - 1, 7);
+    assert.equal(10 - o.two() - 1, 7);
+    assert.equal(10 - o.n - 1, 7);
+    assert.equal(10 - list[0] - 1, 7);
+    assert.equal(10 - length(list) - 1, 7);
+    assert.equal(10 - (two)() - 1, 7);
+    assert.equal(2 * two() + 1, 5);
+    assert.equal(2 * o.n + 1, 5);
+  });
+
+  test("a comparison ends before && and ||", func() {
+    assert.equal(1 < two() && true, true);
+    assert.equal(1 < o.n && true, true);
+    assert.equal(5 < length(list) || true, true);
+  });
+
+  test("typeof and in end where they should", func() {
+    assert.equal("is " + typeof two() + "!", "is int!");
+    assert.equal("n" in o && false, false);
+    assert.equal("n" in o ? "yes" : "no", "yes");
+  });
+
+  test("a statement may start with an operand", func() {
+    var seen = [];
+    func mark(name) { seen[length(seen)] = name; return true; }
+    o.n > 1 && mark("member");
+    two() > 1 && mark("call");
+    [1, 2][0] == 1 && mark("array");
+    assert.equal(seen, ["member", "call", "array"]);
+  });
+});
+
 finish("precedence");

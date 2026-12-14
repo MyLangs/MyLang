@@ -233,7 +233,11 @@ class Getenv extends OSMethodBuilder {
     const [key, defaultValue] = this.args;
     this.validateString(key, "key");
     this.checkPermission("env", key);
-    return process.env[key] ?? defaultValue ?? null;
+
+    // `process.env` answers for its prototype too: `toString` is a host function there
+    const value: unknown = process.env[key];
+
+    return typeof value === "string" ? value : (defaultValue ?? null);
   }
 }
 

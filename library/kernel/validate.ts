@@ -106,7 +106,7 @@ function assertEncoding(
   if (!isEncoding(value)) {
     throw builder.throwErrorFormatters(
       new Error(
-        `Invalid ${name}: ${String(value)}. Supported: ${ENCODINGS.join(", ")}`,
+        `Invalid ${name}: ${typeof value === "string" ? value : isTypeArgs(value)}. Supported: ${ENCODINGS.join(", ")}`,
       ),
     );
   }

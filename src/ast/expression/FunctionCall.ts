@@ -5,7 +5,7 @@ import {
   FunctionCallError,
   FunctionCallCodeError,
 } from "../../errors/runtime/FunctionCallError";
-import { lift, type Gen } from "../../runtime/coroutine";
+import { callNative, type Gen } from "../../runtime/coroutine";
 import { argumentValues, argumentsWithOptions } from "./SpreadElement";
 
 class FunctionCall extends StmtType {
@@ -34,12 +34,12 @@ class FunctionCall extends StmtType {
       }
 
       if (super.isBuildModuleFunction(func)) {
-        return yield lift(
+        return yield callNative(
           new func(
             yield* argumentValues(this.argument, score),
             this.argument,
             score,
-          ).call(),
+          ),
         );
       }
 

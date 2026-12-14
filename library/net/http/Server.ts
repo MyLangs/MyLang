@@ -1,3 +1,4 @@
+import { cloneData, jsonData, jsonText, put } from "../../kernel/data";
 import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
@@ -207,8 +208,6 @@ interface RequestContext {
   cookie: typeof HttpMethodBuilder;
   clearCookie: typeof HttpMethodBuilder;
   redirect: typeof HttpMethodBuilder;
-  __req: Request;
-  __res: Response;
   [key: string]: any;
 }
 
@@ -315,7 +314,8 @@ class HttpServer extends HttpMethodBuilder {
   private static cacheStats = { hits: 0, misses: 0, size: 0 };
 
   override call() {
-    const [options = {} as ServerOptions] = this.args;
+    const [settings] = this.args;
+    const options = this.optionsOf(settings);
 
     this.validateOptions(options);
 
@@ -547,11 +547,13 @@ class HttpServer extends HttpMethodBuilder {
           const [name, ...rest] = cookie.trim().split("=");
           if (name && rest.length > 0) {
             try {
-              req.cookies[decodeURIComponent(name)] = decodeURIComponent(
-                rest.join("="),
+              put(
+                req.cookies,
+                decodeURIComponent(name),
+                decodeURIComponent(rest.join("=")),
               );
             } catch (err) {
-              req.cookies[name] = rest.join("=");
+              put(req.cookies, name, rest.join("="));
             }
           }
         });
@@ -655,9 +657,9 @@ class HttpServer extends HttpMethodBuilder {
             const value = match[index + 1];
             if (value !== undefined) {
               try {
-                params[key] = decodeURIComponent(value);
+                put(params, key, decodeURIComponent(value));
               } catch (err) {
-                params[key] = value;
+                put(params, key, value);
               }
             }
           });
@@ -739,9 +741,9 @@ class HttpServer extends HttpMethodBuilder {
 
       Object.entries(req.params).forEach(([key, value]) => {
         if (typeof value === "string") {
-          normalizedParams[key] = value;
+          put(normalizedParams, key, value);
         } else if (Array.isArray(value)) {
-          normalizedParams[key] = value[0] || "";
+          put(normalizedParams, key, value[0] || "");
         }
       });
 
@@ -786,7 +788,8 @@ class HttpServer extends HttpMethodBuilder {
 
         sendFile: class extends HttpMethodBuilder {
           override call() {
-            let [filePathOrBuffer, options = {}, callback] = this.args;
+            let [filePathOrBuffer, settings, callback] = this.args;
+            const options = this.optionsOf(settings);
 
             // the shared conversion, so a `bytes` value from any library works here
             const asBuffer = unwrapBuffer(filePathOrBuffer);
@@ -892,7 +895,7 @@ class HttpServer extends HttpMethodBuilder {
                 res.setHeader(key, value as string);
               });
             }
-            res.status(status).json(body);
+            res.status(status).json(jsonData(body) ?? null);
             return null;
           }
         },
@@ -933,9 +936,6 @@ class HttpServer extends HttpMethodBuilder {
             return ctx;
           }
         },
-
-        __req: req,
-        __res: res,
       };
 
       return ctx;
@@ -1557,9 +1557,9 @@ class HttpServer extends HttpMethodBuilder {
 
       rateLimit: class extends HttpMethodBuilder {
         override call() {
-          const [rateLimitOptions = {}] = this.args;
-          const windowMs = rateLimitOptions.windowMs ?? 60000;
-          const max = rateLimitOptions.max ?? 60;
+          const rateLimitOptions = this.optionsOf(this.args[0]);
+          const windowMs = rateLimitOptions["windowMs"] ?? 60000;
+          const max = rateLimitOptions["max"] ?? 60;
           const store = new Map<string, RateLimitEntry>();
 
           const cleanupInterval = setInterval(() => {
@@ -1702,6 +1702,9 @@ class HttpServer extends HttpMethodBuilder {
             );
           }
 
+          this.assertPort(port, "port");
+          this.assertString(host, "host");
+
           // binding a port is a network operation like any other
           this.checkPermission("net", `${host}:${port}`);
 
@@ -1837,8 +1840,8 @@ class HttpServer extends HttpMethodBuilder {
             address: address,
             connections: connectionCount,
             shuttingDown,
-            static: staticOptions,
-            cache: HttpServer.cacheStats,
+            static: cloneData(staticOptions),
+            cache: { ...HttpServer.cacheStats },
           };
         }
       },
@@ -1874,7 +1877,7 @@ class HttpServer extends HttpMethodBuilder {
         }
       },
 
-      [Environment.SymbolFormatedText]: `Server ${JSON.stringify(
+      [Environment.SymbolFormatedText]: `Server ${jsonText(
         {
           listening: !!server && (server as any).listening,
           address: (server as any)?.address() || null,
@@ -1882,7 +1885,6 @@ class HttpServer extends HttpMethodBuilder {
           shuttingDown,
           static: staticOptions,
         },
-        null,
         2,
       )}`,
     };

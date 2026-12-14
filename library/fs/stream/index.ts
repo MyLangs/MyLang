@@ -49,6 +49,13 @@ abstract class StreamMethodBuilder extends FunctionBuilder {
     }
   }
 
+  /** The encoding of a text chunk, when the program names one. */
+  protected encodingOf(value: any): BufferEncoding {
+    return value === undefined || value === null
+      ? "utf8"
+      : this.assertEncoding(value);
+  }
+
   protected validateBuffer(buffer: any, argName: string = "data"): void {
     if (
       !(buffer instanceof Buffer) &&
@@ -93,7 +100,8 @@ class ReadableStream extends StreamMethodBuilder {
   public stream!: fs.ReadStream;
 
   override call() {
-    const [filePath, options = {}] = this.args;
+    const [filePath, settings] = this.args;
+    const options = this.optionsOf(settings);
     this.validatePath(filePath);
     this.checkPermission("read", filePath);
 
@@ -113,7 +121,7 @@ class ReadableStream extends StreamMethodBuilder {
       throw this.throwErrorFormatters(error);
     }
 
-    return {
+    const api = {
       [NATIVE_STREAM]: stream,
 
       on: class extends StreamMethodBuilder {
@@ -134,7 +142,7 @@ class ReadableStream extends StreamMethodBuilder {
             eventHandlers.get(event)!.push(wrappedHandler);
           }
 
-          return new ReadableStream([filePath, options], [], this.environment);
+          return api;
         }
       },
 
@@ -151,7 +159,7 @@ class ReadableStream extends StreamMethodBuilder {
             stream.once(event, wrappedHandler);
           }
 
-          return new ReadableStream([filePath, options], [], this.environment);
+          return api;
         }
       },
 
@@ -249,6 +257,8 @@ class ReadableStream extends StreamMethodBuilder {
 
       [Environment.SymbolFormatedText]: `ReadableStream { path: "${filePath}" }`,
     };
+
+    return api;
   }
 }
 
@@ -256,7 +266,8 @@ class WritableStream extends StreamMethodBuilder {
   public stream!: fs.WriteStream;
 
   override call() {
-    const [filePath, options = {}] = this.args;
+    const [filePath, settings] = this.args;
+    const options = this.optionsOf(settings);
     this.validatePath(filePath);
     this.checkPermission("write", filePath);
 
@@ -276,7 +287,7 @@ class WritableStream extends StreamMethodBuilder {
       throw this.throwErrorFormatters(error);
     }
 
-    return {
+    const api = {
       [NATIVE_STREAM]: stream,
 
       on: class extends StreamMethodBuilder {
@@ -297,7 +308,7 @@ class WritableStream extends StreamMethodBuilder {
             eventHandlers.get(event)!.push(wrappedHandler);
           }
 
-          return new WritableStream([filePath, options], [], this.environment);
+          return api;
         }
       },
 
@@ -314,14 +325,16 @@ class WritableStream extends StreamMethodBuilder {
             stream.once(event, wrappedHandler);
           }
 
-          return new WritableStream([filePath, options], [], this.environment);
+          return api;
         }
       },
 
       write: class extends StreamMethodBuilder {
         override call() {
-          let [chunk, encoding, callback] = this.args;
+          let [chunk, encodingName, callback] = this.args;
           this.validateBuffer(chunk);
+
+          const encoding = this.encodingOf(encodingName);
 
           const chunkBuffer = unwrapBuffer(chunk);
 
@@ -343,7 +356,8 @@ class WritableStream extends StreamMethodBuilder {
 
       end: class extends StreamMethodBuilder {
         override call() {
-          let [chunk, encoding, callback] = this.args;
+          let [chunk, encodingName, callback] = this.args;
+          const encoding = this.encodingOf(encodingName);
 
           if (stream) {
             if (chunk !== undefined) {
@@ -426,12 +440,15 @@ class WritableStream extends StreamMethodBuilder {
 
       [Environment.SymbolFormatedText]: `WritableStream { path: "${filePath}" }`,
     };
+
+    return api;
   }
 }
 
 class TransformStream extends StreamMethodBuilder {
   override call() {
-    const [transformFn, options = {}] = this.args;
+    const [transformFn, settings] = this.args;
+    const options = this.optionsOf(settings);
     this.validateFunction(transformFn);
 
     // `transformFn(chunk, encoding)` is a language function (a coroutine), so
@@ -488,7 +505,12 @@ class TransformStream extends StreamMethodBuilder {
 
       write: class extends StreamMethodBuilder {
         override call() {
-          const [chunk, encoding, callback] = this.args;
+          const [data, encodingName, callback] = this.args;
+          this.validateBuffer(data);
+
+          const chunk = unwrapBuffer(data) ?? data;
+          const encoding = this.encodingOf(encodingName);
+
           if (callback) {
             this.validateFunction(callback);
             const wrappedCallback = (...args: any[]) => {
@@ -502,7 +524,14 @@ class TransformStream extends StreamMethodBuilder {
 
       end: class extends StreamMethodBuilder {
         override call() {
-          const [chunk, encoding, callback] = this.args;
+          const [data, encodingName, callback] = this.args;
+
+          // the end may carry a last chunk or nothing at all
+          if (data !== undefined && data !== null) this.validateBuffer(data);
+
+          const chunk = unwrapBuffer(data) ?? data;
+          const encoding = this.encodingOf(encodingName);
+
           if (callback) {
             this.validateFunction(callback);
             const wrappedCallback = (...args: any[]) => {
