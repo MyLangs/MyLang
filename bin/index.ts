@@ -5,7 +5,6 @@ import { Command } from "commander";
 import chokidar from "chokidar";
 import { packageInt } from "./package/init";
 import { packageScripts } from "./package/runScripts";
-import { replMyLang } from "./package/replMyLang";
 import {
   installPackage,
   showOutdated,
@@ -15,9 +14,6 @@ import { uninstallPackage } from "./package/uninstall";
 import { execBin, parseExecWords } from "./package/exec";
 import { unlinkProjectBins, runLink } from "./package/bin";
 import { showInfo } from "./package/info";
-import { run as runFile } from "../src/utils/utils";
-import { runTests } from "./package/runTests";
-import { runPrettier } from "../prettier/cli";
 import { fileExists, logError } from "./package/utils/utils";
 import {
   isResourceLimit,
@@ -31,6 +27,14 @@ import { normalizeSandboxArgv } from "./package/utils/argv";
 if (takeNoColorsFlag(process.argv)) disableColors();
 
 const pkg = require("../package.json");
+const interpreter = () =>
+  require("../src/utils/utils") as typeof import("../src/utils/utils");
+const testRunner = () =>
+  require("./package/runTests") as typeof import("./package/runTests");
+const repl = () =>
+  require("./package/replMyLang") as typeof import("./package/replMyLang");
+const formatter = () =>
+  require("../prettier/cli/cli") as typeof import("../prettier/cli/cli");
 
 const program = new Command();
 
@@ -138,6 +142,8 @@ async function executeFile(
   // pass an absolute path, which joining would glue onto the working directory
   const main = path.resolve(process.cwd(), file);
   const base = path.dirname(main);
+
+  const { run: runFile } = interpreter();
 
   await loadEnv(options.env);
 
@@ -322,6 +328,8 @@ withSecurityOptions(
   const options = command.optsWithGlobals();
 
   try {
+    const { runTests } = testRunner();
+
     applySecurity(process.cwd(), options);
 
     const failed = await runTests(target, options);
@@ -382,9 +390,10 @@ program
 
 program
   .command("prettier")
+  .exitOverride((error) => process.exit(error.exitCode === 0 ? 0 : 2))
   .alias("fmt")
   .description(
-    'format .ml files (settings from the "prettier" section of mylang.json)',
+    'format .ml files, and through Prettier every other file it knows (settings from the "prettier" section of mylang.json)',
   )
   .argument(
     "[paths...]",
@@ -394,6 +403,10 @@ program
   .option("-c, --check", "only check; exit 1 if a file is not formatted")
   .option("-l, --list-different", "print the files that are not formatted")
   .option("--stdin", "format standard input to standard output")
+  .option(
+    "--stdin-filepath <file>",
+    "format standard input as this file would be (its kind, its overrides)",
+  )
   .option(
     "--verify",
     "prove each result lexes to the same tokens as the original",
@@ -405,10 +418,7 @@ program
   .option("--no-config", "ignore mylang.json and use the defaults")
   .option("--indent <n>", "spaces per indentation level")
   .option("--use-tabs", "indent with tabs")
-  .option(
-    "--print-width <n>",
-    "break longer lines where a bracket allows it (0 never)",
-  )
+  .option("--print-width <n>", "break lines longer than this (0 never)")
   .option("--quote <style>", "double, single or preserve")
   .option("--no-bracket-spacing", "write {a: 1} rather than { a: 1 }")
   .option(
@@ -417,12 +427,29 @@ program
   )
   .option("--end-of-line <style>", "lf or crlf")
   .option("--no-final-newline", "do not end files with a line break")
+  .option(
+    "--wrap <style>",
+    "auto (join and break bracket groups) or preserve (keep line breaks)",
+  )
+  .option("--require-pragma", "format only files with a // @format comment")
+  .option("--insert-pragma", "add // @format to the files formatted")
+  .option("--no-external", "leave files that are not MyLang alone")
+  .option("--no-markdown", "leave the ```ml blocks of Markdown files alone")
+  .option("--no-gitignore", "also format what .gitignore files list")
+  .option("--output <style>", "list, or grouped by the kind of file")
+  .option("--cache", "pass over files found formatted before and not changed")
+  .option("--no-cache", "go through every file, whatever mylang.json says")
+  .option("--jobs <n>", "format at most this many files at once")
   .action(async (paths: string[], options, command: Command) => {
     const given = (name: string) =>
       command.getOptionValueSource(name) === "cli";
 
     try {
-      process.exitCode = await runPrettier(paths, options, given as any);
+      process.exitCode = await formatter().runPrettier(
+        paths,
+        options,
+        given as any,
+      );
     } catch (err) {
       logError(err, false);
       process.exitCode = 2;
@@ -448,7 +475,7 @@ program
   .description("start an interactive MyLang REPL")
   .action(async () => {
     try {
-      await replMyLang(pkg.version);
+      await repl().replMyLang(pkg.version);
     } catch (err) {
       logError(err, false);
       process.exitCode = 1;

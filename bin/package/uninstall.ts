@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileExists, readConfig } from "./utils/utils";
+import { writeProjectFile } from "./utils/projectFile";
 import { ModulesDir, binDirOf, globalRoot, unlinkPackageBins } from "./bin";
 import { BaseError } from "../../src/errors/BaseError";
 
@@ -143,7 +144,7 @@ async function uninstallPackage(
   }
 
   if (removedFrom.length) {
-    await fs.writeFile(filePath, JSON.stringify(config, null, 2) + "\n");
+    await writeProjectFile(filePath, config);
   }
 
   if (!removedDir && !removedFrom.length && !removedBins.length) {

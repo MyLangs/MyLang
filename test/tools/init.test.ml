@@ -36,6 +36,12 @@ describe("init: formatter settings", func() {
     assert.equal(written.scripts["format:check"], "mylang prettier --check");
   });
 
+  test("a new project passes its own format check", func() {
+    cli.mylang(["init", "-y"], { cwd: dir });
+
+    assert.equal(cli.mylang(["prettier", "--check"], { cwd: dir }).code, 0);
+  });
+
   test("--no-prettier leaves them out", func() {
     cli.mylang(["init", "-y", "--no-prettier"], { cwd: dir });
 

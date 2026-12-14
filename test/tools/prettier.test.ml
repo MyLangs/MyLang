@@ -327,7 +327,7 @@ describe("prettier: what it refuses", func() {
     var result = cli.mylang(["prettier", "--write", "bad.ml"], { cwd: dir });
 
     assert.equal(result.code, 2);
-    assert.includes(result.err, "unterminated string at 2:9");
+    assert.includes(result.err, "bad.ml:2:9: unterminated string");
     assert.equal(read("bad.ml"), 'var ok = 1;\nvar s = "never closed\n');
   });
 

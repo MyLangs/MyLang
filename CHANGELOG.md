@@ -1,5 +1,98 @@
 # Changelog
 
+## Unreleased
+
+`mylang prettier` is rewritten: it now formats bracket groups the way Prettier does, knows
+every construct of the language, and formats a whole project — `.ml` files itself, Markdown
+code blocks, and every other file through Prettier, all from one `mylang.json`.
+
+### Highlights
+
+| | |
+| --- | --- |
+| **Bracket groups** | A `(` or `[` left open is joined with its lines when it fits, broken at its commas when it does not; a trailing comma keeps a list one item per line. |
+| **Every construct** | `case` bodies one level deeper, `} else` / `} catch` / `} finally`, `??` and `??=` continue a line; spread, `++x`, `?.()`, `?.[k]`, `(f)()`, for-in pairs, `case 1, 2:` covered by fixtures. |
+| **Other files** | `.js`, `.ts`, `.json`, `.css`, `.yaml`… go through Prettier, with the settings of `mylang.json` (`"external"`). |
+| **Long lines** | Objects, `&&` / `\|\|` conditions, ternaries, `+`, method chains and blocks break like Prettier breaks them. |
+| **Markdown** | The ```` ```ml ```` blocks of `.md` files are formatted like `.ml` files. |
+| **`overrides`** | Options for some files only, by glob. |
+| **Pragmas** | `--require-pragma` formats only files with `// @format`; `--insert-pragma` adds it. |
+| **Grouped output** | `--output grouped` prints the files by kind, each with its count. |
+| **`file:line:column`** | Errors name their place the way editors link it. |
+
+### Formatting
+
+- **Bracket groups (`"wrap": "auto"`, the default).** A line that leaves a `(` or `[` open
+  is joined with the lines up to its closing bracket, and the group is laid out again — on
+  one line when it fits in `printWidth`, one item per line when it does not. A group whose
+  last item ends with a comma is always one item per line. A group stays as written when
+  joining it would cross a comment, a multi-line string, a protected line or a `{` at the
+  end of a line (a block, or an object laid out over lines). `"wrap": "preserve"` keeps the
+  old behaviour.
+- **A `(` at the start of a line is never joined** to a line that ends with something it
+  could call: there the line break makes it a new statement. `--verify` now checks this too.
+- **Long lines** are broken before the `?` and `:` of a ternary, at `||`, `??` or `&&`,
+  before each call of a chain of three or more, at `+`, or at the commas of the first `(…)`, `[…]` or object; a condition inside `if (…)`
+  gets a line for each operand. A comment at the end of a line does not count towards its
+  width. An object only half laid out (`{ a: 1,` with the rest
+  below) is joined and laid out again.
+- **Blocks** (`{ statements }`) get a line for each statement when their line is too long
+  and nothing else is enough, or when they are only half laid out (`func f() { a();` with
+  the rest below). One that fits on its line stays there.
+- **Bodies without braces** — of `if` and `else` — sit one level deeper than
+  their header (they used to lose their indentation), and `else` lines up with its `if`.
+- **`case` and `default`**: the statement under a label sits one level deeper.
+- **`} else`, `} catch`, `} finally`** are joined onto one line, after a one-line block too.
+- **`??` and `??=`** start and end continuation lines like the other operators.
+
+### Files
+
+- **Prettier for everything else.** With `"external": true` (the default) a directory also
+  contributes every file Prettier knows, formatted by Prettier with `indent`, `useTabs`,
+  `printWidth`, `quote`, `bracketSpacing`, `endOfLine` and the pragma options translated;
+  `"external": { … }` adds any other Prettier option. `--no-external` turns it off.
+  Prettier is now a dependency, loaded only when such a file comes along.
+- **Markdown**: the blocks fenced as `ml`, `mylang` or `mylang2` are formatted (and always
+  verified); a block that does not lex, or follows `<!-- @mylang/prettier-ignore -->`, is
+  kept as written. A ```` ```markdown ```` block is formatted as a document in turn, at any
+  depth: its fences pair up, and before Prettier runs, its fence grows longer than any fence
+  inside it. `--no-markdown` turns it off.
+- **`overrides`**: `[{ "files": "test/**", "excludeFiles": "…", "options": { … } }]`,
+  applied in order; flags still win.
+- **`requirePragma` / `insertPragma`** (`--require-pragma`, `--insert-pragma`): `@format` or
+  `@prettier` in the comments at the top of a file; `<!-- @format -->` in Markdown.
+- **`output: "grouped"`** (`--output grouped`) prints the files of `--write` and `--check`
+  by kind — MyLang, Markdown, JSON… — with a count for each.
+- **Files of an unknown kind are never touched.** One named outright or by a glob used to be
+  formatted as MyLang: `--write "assets/*"` rewrote pictures and text files. It is now
+  reported as `[skip]`; list other extensions in `include`. A `.ml` file that is not UTF-8
+  is refused instead of losing its bytes.
+- **`.gitignore`** files are respected (`--no-gitignore` or `"gitignore": false` turns that
+  off), and installed modules are skipped at any depth.
+- **`--cache`** (or `"cache": true`) remembers the files found formatted and passes over them
+  until they, their options or the formatter change: a second run over a project takes
+  under a second. Kept in `.mylang/cache`, which `mylang cache clear` deletes.
+- **Faster**: files for Prettier are formatted in up to four threads (`--jobs <n>` sets the
+  number), in the same order as before; the `.ml` formatter itself does less work per token,
+  small files are read in one piece, and the command no longer loads the interpreter.
+- **`--stdin-filepath <file>`** formats standard input as that file would be.
+- A misspelt option is answered with the one meant; an unknown flag exits with 2, since 1
+  means "not formatted".
+- **`mylang init`, `install` and `uninstall`** write `mylang.json` the way the formatter
+  would, so a new project passes its own `format:check`.
+- **Errors** read `file:line:column: message`, for MyLang and for Prettier alike.
+- The default `ignore` also skips `package-lock.json` and `mylang.lock`.
+
+### Inside
+
+- The formatter is split by concern into folders: `core/` (the `.ml` formatter itself),
+  `documents/` (Markdown and Prettier), `config/` (options and constants) and `cli/`;
+  `dist/prettier/index.js` stays the entry point for code — with shared helpers instead of
+  repeated code (bracket tracking, operator lists, writing files, standard output).
+- `npm run check:prettier` also checks `"wrap": "preserve"` and every source reshaped
+  first (all groups broken, all joined); new fixtures `constructs`, `brackets` and
+  `guide.md` in `test/fixtures/prettier/`, tests in `test/tools/prettier-features.test.ml`.
+
 ## 2.5.0
 
 A release about safety, a few new things, and above all speed. It starts with numbers:

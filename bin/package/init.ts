@@ -4,8 +4,9 @@ import readline from "node:readline/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileExists } from "./utils/utils";
+import { writeProjectFile } from "./utils/projectFile";
 import { cyan, green, yellow, red, dim } from "./utils/colors";
-import { DEFAULT_PROJECT_CONFIG } from "../../prettier/options";
+import { DefaultProjectConfig } from "../../prettier/config/constants";
 import { BaseError } from "../../src/errors/BaseError";
 
 const execFileAsync = promisify(execFile);
@@ -121,7 +122,7 @@ function buildConfig(
     dependencies: previous.dependencies ?? {},
     ...(hasDev ? { devDependencies: previous.devDependencies } : {}),
     ...(withPrettier
-      ? { prettier: previous.prettier ?? { ...DEFAULT_PROJECT_CONFIG } }
+      ? { prettier: previous.prettier ?? { ...DefaultProjectConfig } }
       : {}),
   };
 }
@@ -219,10 +220,7 @@ async function writeProject(
   answers: Answers,
   plan: Plan,
 ): Promise<void> {
-  await fs.writeFile(
-    path.join(root, "mylang.json"),
-    JSON.stringify(config, null, 2) + "\n",
-  );
+  await writeProjectFile(path.join(root, "mylang.json"), config);
   console.log(`  ${green("✓")} mylang.json`);
 
   if (plan.createEntry) {

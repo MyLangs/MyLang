@@ -11,7 +11,7 @@
  * changes the space *between* tokens, so the program means the same before and after.
  */
 
-import { OperatorType, TokenList } from "../src/lexer/token/TokenType";
+import { LongestPunctuation, PunctuationByFirst } from "../config/constants";
 
 type TokenKind =
   | "word"
@@ -43,51 +43,35 @@ class FormatSyntaxError extends Error {
     public readonly line: number,
     public readonly column: number,
   ) {
-    super(`${message} at ${line}:${column}`);
+    super(message);
+  }
+
+  /** `file:line:column: message`, the form editors and terminals turn into a link. */
+  describe(file: string): string {
+    return `${file}:${this.line}:${this.column}: ${this.message}`;
   }
 }
 
-/** Every operator and symbol the language knows, longest first for longest-match. */
-const PUNCTUATION: string[] = [
-  ...new Set<string>([
-    ...Object.values(OperatorType),
-    ...Object.values(TokenList).filter(
-      (symbol) => symbol !== '"' && symbol !== "'" && symbol !== "$",
-    ),
-  ]),
-].sort((a, b) => b.length - a.length);
+/** What a character may be part of, by its code: a bit for each of the classes below. */
+const WordStart = 1;
+const Digit = 2;
+const Space = 4;
+const classes = new Uint8Array(0x10000);
 
-const LONGEST_PUNCTUATION = PUNCTUATION[0]!.length;
+for (const c of "abcdefghijklmnopqrstuvwxyz_")
+  classes[c.charCodeAt(0)] = classes[c.toUpperCase().charCodeAt(0)] = WordStart;
+for (const c of "0123456789") classes[c.charCodeAt(0)] = Digit;
+for (const c of " \t\f\v\u00a0\ufeff") classes[c.charCodeAt(0)] = Space;
 
-const isWordStart = (c: string) =>
-  (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || c === "_";
-const isWordPart = (c: string) => isWordStart(c) || (c >= "0" && c <= "9");
-const isDigit = (c: string) => c >= "0" && c <= "9";
-const isSpace = (c: string) =>
-  c === " " || c === "\t" || c === "\f" || c === "\v" || c === " " || c === "﻿";
+/** Is the character of `text` at `index` one of the classes in `mask`? */
+const isA = (mask: number, text: string, index: number): boolean =>
+  (classes[text.charCodeAt(index)]! & mask) !== 0;
 
 class StreamTokenizer {
   private buffer = "";
   private line = 1;
   private column = 1;
   private spaceSeen = false;
-
-  /** True only for a token that can genuinely span physical lines. */
-  get hasPendingToken(): boolean {
-    return /^\s*(?:\/\*|"""|\$"|["'])/.test(this.buffer);
-  }
-
-  /** Complete tokens temporarily held for operator look-ahead at a line boundary. */
-  flushPending(): FmtToken[] {
-    return this.scan(true);
-  }
-
-  /** Advance source coordinates over a line that is intentionally not tokenized. */
-  skipPhysicalLine(): void {
-    this.line++;
-    this.column = 1;
-    this.spaceSeen = false;
-  }
 
   /** Feed the next piece of text; returns the tokens it completed. */
   push(chunk: string): FmtToken[] {
@@ -100,15 +84,41 @@ class StreamTokenizer {
   end(): FmtToken[] {
     const tokens = this.scan(true);
 
-    if (this.buffer.length > 0) {
-      throw new FormatSyntaxError(
-        "unexpected end of input",
-        this.line,
-        this.column,
-      );
-    }
+    if (this.buffer.length > 0) throw this.error("unexpected end of input");
 
     return tokens;
+  }
+
+  /** Is a token that can span lines (a comment, a string) still unfinished? */
+  get hasPendingToken(): boolean {
+    return /^\s*(?:\/\*|"""|\$"|["'])/.test(this.buffer);
+  }
+
+  /** The tokens held back only to see the character after them, as they are now. */
+  flushPending(): FmtToken[] {
+    return this.scan(true);
+  }
+
+  /** Move past a line that is written as it is, without being tokenized. */
+  skipPhysicalLine(): void {
+    this.lineBreak();
+  }
+
+  /** A line-break token at the current position; moves the position to the next line. */
+  private lineBreak(): FmtToken {
+    const token: FmtToken = {
+      kind: "newline",
+      text: "\n",
+      spaceBefore: false,
+      line: this.line,
+      column: this.column,
+    };
+
+    this.line++;
+    this.column = 1;
+    this.spaceSeen = false;
+
+    return token;
   }
 
   private scan(final: boolean): FmtToken[] {
@@ -116,16 +126,24 @@ class StreamTokenizer {
     const text = this.buffer;
     let pos = 0;
 
-    const emit = (kind: TokenKind, end: number) => {
+    const emit = (
+      kind: TokenKind,
+      end: number,
+      written = text.slice(pos, end),
+    ) => {
       tokens.push({
         kind,
-        text: text.slice(pos, end),
+        text: written,
         spaceBefore: this.spaceSeen,
         line: this.line,
         column: this.column,
       });
 
-      this.advance(text, pos, end);
+      // only these can hold a line break
+      if (kind === "template" || kind === "triple" || kind === "blockComment")
+        this.advance(text, pos, end);
+      else this.column += end - pos;
+
       this.spaceSeen = false;
       pos = end;
     };
@@ -134,21 +152,12 @@ class StreamTokenizer {
       const c = text[pos]!;
       const next = text[pos + 1];
 
-      // `\r\n` is one line break; it needs the next character to be sure
+      // `\r\n` is one line break: wait for the character after `\r`
       if (c === "\r") {
         if (next === undefined && !final) break;
 
         if (next === "\n") {
-          tokens.push({
-            kind: "newline",
-            text: "\n",
-            spaceBefore: false,
-            line: this.line,
-            column: this.column,
-          });
-          this.line++;
-          this.column = 1;
-          this.spaceSeen = false;
+          tokens.push(this.lineBreak());
           pos += 2;
           continue;
         }
@@ -160,21 +169,12 @@ class StreamTokenizer {
       }
 
       if (c === "\n") {
-        tokens.push({
-          kind: "newline",
-          text: "\n",
-          spaceBefore: false,
-          line: this.line,
-          column: this.column,
-        });
-        this.line++;
-        this.column = 1;
-        this.spaceSeen = false;
+        tokens.push(this.lineBreak());
         pos++;
         continue;
       }
 
-      if (isSpace(c)) {
+      if (isA(Space, text, pos)) {
         this.spaceSeen = true;
         this.column++;
         pos++;
@@ -207,11 +207,7 @@ class StreamTokenizer {
 
           if (end === -1) {
             if (!final) break;
-            throw new FormatSyntaxError(
-              "unterminated comment",
-              this.line,
-              this.column,
-            );
+            throw this.error("unterminated comment");
           }
 
           emit("blockComment", end + 2);
@@ -240,7 +236,7 @@ class StreamTokenizer {
         continue;
       }
 
-      if (isDigit(c)) {
+      if (isA(Digit, text, pos)) {
         const end = this.numberEnd(text, pos);
 
         // one character past it must be visible: `1.` may yet become `1.5`, `1e` `1e-3`
@@ -250,10 +246,10 @@ class StreamTokenizer {
         continue;
       }
 
-      if (isWordStart(c)) {
+      if (isA(WordStart, text, pos)) {
         let end = pos + 1;
 
-        while (end < text.length && isWordPart(text[end]!)) end++;
+        while (end < text.length && isA(WordStart | Digit, text, end)) end++;
 
         if (end === text.length && !final) break;
 
@@ -262,13 +258,15 @@ class StreamTokenizer {
       }
 
       // an operator may be up to four characters long: wait until they are all here
-      if (text.length - pos < LONGEST_PUNCTUATION && !final) break;
+      if (text.length - pos < LongestPunctuation && !final) break;
 
-      const operator = PUNCTUATION.find((candidate) =>
+      const operator = PunctuationByFirst.get(c)?.find((candidate) =>
         text.startsWith(candidate, pos),
       );
 
-      emit(operator ? "punct" : "other", pos + (operator?.length ?? 1));
+      // the text of an operator is the table's own string: it compares and hashes fast
+      if (operator) emit("punct", pos + operator.length, operator);
+      else emit("other", pos + 1);
     }
 
     this.buffer = text.slice(pos);
@@ -309,11 +307,7 @@ class StreamTokenizer {
         }
 
         if (!final) return null;
-        throw new FormatSyntaxError(
-          'unterminated """ string',
-          this.line,
-          this.column,
-        );
+        throw this.error('unterminated """ string');
       }
     }
 
@@ -329,17 +323,13 @@ class StreamTokenizer {
       if (ch === quote) return i + 1;
 
       if (ch === "\n" && !multiline) {
-        throw new FormatSyntaxError(
-          "unterminated string",
-          this.line,
-          this.column,
-        );
+        throw this.error("unterminated string");
       }
     }
 
     if (!final) return null;
 
-    throw new FormatSyntaxError("unterminated string", this.line, this.column);
+    throw this.error("unterminated string");
   }
 
   /** Where the number starting at `pos` ends: digits, letters (hex, `n`, `e`), `_`, a decimal point, an exponent sign. */
@@ -352,7 +342,7 @@ class StreamTokenizer {
     while (end < text.length) {
       const ch = text[end]!;
 
-      if (isWordPart(ch)) {
+      if (isA(WordStart | Digit, text, end)) {
         end++;
         continue;
       }
@@ -362,7 +352,7 @@ class StreamTokenizer {
         !seenDot &&
         !based &&
         end + 1 < text.length &&
-        isDigit(text[end + 1]!)
+        isA(Digit, text, end + 1)
       ) {
         seenDot = true;
         end++;
@@ -386,22 +376,29 @@ class StreamTokenizer {
     return end;
   }
 
+  /** A syntax error at the current position. */
+  private error(message: string): FormatSyntaxError {
+    return new FormatSyntaxError(message, this.line, this.column);
+  }
+
+  /** Move the position over `text[from, to)`. */
   private advance(text: string, from: number, to: number): void {
-    for (let i = from; i < to; i++) {
-      if (text[i] === "\n") {
-        this.line++;
-        this.column = 1;
-      } else {
-        this.column++;
-      }
+    const lastBreak = text.lastIndexOf("\n", to - 1);
+
+    if (lastBreak < from) {
+      this.column += to - from;
+      return;
     }
+
+    let i = text.indexOf("\n", from);
+
+    while (i !== -1 && i < to) {
+      this.line++;
+      i = text.indexOf("\n", i + 1);
+    }
+
+    this.column = to - lastBreak;
   }
 }
 
-export {
-  StreamTokenizer,
-  FormatSyntaxError,
-  PUNCTUATION,
-  type FmtToken,
-  type TokenKind,
-};
+export { StreamTokenizer, FormatSyntaxError, type FmtToken, type TokenKind };

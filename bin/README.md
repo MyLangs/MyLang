@@ -68,7 +68,7 @@ does the work, so a command can be tested or reused without going through the pa
 | `mylang exec [command] [args…]` |                | Run a command installed by a package; no name lists the commands    |
 | `mylang link [dir]`             |                | Make this project's `bin` commands available globally               |
 | `mylang unlink [dir]`           |                | Remove the global commands created by `link`                        |
-| `mylang prettier [paths…]`      | `fmt`          | Format `.ml` files                                                  |
+| `mylang prettier [paths…]`      | `fmt`          | Format `.ml` files, and other files through Prettier                |
 | `mylang cache clear`            |                | Delete `.mylang/cache` in the current directory                     |
 | `mylang version`                |                | Print the version (also `-v`, `--version`)                          |
 
@@ -188,6 +188,38 @@ checks, the cache directory, fields of `mylang.json` that MyLang does not know, 
 dependency its key and original specifier.
 
 ---
+
+### `prettier`
+
+```bash
+mylang prettier --write                    # format the project
+mylang prettier --check --output grouped   # for CI: which files, by kind
+mylang prettier --stdin < app.ml           # for an editor
+```
+
+`.ml` files go through MyLang's own streaming formatter; the ` ```ml ` blocks of
+Markdown files too; every other file [Prettier](https://prettier.io) knows (JavaScript,
+TypeScript, JSON, CSS, YAML…) goes through Prettier. All of them take their settings from
+the `"prettier"` section of `mylang.json`, with `overrides` for some files only.
+
+| Flag                                      | Effect                                                     |
+| ----------------------------------------- | ---------------------------------------------------------- |
+| `-w, --write` / `-c, --check` / `-l`      | rewrite / exit 1 if anything is not formatted / list names |
+| `--stdin`                                 | standard input to standard output                          |
+| `--stdin-filepath <file>`                 | the same, formatted as that file would be                  |
+| `--verify`                                | prove every `.ml` result means the same as the original    |
+| `--wrap <auto\|preserve>`                 | join and break bracket groups, or keep the line breaks     |
+| `--require-pragma` / `--insert-pragma`    | only files with `// @format` / add it                      |
+| `--no-external` / `--no-markdown`         | leave other files / Markdown alone                         |
+| `--no-gitignore`                          | also format what `.gitignore` files list                   |
+| `--output <list\|grouped>`                | one line per file, or grouped by kind of file              |
+| `--cache` / `--no-cache`                  | pass over files found formatted before and not changed     |
+| `--jobs <n>`                              | format at most this many files at once                     |
+| `--config <file>` / `--no-config`         | another settings file / the defaults                       |
+| `--indent`, `--print-width`, `--quote`, … | any setting, beating `mylang.json`                         |
+
+Everything else — every option, ignore comments, exit codes, how it works — is in
+[prettier/README.md](../prettier/README.md).
 
 ## Security flags
 

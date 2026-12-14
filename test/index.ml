@@ -237,6 +237,12 @@ coreio.print("━━ Tools ━━━━━━━━━━━━━━━━━�
 coreio.print("prettier");
 import "./tools/prettier.test.ml";
 
+coreio.print("prettier features");
+import "./tools/prettier-features.test.ml";
+
+coreio.print("prettier ignore");
+import "./tools/prettier-ignore.test.ml";
+
 coreio.print("no-colors");
 import "./tools/no-colors.test.ml";
 

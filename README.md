@@ -5592,9 +5592,9 @@ out — and a flag on the command line beats the file:
 ```
 
 The formatter changes only the space between tokens — indentation, spacing, blank lines,
-quotes, and long lines broken at their commas — never a token itself, so a formatted
+quotes, and where long lines are broken — never a token itself, so a formatted
 program does exactly what it did before. `--verify` re-lexes every result to prove it. It
-reads, formats and writes each file as a stream, and rewrites a file through a temporary
+reads, formats and writes large files as streams, and rewrites a file through a temporary
 copy only when something changed.
 
 Everything about it — every option, the rules, the exit codes, how it fits CI — is in

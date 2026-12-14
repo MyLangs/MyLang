@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import { promisify } from "node:util";
 import cliProgress from "cli-progress";
 import { fileExists } from "./utils/utils";
+import { writeProjectFile } from "./utils/projectFile";
 import {
   ModulesDir,
   binDirOf,
@@ -538,7 +539,7 @@ async function readConfig(
   if (!(await fileExists(filePath)) && target.global) {
     await fs.mkdir(target.root, { recursive: true });
 
-    await writeConfig(filePath, {
+    await writeProjectFile(filePath, {
       name: "mylang-global",
       version: "1.0.0",
       dependencies: {},
@@ -552,10 +553,6 @@ async function readConfig(
     );
   }
   return JSON.parse(await fs.readFile(filePath, "utf8"));
-}
-
-async function writeConfig(filePath: string, config: MyLangJSON) {
-  await fs.writeFile(filePath, JSON.stringify(config, null, 2) + "\n");
 }
 
 /** Everything one command needs: the project, its config and its lock file. */
@@ -715,7 +712,7 @@ async function installNamed(
     ...(config[bucket] || {}),
     [dependency.packageName]: savedRef(dependency, result),
   };
-  await writeConfig(filePath, config);
+  await writeProjectFile(filePath, config);
 
   const at = result.version ? `@${result.version}` : "";
 
@@ -959,7 +956,7 @@ async function updatePackages(
       }
     }
 
-    if (changed) await writeConfig(filePath, config);
+    if (changed) await writeProjectFile(filePath, config);
   } finally {
     lock.flush();
   }
